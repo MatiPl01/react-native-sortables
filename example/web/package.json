@@ -10,7 +10,7 @@
     "react-native-web": "0.21.2"
   },
   "devDependencies": {
-    "@expo/metro-runtime": "~57.0.3",
+    "@expo/metro-runtime": "~58.0.17",
     "babel-preset-expo": "~57.0.1",
     "serve": "^14.2.4"
   },
