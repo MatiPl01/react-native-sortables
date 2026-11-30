@@ -8643,7 +8643,7 @@ __metadata:
     jest: "npm:^29.7.0"
     lint-staged: "npm:^15.5.0"
     madge: "npm:^8.0.0"
-    prettier: "npm:^3.3.2"
+    prettier: "npm:^3.10.1"
     react: "npm:19.2.3"
     react-native: "npm:0.86.3"
     react-native-gesture-handler: "npm:2.32.0"
@@ -15123,7 +15123,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:^3.3.2, prettier@npm:^3.5.3":
+"prettier@npm:^3.10.1":
+  version: 3.10.1
+  resolution: "prettier@npm:3.10.1"
+  bin:
+    prettier: bin/prettier.cjs
+  checksum: 10c0/e8c03ea575a30e15afa75a3700e94609050502980d7c906374aea4cf623eef4dce0816100126207e675cc1ed54b7dfce60f02dbee8d61ec27dc69ce5df6c3723
+  languageName: node
+  linkType: hard
+
+"prettier@npm:^3.5.3":
   version: 3.5.3
   resolution: "prettier@npm:3.5.3"
   bin:
@@ -15701,7 +15710,7 @@ __metadata:
     eslint-config-react-native-matipl01: "npm:^3.2.0"
     husky: "npm:^9.1.4"
     lint-staged: "npm:^15.5.0"
-    prettier: "npm:^3.3.2"
+    prettier: "npm:^3.10.1"
     syncpack: "npm:^12.3.3"
     ts-jest: "npm:^29.1.5"
     ts-node: "npm:^10.9.2"
@@ -15730,7 +15739,7 @@ __metadata:
     knip: "npm:^5.61.0"
     lint-staged: "npm:^15.5.0"
     madge: "npm:^8.0.0"
-    prettier: "npm:^3.3.2"
+    prettier: "npm:^3.10.1"
     react: "npm:19.2.3"
     react-native: "npm:0.86.3"
     react-native-builder-bob: "npm:0.40.13"
