@@ -116,7 +116,7 @@ jobs:
         working-directory: example/${{ matrix.app }}
         run: |
           cd android
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug :app:createBundleReleaseJsAndAssets
 
       - name: 📦 Upload build artifacts
         uses: actions/upload-artifact@v4
