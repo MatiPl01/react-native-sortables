@@ -2487,6 +2487,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/log-box@npm:^58.0.16":
+  version: 58.0.16
+  resolution: "@expo/log-box@npm:58.0.16"
+  dependencies:
+    "@expo/dom-webview": "npm:^58.0.2"
+    "@expo/log-box-utils": "npm:^58.0.2"
+    anser: "npm:^1.4.9"
+    stacktrace-parser: "npm:^0.1.10"
+  peerDependencies:
+    "@expo/dom-webview": ^58.0.2
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  peerDependenciesMeta:
+    expo:
+      optional: true
+  checksum: 10c0/1f2d9f398c53eee1a7dd9e95a724fcd87caf45a81c738a0ff2b377058310b4a2b476ffb726aeb982508cefb0fbf797238bb1598e2c1277976b6f03c5470c3b03
+  languageName: node
+  linkType: hard
+
 "@expo/metro-config@npm:58.0.23, @expo/metro-config@npm:~58.0.23":
   version: 58.0.23
   resolution: "@expo/metro-config@npm:58.0.23"
@@ -2541,17 +2561,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@expo/metro-runtime@npm:~58.0.17":
-  version: 58.0.17
-  resolution: "@expo/metro-runtime@npm:58.0.17"
+"@expo/metro-runtime@npm:~58.0.19":
+  version: 58.0.19
+  resolution: "@expo/metro-runtime@npm:58.0.19"
   dependencies:
-    "@expo/log-box": "npm:^58.0.15"
+    "@expo/log-box": "npm:^58.0.16"
     anser: "npm:^1.4.9"
     pretty-format: "npm:^29.7.0"
     stacktrace-parser: "npm:^0.1.10"
     whatwg-fetch: "npm:^3.0.0"
   peerDependencies:
-    "@expo/log-box": ^58.0.15
+    "@expo/log-box": ^58.0.16
     expo: "*"
     react: "*"
     react-dom: "*"
@@ -2559,7 +2579,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10c0/06994e627bbd4194b062e0708d49a7353204c0eb7f35585d9f3ae78e58d20cca787a3029fd6c07ab30d4f8a44ee829c20e6bdde921eff949daecb20c6d1715f9
+  checksum: 10c0/d878c7fea6353b0cdcfabc7070e2be362d99811c2f529b53900543b6a8a8f1dd84e7eca4bb57b743d9888373b91737c423a6a50a5b228327edf3553d134b8912
   languageName: node
   linkType: hard
 
@@ -8641,7 +8661,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "example-web@workspace:example/web"
   dependencies:
-    "@expo/metro-runtime": "npm:~58.0.17"
+    "@expo/metro-runtime": "npm:~58.0.19"
     babel-preset-expo: "npm:~58.0.26"
     expo: "npm:58.0.26"
     react-dom: "npm:19.3.0"
