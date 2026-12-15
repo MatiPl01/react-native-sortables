@@ -41,7 +41,12 @@ const advance = (ms: number) =>
 function renderGrid(
   callbacks: Pick<
     SortableGridProps<string>,
-    'onActiveItemDropped' | 'onDragEnd' | 'onDragStart'
+    | 'dragActivationDistance'
+    | 'onActiveItemDropped'
+    | 'onDragEnd'
+    | 'onDragMove'
+    | 'onDragStart'
+    | 'onOrderChange'
   > = {}
 ) {
   render(
@@ -62,12 +67,20 @@ function renderGrid(
   advance(200); // absolute layout is enabled after a timeout
 }
 
+function moveTo(x: number, sortable = { common, drag }) {
+  const event = {
+    allTouches: [{ ...touchEvent.allTouches[0], absoluteX: x, x }]
+  } as unknown as GestureTouchEvent;
+  act(() => {
+    sortable.drag.handleTouchesMove(event, noop);
+  });
+}
+
 function activate(key: string, sortable = { common, drag }) {
   const progress = makeMutable(0);
   act(() => {
     sortable.drag.handleTouchStart(touchEvent, key, progress, noop, noop);
   });
-  // Stops right after the activation, before the delayed start callback
   for (let i = 0; i < 500 && sortable.common.activeItemKey.value !== key; i++) {
     advance(1);
   }
@@ -75,9 +88,60 @@ function activate(key: string, sortable = { common, drag }) {
 }
 
 describe('DragProvider', () => {
-  it('calls onDragStart before onDragEnd when the drag ends right away', () => {
+  it('ignores a stationary hold and finger jitter', () => {
+    const callback = jest.fn();
+    renderGrid({
+      onActiveItemDropped: callback,
+      onDragEnd: callback,
+      onDragMove: callback,
+      onDragStart: callback,
+      onOrderChange: callback
+    });
+
+    const progress = activate('b');
+    advance(1000);
+    moveTo(10);
+    moveTo(14);
+    expect(drag.triggerOriginPosition.value).toBeNull();
+    act(() => drag.handleDragEnd('b', progress));
+    advance(1000);
+
+    expect(callback).not.toHaveBeenCalled();
+    expect(common.activeItemDropped.value).toBe(true);
+    expect(common.indexToKey.value).toEqual(KEYS);
+  });
+
+  it('reports the initial touch and the first move in order, even after returning to the start', () => {
     const calls: Array<[string, number]> = [];
     renderGrid({
+      dragActivationDistance: 8,
+      onActiveItemDropped: ({ toIndex }) => calls.push(['drop', toIndex]),
+      onDragEnd: ({ toIndex }) => calls.push(['end', toIndex]),
+      onDragMove: ({ touchData }) => calls.push(['move', touchData.absoluteX]),
+      onDragStart: ({ touchData }) => calls.push(['start', touchData.absoluteX])
+    });
+
+    const progress = activate('b');
+    moveTo(17);
+    expect(calls).toEqual([]);
+    moveTo(18);
+    moveTo(10);
+    act(() => drag.handleDragEnd('b', progress));
+    advance(1000);
+
+    expect(calls).toEqual([
+      ['start', 10],
+      ['move', 18],
+      ['move', 10],
+      ['end', 1],
+      ['drop', 1]
+    ]);
+  });
+
+  it('preserves start before end on an immediate release at zero distance', () => {
+    const calls: Array<[string, number]> = [];
+    renderGrid({
+      dragActivationDistance: 0,
       onDragEnd: ({ fromIndex }) => calls.push(['end', fromIndex]),
       onDragStart: ({ fromIndex }) => calls.push(['start', fromIndex])
     });
@@ -95,9 +159,10 @@ describe('DragProvider', () => {
     ]);
   });
 
-  it('calls onDragStart once when the drag ends after it was delivered', () => {
+  it('allows a stationary hold to start a drag at zero distance', () => {
     const calls: Array<string> = [];
     renderGrid({
+      dragActivationDistance: 0,
       onDragEnd: () => calls.push('end'),
       onDragStart: () => calls.push('start')
     });
@@ -116,11 +181,13 @@ describe('DragProvider', () => {
     renderGrid();
 
     const progress = activate('a');
+    moveTo(16);
     advance(300); // activation animation
     act(() => {
       drag.handleDragEnd('a', progress);
     });
     activate('b');
+    moveTo(16);
     advance(300); // the drop animation of the first item ends
 
     expect(common.activeItemKey.value).toBe('b');
@@ -134,10 +201,8 @@ describe('DragProvider', () => {
     });
 
     const progress = activate('a');
-    act(() => {
-      common.indexToKey.value = ['b', 'a', 'c']; // reordered before the end
-      drag.handleDragEnd('a', progress);
-    });
+    moveTo(150);
+    act(() => drag.handleDragEnd('a', progress));
     advance(1000);
 
     expect(orders).toEqual([KEYS]);
@@ -151,11 +216,13 @@ describe('DragProvider', () => {
     });
 
     const progressA = activate('a');
+    moveTo(16);
     advance(300); // activation animation
     act(() => {
       drag.handleDragEnd('a', progressA); // dropped after 300ms
     });
     const progressB = activate('b');
+    moveTo(16);
     advance(80);
     act(() => {
       drag.handleDragEnd('b', progressB); // dropped later than the first item
@@ -175,6 +242,7 @@ describe('DragProvider', () => {
     const second = { common, drag };
 
     const progress = activate('a', first);
+    moveTo(16, first);
     advance(300); // activation animation
     act(() => {
       first.drag.handleDragEnd('a', progress); // dropped after 300ms

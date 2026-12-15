@@ -39,6 +39,7 @@ const props = {
   controlledItemDimensions: { height: false, width: false },
   customHandle: false,
   dragActivationDelay: 0,
+  dragActivationDistance: 5,
   dragActivationFailOffset: 0,
   dropAnimationDuration: 0,
   enableActiveItemSnap: false,

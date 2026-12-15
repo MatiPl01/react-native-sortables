@@ -63,15 +63,15 @@ export type ReorderTriggerOrigin = 'center' | 'touch';
 export type ItemsStackingOrder = 'asc' | 'desc';
 
 export type ItemDragSettings = AnimatableProps<{
-  /** Delay in ms before drag gesture is activated */
+  /** Delay in ms before the item is picked up */
   dragActivationDelay: number;
+  /** Minimum distance from touch down to start a drag after the delay. Set to 0 to start on hold. */
+  dragActivationDistance: number;
   /** Duration of the animation when item becomes active */
   activationAnimationDuration: number;
   /** Duration of the animation when item is dropped */
   dropAnimationDuration: number;
-  /** Maximum distance in pixels that the pointer can move from the drag start
-   * point before the drag is cancelled (only before drag starts)
-   */
+  /** Movement that cancels pickup before the activation delay expires */
   dragActivationFailOffset: number;
 }> & {
   /** Controls in which directions items can be dragged beyond container bounds */
@@ -178,6 +178,8 @@ type ItemLayoutAnimationSettings = {
 
 /** Parameters provided when an item starts being dragged */
 export type DragStartParams = {
+  /** Initial touch, before the pointer moved */
+  touchData: TouchData;
   /** Unique identifier of the dragged item */
   key: string;
   /** Original index of the dragged item */
@@ -262,7 +264,7 @@ export type ActiveItemDroppedCallback = (
 ) => void;
 
 export type SortableCallbacks = {
-  /** Called when an item starts being dragged
+  /** Called once when the pointer reaches dragActivationDistance after the delay.
    * @param params Parameters for the drag start event
    */
   onDragStart?: DragStartCallback;
@@ -272,7 +274,7 @@ export type SortableCallbacks = {
    */
   onDragMove?: DragMoveCallback;
 
-  /** Called once when the drag gesture ends.
+  /** Called on release after a drag, even if the item returned to its original index.
    * You can use this callback to update items order in state.
    * @param params Parameters for the drag end event
    */

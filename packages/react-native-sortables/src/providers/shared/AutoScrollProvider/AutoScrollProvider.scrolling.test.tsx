@@ -9,6 +9,7 @@ import { AutoScrollProvider, useAutoScrollContext } from './AutoScrollProvider';
 const mockScrollOffset = makeMutable(0);
 const mockCommonValues = {
   activeAnimationProgress: makeMutable(0),
+  activeItemBroughtToFront: makeMutable(true),
   containerRef: { current: null },
   touchPosition: makeMutable<null | Vector>(null)
 };

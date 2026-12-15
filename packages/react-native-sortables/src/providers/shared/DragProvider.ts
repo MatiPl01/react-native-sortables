@@ -86,7 +86,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activationAnimationDuration,
     activationState,
     activeAnimationProgress,
-    activeItemBroughtToFront,
+    activeItemBroughtToFront: hasDragged,
     activeItemDimensions,
     activeItemDropped,
     activeItemKey,
@@ -95,6 +95,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     containerId,
     containerWidth,
     dragActivationDelay,
+    dragActivationDistance,
     dragActivationFailOffset,
     dropAnimationDuration,
     enableActiveItemSnap,
@@ -214,19 +215,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         touchPosition.value = newTouchPosition;
       }
 
-      // Bring to front only once dragged, so that a bare long press doesn't
-      // change the stacking order and dismiss a native context menu
-      if (
-        !activeItemBroughtToFront.value &&
-        Math.hypot(
-          newTouchPosition.x - startTouchPosition.x,
-          newTouchPosition.y - startTouchPosition.y
-        ) >= dragActivationFailOffset.value
-      ) {
-        activeItemBroughtToFront.value = true;
-        updateLayer?.(LayerState.FOCUSED);
-      }
-
       // Active item position
 
       const translate = (from: number, to: number) =>
@@ -263,7 +251,9 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // Trigger origin position
 
-      if (reorderTriggerOrigin === 'touch') {
+      if (!hasDragged.value) {
+        triggerOriginPosition.value = null;
+      } else if (reorderTriggerOrigin === 'touch') {
         triggerOriginPosition.value = touchPosition.value;
       } else {
         const activeItemTargetPosition = maybeClampPosition(
@@ -298,7 +288,32 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
    * DRAG HANDLERS
    */
 
-  const handleDragStart = useCallback(
+  const startDrag = useCallback(() => {
+    'worklet';
+    const ctx = context.value;
+    const params = ctx.pendingDragStart;
+    if (!params) return;
+
+    ctx.pendingDragStart = null;
+    hasDragged.value = true;
+    updateLayer?.(LayerState.FOCUSED);
+    if (activeContainerId) activeContainerId.value = containerId;
+    if (multiZoneActiveItemDimensions) {
+      multiZoneActiveItemDimensions.value = activeItemDimensions.value;
+    }
+    onDragStart(params);
+  }, [
+    activeContainerId,
+    activeItemDimensions,
+    containerId,
+    context,
+    hasDragged,
+    multiZoneActiveItemDimensions,
+    onDragStart,
+    updateLayer
+  ]);
+
+  const handlePickup = useCallback(
     (
       touch: TouchData,
       key: string,
@@ -315,15 +330,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeItemPosition.value = itemPosition;
       activeItemDimensions.value = itemDimensions;
       activationState.value = DragActivationState.ACTIVE;
-      activeItemBroughtToFront.value = false;
+      hasDragged.value = false;
       ctx.dragStartIndex = keyToIndex.value[key] ?? -1;
-
-      if (activeContainerId) {
-        activeContainerId.value = containerId;
-      }
-      if (multiZoneActiveItemDimensions) {
-        multiZoneActiveItemDimensions.value = itemDimensions;
-      }
 
       // We need to update the custom handle measurements if the custom handle
       // is used (touch position is relative to the handle in this case)
@@ -357,46 +365,41 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       haptics.medium();
 
-      // Use timeout to ensure that the callback is called after all animated
-      // reactions are computed in the library (e.g. for the portal and collapsible
-      // items case when the size of the active item must change after it is teleported)
-      const dragStartParams = {
+      const params = {
         fromIndex: ctx.dragStartIndex,
         indexToKey: indexToKey.value,
         key,
-        keyToIndex: keyToIndex.value
+        keyToIndex: keyToIndex.value,
+        touchData: touch
       };
-      ctx.pendingDragStart = dragStartParams;
-      setAnimatedTimeout(() => {
-        // Already called if the drag ended in the meantime
-        if (ctx.pendingDragStart === dragStartParams) {
-          ctx.pendingDragStart = null;
-          onDragStart(dragStartParams);
-        }
-      });
+      ctx.pendingDragStart = params;
+      if (dragActivationDistance.value <= 0) {
+        // Give the portal time to mount before onDragStart can resize items.
+        setAnimatedTimeout(() => {
+          if (ctx.pendingDragStart === params) startDrag();
+        });
+      }
     },
     [
       activationAnimationDuration,
       activeAnimationProgress,
-      activeContainerId,
       activeHandleOffset,
-      activeItemBroughtToFront,
+      hasDragged,
       activeItemDimensions,
       activeItemDropped,
       activationState,
       activeItemKey,
       activeItemPosition,
       context,
-      containerId,
+      dragActivationDistance,
+      startDrag,
       haptics,
       inactiveAnimationProgress,
       inactiveItemOpacity,
       inactiveItemScale,
       indexToKey,
       keyToIndex,
-      multiZoneActiveItemDimensions,
       prevActiveItemKey,
-      onDragStart,
       touchPosition,
       updateActiveHandleMeasurements
     ]
@@ -453,7 +456,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           return;
         }
 
-        handleDragStart(
+        handlePickup(
           touch,
           key,
           itemPosition,
@@ -469,7 +472,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       context,
       currentTouch,
       dragActivationDelay,
-      handleDragStart,
+      handlePickup,
       itemHeights,
       itemWidths,
       itemLayoutPositions,
@@ -483,52 +486,42 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     (e: GestureTouchEvent, fail: () => void) => {
       'worklet';
       const touch = e.allTouches[0];
-      currentTouch.value = touch ?? null;
-
-      if (!touch) {
+      const start = context.value.touchStartTouch;
+      if (!touch || !start) {
         fail();
         return;
       }
 
-      const ctx = context.value;
-
-      if (activeItemKey.value) {
-        onDragMove({
-          fromIndex: ctx.dragStartIndex,
-          key: activeItemKey.value,
-          touchData: touch
-        });
-      }
-
-      if (activationState.value === DragActivationState.TOUCHED) {
-        if (!ctx.touchStartTouch) {
-          fail();
+      const key = activeItemKey.value;
+      if (!hasDragged.value || key === null) {
+        const distance = Math.hypot(
+          touch.absoluteX - start.absoluteX,
+          touch.absoluteY - start.absoluteY
+        );
+        if (key === null) {
+          if (distance >= dragActivationFailOffset.value) fail();
           return;
         }
-        const dX = touch.absoluteX - ctx.touchStartTouch.absoluteX;
-        const dY = touch.absoluteY - ctx.touchStartTouch.absoluteY;
-
-        // Cancel touch if the touch moved too far from the initial position
-        // before the item activation animation starts
-        const r = Math.sqrt(dX * dX + dY * dY);
-        if (
-          // activeItemKey is set after the drag activation delay passes
-          // and we don't want to cancel the touch anymore after this time
-          activeItemKey.value === null &&
-          r >= dragActivationFailOffset.value
-        ) {
-          fail();
-          return;
-        }
+        if (distance < dragActivationDistance.value) return;
+        startDrag();
       }
+
+      currentTouch.value = touch;
+      onDragMove({
+        fromIndex: context.value.dragStartIndex,
+        key,
+        touchData: touch
+      });
     },
     [
-      activationState,
       activeItemKey,
-      dragActivationFailOffset,
-      currentTouch,
       context,
-      onDragMove
+      currentTouch,
+      dragActivationDistance,
+      dragActivationFailOffset,
+      hasDragged,
+      onDragMove,
+      startDrag
     ]
   );
 
@@ -549,6 +542,12 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       if (activeItemKey.value === null) {
         return;
       }
+      if (ctx.pendingDragStart && dragActivationDistance.value <= 0) {
+        startDrag();
+      }
+      const dragged = hasDragged.value;
+      ctx.pendingDragStart = null;
+
       if (activeHandleMeasurements) {
         activeHandleMeasurements.value = null;
       }
@@ -583,24 +582,17 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       inactiveAnimationProgress.value = animate();
       activeAnimationProgress.value = animate();
 
-      if (activeItemBroughtToFront.value) {
+      if (dragged) {
         updateLayer?.(LayerState.INTERMEDIATE);
+        haptics.medium();
+        stableOnDragEnd({
+          fromIndex,
+          indexToKey: indexToKey.value,
+          key,
+          keyToIndex: keyToIndex.value,
+          toIndex
+        });
       }
-      haptics.medium();
-
-      // The drag ended before the delayed start callback was called
-      if (ctx.pendingDragStart) {
-        onDragStart(ctx.pendingDragStart);
-        ctx.pendingDragStart = null;
-      }
-
-      stableOnDragEnd({
-        fromIndex,
-        indexToKey: indexToKey.value,
-        key,
-        keyToIndex: keyToIndex.value,
-        toIndex
-      });
 
       const dropTimeoutId = setAnimatedTimeout(() => {
         // Another item may have been picked up or dropped in the meantime
@@ -611,6 +603,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           activeItemDropped.value = true;
           updateLayer?.(LayerState.IDLE);
         }
+        if (!dragged) return;
         onActiveItemDropped({
           fromIndex,
           indexToKey: indexToKey.value,
@@ -623,7 +616,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     },
     [
       activeContainerId,
-      activeItemBroughtToFront,
+      hasDragged,
       activeItemKey,
       activeItemDimensions,
       activeItemDropped,
@@ -640,7 +633,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       keyToIndex,
       multiZoneActiveItemDimensions,
       onActiveItemDropped,
-      onDragStart,
+      dragActivationDistance,
+      startDrag,
       stableOnDragEnd,
       touchPosition,
       updateLayer,
