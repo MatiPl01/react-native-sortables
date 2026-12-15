@@ -8756,7 +8756,6 @@ __metadata:
     "@types/react": "npm:^19.2.0"
     "@types/react-test-renderer": "npm:^19.1.0"
     babel-plugin-module-resolver: "npm:^5.0.2"
-    escape-string-regexp: "npm:^4.0.0"
     eslint: "npm:^9.28.0"
     jest: "npm:^29.7.0"
     lint-staged: "npm:^15.5.0"
