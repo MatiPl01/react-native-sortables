@@ -31,6 +31,7 @@ function getDependencies(currentAppDir = '.') {
 
   const result = {};
   for (const name of new Set(names)) {
+    if (name === 'react-native') continue;
     result[name] = { root: getRootPath(name, currentAppDir) };
   }
 
