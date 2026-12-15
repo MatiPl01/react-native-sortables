@@ -108,26 +108,15 @@ const { MeasurementsProvider, useMeasurementsContext } = createProvider(
 
       const { height: isHeightControlled, width: isWidthControlled } =
         controlledItemDimensions;
-      if (isWidthControlled && isHeightControlled) {
-        return;
-      }
 
-      const changedDimensions: Partial<Dimensions> = {};
-
-      if (
+      const widthChanged =
         !isWidthControlled &&
-        areValuesDifferent(prevDimensions?.width, dimensions.width, 1)
-      ) {
-        changedDimensions.width = dimensions.width;
-      }
-      if (
+        areValuesDifferent(prevDimensions?.width, dimensions.width, 1);
+      const heightChanged =
         !isHeightControlled &&
-        areValuesDifferent(prevDimensions?.height, dimensions.height, 1)
-      ) {
-        changedDimensions.height = dimensions.height;
-      }
+        areValuesDifferent(prevDimensions?.height, dimensions.height, 1);
 
-      if (!Object.keys(changedDimensions).length) {
+      if (!widthChanged && !heightChanged) {
         return;
       }
 

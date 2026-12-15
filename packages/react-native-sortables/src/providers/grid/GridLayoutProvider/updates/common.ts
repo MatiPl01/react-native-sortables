@@ -20,7 +20,7 @@ import {
 } from '../../../shared';
 import { useAutoOffsetAdjustmentContext } from '../../AutoOffsetAdjustmentProvider';
 import { useGridLayoutContext } from '../GridLayoutProvider';
-import { calculateLayout, getCrossIndex, getMainIndex } from '../utils';
+import { calculateGridMetrics, getCrossIndex, getMainIndex } from '../utils';
 
 export const createGridStrategy =
   (
@@ -56,8 +56,8 @@ export const createGridStrategy =
       }
     );
 
-    const othersLayout = useDerivedValue(() =>
-      calculateLayout({
+    const othersMetrics = useDerivedValue(() =>
+      calculateGridMetrics({
         gaps: {
           cross: crossGap.value,
           main: mainGap.value
@@ -94,7 +94,7 @@ export const createGridStrategy =
     return ({ activeIndex, dimensions, position }) => {
       'worklet';
       // Item sizes changed during the drag and the auto offset is not applied
-      // yet, so othersLayout doesn't match positions of items on the screen
+      // yet, so offsets may not match the items on screen
       if (
         additionalCrossOffset?.value === null &&
         dragStartCrossSizes.value !== crossSizes.value
@@ -103,7 +103,7 @@ export const createGridStrategy =
       }
 
       if (
-        !othersLayout.value ||
+        !othersMetrics.value ||
         crossContainerSize.value === null ||
         mainContainerSize.value === null ||
         mainGroupSize.value === null
@@ -111,7 +111,7 @@ export const createGridStrategy =
         return;
       }
 
-      const { crossAxisOffsets } = othersLayout.value;
+      const { crossAxisOffsets } = othersMetrics.value;
       const startCrossIndex = getCrossIndex(activeIndex, numGroups);
       const startMainIndex = getMainIndex(activeIndex, numGroups);
       const startCrossSize = dimensions[crossDimension];

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { RenderItem } from '../../../types';
+import { areArraysDifferent } from '../../../utils';
 
 export type Store<I> = {
   getKeys: () => Array<string>;
@@ -14,9 +15,6 @@ export type Store<I> = {
     renderItem?: RenderItem<I>
   ) => void;
 };
-
-const shallowEq = (a: Array<string>, b: Array<string>) =>
-  a.length === b.length && a.every((v, i) => v === b[i]);
 
 export function createItemsStore<I>(
   initialItems?: Array<[string, I]>,
@@ -57,7 +55,7 @@ export function createItemsStore<I>(
     notify = true
   ) {
     const nextKeys = entries.map(([k]) => k);
-    const keysChanged = !shallowEq(keys, nextKeys);
+    const keysChanged = areArraysDifferent(keys, nextKeys);
 
     // If renderer changed, we’ll force-recompute all items
     const rendererChanged = renderItem !== currentRenderer;

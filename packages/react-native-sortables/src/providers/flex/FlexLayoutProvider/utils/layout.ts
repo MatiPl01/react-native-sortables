@@ -66,69 +66,49 @@ const createGroups = (
   return { crossAxisGroupSizes, groups };
 };
 
-const calculateAlignment = (
+const getAlignmentOffset = (
   align: AlignContent | AlignItems | JustifyContent,
+  freeSpace: number
+) => {
+  'worklet';
+  if (align === 'center') return freeSpace / 2;
+  if (align === 'flex-end') return freeSpace;
+  return 0;
+};
+
+const calculateAlignment = (
+  align: AlignContent | JustifyContent,
   sizes: Array<number>,
   minSize: number,
   maxSize: number,
   shouldWrap: boolean,
   providedGap = 0
-): {
-  offsets: Array<number>;
-  totalSize: number;
-  adjustedGap: number;
-} => {
+) => {
   'worklet';
-  let startOffset = 0;
+  const itemsSize = sum(sizes);
+  const gapCount = Math.max(sizes.length - 1, 0);
+  const totalSize = itemsSize + providedGap * gapCount;
+  const clampedTotalSize = Math.min(Math.max(totalSize, minSize), maxSize);
+
+  let startOffset = getAlignmentOffset(align, clampedTotalSize - totalSize);
   let adjustedGap = providedGap;
 
-  const getTotalSize = (gap: number) =>
-    sum(sizes) + gap * Math.max(sizes.length - 1, 0);
-
-  const totalSize = getTotalSize(providedGap);
-  const clampedTotalSize = Math.min(
-    Math.max(getTotalSize(providedGap), minSize),
-    maxSize
-  );
-
-  switch (align) {
-    case 'center':
-      startOffset = (clampedTotalSize - totalSize) / 2;
-      break;
-    case 'flex-end':
-      startOffset = clampedTotalSize - totalSize;
-      break;
-    case 'space-around':
-      if (sizes.length > 1 || shouldWrap) {
-        adjustedGap = Math.max(
-          (clampedTotalSize - sum(sizes) + providedGap) / sizes.length,
-          providedGap
-        );
-        if (adjustedGap > providedGap) {
-          startOffset = (clampedTotalSize - getTotalSize(adjustedGap)) / 2;
-        }
+  if (sizes.length > 1 || shouldWrap) {
+    const gapSpace = clampedTotalSize - itemsSize;
+    if (align === 'space-between') {
+      adjustedGap = Math.max(gapSpace / (sizes.length - 1), providedGap);
+    } else if (align === 'space-around' || align === 'space-evenly') {
+      const outerGapCount = align === 'space-around' ? 1 : 2;
+      adjustedGap = Math.max(
+        (gapSpace + outerGapCount * providedGap) /
+          (sizes.length - 1 + outerGapCount),
+        providedGap
+      );
+      if (adjustedGap > providedGap) {
+        const adjustedSize = itemsSize + adjustedGap * gapCount;
+        startOffset = (clampedTotalSize - adjustedSize) / 2;
       }
-      break;
-    case 'space-between':
-      if (sizes.length > 1 || shouldWrap) {
-        adjustedGap = Math.max(
-          (clampedTotalSize - sum(sizes)) / (sizes.length - 1),
-          providedGap
-        );
-      }
-      break;
-    case 'space-evenly':
-      if (sizes.length > 1 || shouldWrap) {
-        adjustedGap = Math.max(
-          (clampedTotalSize - sum(sizes) + 2 * providedGap) /
-            (sizes.length + 1),
-          providedGap
-        );
-        if (adjustedGap > providedGap) {
-          startOffset = (clampedTotalSize - getTotalSize(adjustedGap)) / 2;
-        }
-      }
-      break;
+    }
   }
 
   const offsets = [startOffset];
@@ -261,15 +241,9 @@ const handleLayoutCalculation = (
         return null;
       }
 
-      const itemAlignment = calculateAlignment(
-        alignItems,
-        [crossItemSize],
-        groupCrossSize,
-        groupCrossSize,
-        shouldWrap
-      );
-
-      const crossAxisPosition = groupCrossOffset + itemAlignment.offsets[0]!;
+      const crossAxisPosition =
+        groupCrossOffset +
+        getAlignmentOffset(alignItems, groupCrossSize - crossItemSize);
       const mainAxisPosition = contentJustification.offsets[j]!;
 
       if (isRow && isReverse) {
