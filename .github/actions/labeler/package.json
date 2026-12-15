@@ -4,11 +4,11 @@
   "description": "Labeler that handles both title prefixes and file changes",
   "main": "index.js",
   "dependencies": {
-    "@actions/github": "^6.0.0",
+    "@actions/github": "^8.0.1",
     "js-yaml": "^4.1.0",
-    "minimatch": "^9.0.3"
+    "minimatch": "^11.0.13"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=22"
   }
 }

@@ -61,5 +61,8 @@
   },
   "engines": {
     "node": "22.x"
+  },
+  "resolutions": {
+    "sockjs/websocket-driver": "0.8.3"
   }
 }
