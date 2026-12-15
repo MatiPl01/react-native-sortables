@@ -171,7 +171,7 @@ const getIndexesWhenSwappedToGroupAfter = ({
   const getItemMainSize = (key: string) =>
     resolveDimension(mainItemSizes, key) ?? 0;
 
-  // We need to remove the active item from the its group, fit all items
+  // Remove the active item from its group, fit all items
   // in the remaining space between the active item's group and the target group,
   // and then insert the active item in the target group
   const activeItemIndex = keyToIndex[activeItemKey]!;
@@ -186,13 +186,14 @@ const getIndexesWhenSwappedToGroupAfter = ({
   let groupIndex = currentGroupIndex;
   let emptyIndex = activeItemIndex;
 
-  const doesNotFitInGroup = (key: string) =>
-    totalGroupSize + getItemMainSize(key) > groupSizeLimit;
+  const activeMainSize = getItemMainSize(activeItemKey);
+  const doesNotFitInGroup = (size: number) =>
+    totalGroupSize + size > groupSizeLimit;
 
   const includeItem = (key: string, newIndex: number) => {
     const itemMainSize = getItemMainSize(key);
     // The first item of a line never wraps (same rule as in the layout)
-    if (newIndex > firstInGroupIndex && doesNotFitInGroup(key)) {
+    if (newIndex > firstInGroupIndex && doesNotFitInGroup(itemMainSize)) {
       groupIndex++;
       totalGroupSize = 0;
       firstInGroupIndex = newIndex;
@@ -222,8 +223,11 @@ const getIndexesWhenSwappedToGroupAfter = ({
     }
     emptyIndex = i;
 
-    if (doesNotFitInGroup(activeItemKey)) {
-      if (i === lastFreeIndex || doesNotFitInGroup(indexToKey[i + 1]!)) {
+    if (doesNotFitInGroup(activeMainSize)) {
+      if (
+        i === lastFreeIndex ||
+        doesNotFitInGroup(getItemMainSize(indexToKey[i + 1]!))
+      ) {
         return {
           groupIndex: groupIndex + 1,
           itemIndex: i,
@@ -242,11 +246,11 @@ const getIndexesWhenSwappedToGroupAfter = ({
   return null;
 };
 
-export const getSwappedToGroupBeforeIndices = (
-  props: ItemGroupSwapProps
+const getGroupSwapResult = (
+  props: ItemGroupSwapProps,
+  indexes: SwappedGroupIndexesResult
 ): ItemGroupSwapResult | null => {
   'worklet';
-  const indexes = getIndexesWhenSwappedToGroupBefore(props);
   if (indexes === null) return null;
 
   const indexToKey = reorderInsert(
@@ -256,26 +260,15 @@ export const getSwappedToGroupBeforeIndices = (
     props.fixedKeys
   );
 
-  const keyToIndex = getKeyToIndex(indexToKey);
-
-  return { ...indexes, indexToKey, keyToIndex };
+  return { ...indexes, indexToKey, keyToIndex: getKeyToIndex(indexToKey) };
 };
 
-export const getSwappedToGroupAfterIndices = (
-  props: ItemGroupSwapProps
-): ItemGroupSwapResult | null => {
+export const getSwappedToGroupBeforeIndices = (props: ItemGroupSwapProps) => {
   'worklet';
-  const indexes = getIndexesWhenSwappedToGroupAfter(props);
-  if (indexes === null) return null;
+  return getGroupSwapResult(props, getIndexesWhenSwappedToGroupBefore(props));
+};
 
-  const indexToKey = reorderInsert(
-    props.indexToKey,
-    props.activeItemIndex,
-    indexes.itemIndex,
-    props.fixedKeys
-  );
-
-  const keyToIndex = getKeyToIndex(indexToKey);
-
-  return { ...indexes, indexToKey, keyToIndex };
+export const getSwappedToGroupAfterIndices = (props: ItemGroupSwapProps) => {
+  'worklet';
+  return getGroupSwapResult(props, getIndexesWhenSwappedToGroupAfter(props));
 };

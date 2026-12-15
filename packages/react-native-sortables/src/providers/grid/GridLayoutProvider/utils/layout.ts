@@ -1,6 +1,5 @@
 import type {
   AutoOffsetAdjustmentProps,
-  Coordinate,
   GridLayout,
   GridLayoutProps,
   Vector
@@ -8,7 +7,7 @@ import type {
 import { resolveDimension } from '../../../../utils';
 import { getCrossIndex, getMainIndex } from './helpers';
 
-export const calculateLayout = ({
+export const calculateGridMetrics = ({
   gaps,
   indexToKey,
   isVertical,
@@ -16,7 +15,7 @@ export const calculateLayout = ({
   itemWidths,
   numGroups,
   startCrossOffset
-}: GridLayoutProps): GridLayout | null => {
+}: GridLayoutProps) => {
   'worklet';
   const mainGroupSize = (isVertical ? itemWidths : itemHeights) as
     | null
@@ -26,70 +25,61 @@ export const calculateLayout = ({
     return null;
   }
 
+  const crossItemSizes = isVertical ? itemHeights : itemWidths;
   const crossAxisOffsets = [startCrossOffset ?? 0];
-  const itemPositions: Record<string, Vector> = {};
 
-  let mainCoordinate: Coordinate;
-  let crossCoordinate: Coordinate;
-  let crossItemSizes;
-
-  if (isVertical) {
-    // grid with specified number of columns (vertical orientation)
-    mainCoordinate = 'x';
-    crossCoordinate = 'y';
-    crossItemSizes = itemHeights;
-  } else {
-    // grid with specified number of rows (horizontal orientation)
-    mainCoordinate = 'y';
-    crossCoordinate = 'x';
-    crossItemSizes = itemWidths;
-  }
-
-  for (const [itemIndex, itemKey] of indexToKey.entries()) {
-    const crossItemSize = resolveDimension(crossItemSizes, itemKey);
-
-    // Return null if the item is not yet measured or the item main size
-    // is different than the main group size (main size must be always the same)
-    if (crossItemSize === null) {
+  for (let i = 0; i < indexToKey.length; i++) {
+    const size = resolveDimension(crossItemSizes, indexToKey[i]!);
+    if (size === null) {
       return null;
     }
 
-    const mainIndex = getMainIndex(itemIndex, numGroups);
-    const crossIndex = getCrossIndex(itemIndex, numGroups);
-    const crossAxisOffset = crossAxisOffsets[crossIndex] ?? 0;
-
-    // Update offset of the next group
-    crossAxisOffsets[crossIndex + 1] = Math.max(
-      crossAxisOffsets[crossIndex + 1] ?? 0,
-      crossAxisOffset + crossItemSize + gaps.cross
+    const group = getCrossIndex(i, numGroups);
+    crossAxisOffsets[group + 1] = Math.max(
+      crossAxisOffsets[group + 1] ?? 0,
+      (crossAxisOffsets[group] ?? 0) + size + gaps.cross
     );
-
-    // Update item position
-    itemPositions[itemKey] = {
-      [crossCoordinate]: crossAxisOffset,
-      [mainCoordinate]: mainIndex * (mainGroupSize + gaps.main)
-    } as Vector;
   }
 
-  let lastCrossOffset = crossAxisOffsets[crossAxisOffsets.length - 1];
-  lastCrossOffset = lastCrossOffset
-    ? Math.max(lastCrossOffset - gaps.cross, 0)
-    : 0;
+  return { crossAxisOffsets, mainGroupSize };
+};
 
-  const mainSize = (mainGroupSize + gaps.main) * numGroups - gaps.main;
+export const calculateLayout = (props: GridLayoutProps): GridLayout | null => {
+  'worklet';
+  const metrics = calculateGridMetrics(props);
+  if (!metrics) {
+    return null;
+  }
+
+  const { gaps, indexToKey, isVertical, numGroups } = props;
+  const { crossAxisOffsets, mainGroupSize } = metrics;
+  const mainStep = mainGroupSize + gaps.main;
+  const itemPositions: Record<string, Vector> = {};
+
+  for (let i = 0; i < indexToKey.length; i++) {
+    const main = getMainIndex(i, numGroups) * mainStep;
+    const cross = crossAxisOffsets[getCrossIndex(i, numGroups)] ?? 0;
+    itemPositions[indexToKey[i]!] = isVertical
+      ? { x: main, y: cross }
+      : { x: cross, y: main };
+  }
+
+  const start = crossAxisOffsets[0]!;
+  const end = crossAxisOffsets[crossAxisOffsets.length - 1]!;
+  const containerCrossSize = end ? Math.max(end - gaps.cross, 0) : 0;
+  const mainSize = mainStep * numGroups - gaps.main;
 
   return {
-    containerCrossSize: lastCrossOffset,
-    contentBounds: [
-      {
-        [crossCoordinate]: startCrossOffset ?? 0,
-        [mainCoordinate]: 0
-      } as Vector,
-      {
-        [crossCoordinate]: lastCrossOffset,
-        [mainCoordinate]: mainSize
-      } as Vector
-    ],
+    containerCrossSize,
+    contentBounds: isVertical
+      ? [
+          { x: 0, y: start },
+          { x: mainSize, y: containerCrossSize }
+        ]
+      : [
+          { x: start, y: 0 },
+          { x: containerCrossSize, y: mainSize }
+        ],
     crossAxisOffsets,
     itemPositions
   };

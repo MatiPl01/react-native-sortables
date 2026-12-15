@@ -18,7 +18,6 @@ export const shouldUpdateContainerDimensions = (
   'worklet';
   return (
     !currentContainerCrossSize ||
-    !currentContainerCrossSize ||
     (areValuesDifferent(
       currentContainerCrossSize,
       calculatedContainerCrossSize,

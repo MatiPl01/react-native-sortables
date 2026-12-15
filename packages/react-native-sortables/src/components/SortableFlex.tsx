@@ -32,7 +32,7 @@ function SortableFlex(props: SortableFlexProps) {
     ...rest
   } = usePropsWithDefaults(props, DEFAULT_SORTABLE_FLEX_PROPS);
 
-  const items = processChildren(children);
+  const items = useMemo(() => processChildren(children), [children]);
 
   const callbacks = useStableCallbackValues({
     onActiveItemDropped,

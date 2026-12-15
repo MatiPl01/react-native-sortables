@@ -49,6 +49,33 @@ describe('calculateLayout', () => {
     }
   );
 
+  it.each([
+    ['space-between', 0, 80],
+    ['space-around', 13.5, 66.5],
+    ['space-evenly', 18, 62]
+  ] as const)(
+    'distributes extra space with %s and a minimum gap',
+    (justifyContent, firstX, secondX) => {
+      const layout = calculateLayout(
+        createProps({
+          flexAlignments: {
+            alignContent: 'flex-start',
+            alignItems: 'flex-end',
+            justifyContent
+          },
+          gaps: { column: 6, row: 0 },
+          itemHeights: { a: 20, b: 30 },
+          itemWidths: 20
+        })
+      );
+
+      expect(layout?.itemPositions).toEqual({
+        a: { x: firstX, y: 10 },
+        b: { x: secondX, y: 0 }
+      });
+    }
+  );
+
   it('keeps paddings in the size of an empty container with gaps', () => {
     const layout = calculateLayout(
       createProps({
