@@ -58,7 +58,7 @@ jobs:
   # Build the React Native app
   build-react-native:
     name: 📱 Build ${{ matrix.app }} (${{ matrix.platform }})
-    runs-on: macos-15
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'macos-15' }}
     concurrency:
       group: build-react-native-${{ matrix.app }}-${{ matrix.platform }}-${{ github.ref }}
       cancel-in-progress: true
@@ -87,10 +87,6 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
-
-      - name: 🍎 Select Xcode (iOS only)
-        if: matrix.platform == 'ios'
-        run: sudo xcode-select --switch /Applications/Xcode_16.4.app
 
       - name: ☕ Setup Java (Android only)
         if: matrix.platform == 'android'
