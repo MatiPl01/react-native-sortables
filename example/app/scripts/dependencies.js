@@ -2,10 +2,7 @@ const path = require('path');
 
 const commonAppDir = path.resolve(__dirname, '..');
 
-// Resolve where a dependency actually lives from an app's perspective - its own
-// node_modules, or the monorepo root once yarn hoists it. Using `require.resolve`
-// is hoist-proof, so an app that pins a divergent major (e.g. gesture-handler v3
-// in the fabric example) autolinks that version rather than a guessed path.
+// Resolve packages from the host or shared app, including hoisted dependencies.
 function getRootPath(moduleName, currentAppDir) {
   try {
     return path.dirname(
@@ -18,20 +15,21 @@ function getRootPath(moduleName, currentAppDir) {
   }
 }
 
-function getDependencies(currentAppDir = '.', excludeCommon = []) {
+function getDependencies(currentAppDir = '.') {
   const commonAppPkg = require(path.resolve(commonAppDir, 'package.json'));
   const currentAppPkg = require(path.resolve(currentAppDir, 'package.json'));
 
-  const excluded = new Set(excludeCommon);
   const names = [
     ...Object.keys(commonAppPkg.dependencies ?? {}),
     ...Object.keys(commonAppPkg.devDependencies ?? {}),
     ...Object.keys(currentAppPkg.dependencies ?? {}),
     ...Object.keys(currentAppPkg.devDependencies ?? {})
-  ].filter(name => !excluded.has(name));
+  ];
 
   const result = {};
   for (const name of new Set(names)) {
+    // CLI 21 resolves React Native separately from autolinked modules.
+    if (name === 'react-native') continue;
     result[name] = { root: getRootPath(name, currentAppDir) };
   }
 

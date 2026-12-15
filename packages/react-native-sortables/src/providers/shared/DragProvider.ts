@@ -20,6 +20,7 @@ import {
 import type {
   Dimensions,
   DragContextType,
+  DragStartParams,
   OverDrag,
   ReorderTriggerOrigin,
   SortableCallbacks,
@@ -45,6 +46,8 @@ type StateContextType = {
   dragStartItemTouchOffset: null | Vector;
   dragStartTouchPosition: null | Vector;
   dragStartIndex: number;
+  pendingDragStart: DragStartParams | null;
+  dropTimeoutId: number;
   activationTimeoutId: number;
 };
 
@@ -53,6 +56,8 @@ const INITIAL_STATE: StateContextType = {
   dragStartIndex: -1,
   dragStartItemTouchOffset: null,
   dragStartTouchPosition: null,
+  dropTimeoutId: -1,
+  pendingDragStart: null,
   touchStartTouch: null
 };
 
@@ -81,6 +86,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activationAnimationDuration,
     activationState,
     activeAnimationProgress,
+    activeItemBroughtToFront,
     activeItemDimensions,
     activeItemDropped,
     activeItemKey,
@@ -104,6 +110,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     snapOffsetX,
     snapOffsetY,
     sortEnabled,
+    sortLocked,
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
@@ -126,7 +133,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     overDrag === 'horizontal' || overDrag === 'both';
   const hasVerticalOverDrag = overDrag === 'vertical' || overDrag === 'both';
 
-  const context = useMutableValue<StateContextType>(INITIAL_STATE);
+  const context = useMutableValue<StateContextType>({ ...INITIAL_STATE });
 
   const currentTouch = useMutableValue<null | TouchData>(null);
   // Used to trigger order change of items when the active item is dragged around
@@ -205,6 +212,19 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         areVectorsDifferent(newTouchPosition, touchPosition.value)
       ) {
         touchPosition.value = newTouchPosition;
+      }
+
+      // Bring to front only once dragged, so that a bare long press doesn't
+      // change the stacking order and dismiss a native context menu
+      if (
+        !activeItemBroughtToFront.value &&
+        Math.hypot(
+          newTouchPosition.x - startTouchPosition.x,
+          newTouchPosition.y - startTouchPosition.y
+        ) >= dragActivationFailOffset.value
+      ) {
+        activeItemBroughtToFront.value = true;
+        updateLayer?.(LayerState.FOCUSED);
       }
 
       // Active item position
@@ -295,6 +315,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeItemPosition.value = itemPosition;
       activeItemDimensions.value = itemDimensions;
       activationState.value = DragActivationState.ACTIVE;
+      activeItemBroughtToFront.value = false;
       ctx.dragStartIndex = keyToIndex.value[key] ?? -1;
 
       if (activeContainerId) {
@@ -303,8 +324,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       if (multiZoneActiveItemDimensions) {
         multiZoneActiveItemDimensions.value = itemDimensions;
       }
-
-      updateLayer?.(LayerState.FOCUSED);
 
       // We need to update the custom handle measurements if the custom handle
       // is used (touch position is relative to the handle in this case)
@@ -341,13 +360,19 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       // Use timeout to ensure that the callback is called after all animated
       // reactions are computed in the library (e.g. for the portal and collapsible
       // items case when the size of the active item must change after it is teleported)
+      const dragStartParams = {
+        fromIndex: ctx.dragStartIndex,
+        indexToKey: indexToKey.value,
+        key,
+        keyToIndex: keyToIndex.value
+      };
+      ctx.pendingDragStart = dragStartParams;
       setAnimatedTimeout(() => {
-        onDragStart({
-          fromIndex: ctx.dragStartIndex,
-          indexToKey: indexToKey.value,
-          key,
-          keyToIndex: keyToIndex.value
-        });
+        // Already called if the drag ended in the meantime
+        if (ctx.pendingDragStart === dragStartParams) {
+          ctx.pendingDragStart = null;
+          onDragStart(dragStartParams);
+        }
       });
     },
     [
@@ -355,6 +380,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeAnimationProgress,
       activeContainerId,
       activeHandleOffset,
+      activeItemBroughtToFront,
       activeItemDimensions,
       activeItemDropped,
       activationState,
@@ -372,7 +398,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       prevActiveItemKey,
       onDragStart,
       touchPosition,
-      updateLayer,
       updateActiveHandleMeasurements
     ]
   );
@@ -389,8 +414,10 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       const touch = e.allTouches[0];
       if (
         !touch ||
-        // Sorting is disabled
+        // Sorting is disabled, or locked until the auto offset adjustment
+        // is reset
         !sortEnabled.value ||
+        sortLocked.value ||
         // Absolute layout is not applied yet
         !usesAbsoluteLayout.value ||
         // Another item is already being touched/activated
@@ -447,6 +474,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       itemWidths,
       itemLayoutPositions,
       sortEnabled,
+      sortLocked,
       usesAbsoluteLayout
     ]
   );
@@ -555,8 +583,16 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       inactiveAnimationProgress.value = animate();
       activeAnimationProgress.value = animate();
 
-      updateLayer?.(LayerState.INTERMEDIATE);
+      if (activeItemBroughtToFront.value) {
+        updateLayer?.(LayerState.INTERMEDIATE);
+      }
       haptics.medium();
+
+      // The drag ended before the delayed start callback was called
+      if (ctx.pendingDragStart) {
+        onDragStart(ctx.pendingDragStart);
+        ctx.pendingDragStart = null;
+      }
 
       stableOnDragEnd({
         fromIndex,
@@ -566,9 +602,15 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         toIndex
       });
 
-      setAnimatedTimeout(() => {
-        activeItemDropped.value = true;
-        updateLayer?.(LayerState.IDLE);
+      const dropTimeoutId = setAnimatedTimeout(() => {
+        // Another item may have been picked up or dropped in the meantime
+        if (
+          activeItemKey.value === null &&
+          ctx.dropTimeoutId === dropTimeoutId
+        ) {
+          activeItemDropped.value = true;
+          updateLayer?.(LayerState.IDLE);
+        }
         onActiveItemDropped({
           fromIndex,
           indexToKey: indexToKey.value,
@@ -577,9 +619,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           toIndex
         });
       }, dropDuration);
+      ctx.dropTimeoutId = dropTimeoutId;
     },
     [
       activeContainerId,
+      activeItemBroughtToFront,
       activeItemKey,
       activeItemDimensions,
       activeItemDropped,
@@ -596,6 +640,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       keyToIndex,
       multiZoneActiveItemDimensions,
       onActiveItemDropped,
+      onDragStart,
       stableOnDragEnd,
       touchPosition,
       updateLayer,

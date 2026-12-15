@@ -1,16 +1,9 @@
 const path = require('path');
-const escape = require('escape-string-regexp');
 const {
   wrapWithReanimatedMetroConfig
 } = require('react-native-reanimated/metro-config');
 
-function blockDir(dir) {
-  return new RegExp(`^${escape(dir + path.sep)}.*$`);
-}
-
-function createMetroConfig(defaultConfig, currentAppDir, options = {}) {
-  const { excludeFromRoot = [], filterFromCommonApp = [] } = options;
-
+function createMetroConfig(defaultConfig, currentAppDir) {
   const monorepoRoot = path.resolve(currentAppDir, '../..');
 
   // Check if we're running expo-doctor (which expects default config)
@@ -41,25 +34,6 @@ function createMetroConfig(defaultConfig, currentAppDir, options = {}) {
   ];
 
   config.resolver.disableHierarchicalLookup = true;
-
-  const commonAppNodeModules = path.resolve(
-    currentAppDir,
-    '../app/node_modules'
-  );
-  const blockList = [
-    ...excludeFromRoot.map(m =>
-      blockDir(path.join(monorepoRoot, 'node_modules', m))
-    ),
-    // A host app can pin a divergent major of a shared dependency (e.g. the
-    // fabric example on gesture-handler v3). Block the common app's copy so the
-    // bundle resolves the host's own version, matching what the native build links.
-    ...filterFromCommonApp.map(m =>
-      blockDir(path.join(commonAppNodeModules, m))
-    )
-  ];
-  if (blockList.length > 0) {
-    config.resolver.blockList = blockList;
-  }
 
   return wrapWithReanimatedMetroConfig(config);
 }
