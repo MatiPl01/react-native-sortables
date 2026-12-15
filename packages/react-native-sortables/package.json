@@ -35,6 +35,7 @@
   },
   "files": [
     "src",
+    "!src/**/*.test.*",
     "dist",
     "LICENSE",
     "README.md",
@@ -90,8 +91,8 @@
     "format:deps": "syncpack format",
     "knip": "knip",
     "lint": "eslint --flag unstable_config_lookup_from_file --ignore-pattern .gitignore .",
-    "postpack": "rm ./README.md",
-    "prepack": "bob build && cp ../../README.md ./README.md",
+    "postpack": "rm ./README.md ./LICENSE",
+    "prepack": "test ! -e README.md && test ! -e LICENSE && bob build && cp ../../README.md ../../LICENSE .",
     "test": "jest",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
