@@ -10,7 +10,12 @@ import {
   withTiming
 } from 'react-native-reanimated';
 
-import { HIDDEN_X_OFFSET, IS_WEB, isFabric } from '../../../constants';
+import {
+  HIDDEN_X_OFFSET,
+  IS_ANDROID,
+  IS_WEB,
+  isFabric
+} from '../../../constants';
 import {
   interpolateVector,
   useAnimatedDebounce,
@@ -89,7 +94,12 @@ function useItemLayoutFabric(
   position: SharedValue<null | Vector>,
   zIndex: SharedValue<number>
 ): SharedValue<ViewStyle> {
-  const { activeItemDropped, usesAbsoluteLayout } = useCommonValuesContext();
+  const {
+    activeItemDropped,
+    indexToKey,
+    isStackingOrderDesc,
+    usesAbsoluteLayout
+  } = useCommonValuesContext();
   const transformStartPosition = useMutableValue<null | Vector>(null);
   const debounce = useAnimatedDebounce();
 
@@ -111,7 +121,11 @@ function useItemLayoutFabric(
     }
 
     if (!position.value) {
-      return HIDDEN_STYLE;
+      // Mount unmeasured cells above their siblings. Moving a focused Android
+      // view around a new cell in the native stack can reset its input focus.
+      return IS_ANDROID && !isStackingOrderDesc
+        ? { ...HIDDEN_STYLE, zIndex: indexToKey.value.length }
+        : HIDDEN_STYLE;
     }
 
     const startPosition = transformStartPosition.value;
