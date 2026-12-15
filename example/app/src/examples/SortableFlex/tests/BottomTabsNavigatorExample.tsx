@@ -63,8 +63,8 @@ const tabBarOptions: BottomTabNavigationOptions = {
       icon={faCircle}
     />
   ),
-  tabBarLabel: ({ focused }) => (
-    <Text style={focused ? styles.focusedLabel : styles.label}>Screen 1</Text>
+  tabBarLabel: ({ children, focused }) => (
+    <Text style={focused ? styles.focusedLabel : styles.label}>{children}</Text>
   )
 };
 
