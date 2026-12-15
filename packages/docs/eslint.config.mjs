@@ -4,6 +4,7 @@ import rootConfig from '../../eslint.config.mjs';
 
 export default [
   ...rootConfig,
+  { ignores: ['build/**', '.docusaurus/**'] },
   {
     rules: {
       'import/no-unresolved': 'off'

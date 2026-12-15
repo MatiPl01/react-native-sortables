@@ -192,17 +192,13 @@
   min-height: 400px;
   min-width: 300px;
   overflow: hidden;
+  user-select: none;
   width: 100%;
 }
 
 .fallback {
   padding: 2rem;
   text-align: center;
-}
-
-.gestureHandlerRoot {
-  flex: 1;
-  min-height: 400px;
 }
 
 /* Mobile Layout Logic */
