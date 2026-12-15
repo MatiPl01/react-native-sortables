@@ -29,6 +29,20 @@ import {
   getTotalGroupSize
 } from './utils';
 
+// A replacement can fit on the previous line, shifting the active item up.
+const getSwappedGroupIndex = (
+  groupIndex: number,
+  layout: FlexLayout | null,
+  activeKey: string
+) => {
+  'worklet';
+  const groups = layout?.itemGroups;
+  return !groups?.[groupIndex]?.includes(activeKey) &&
+    groups?.[groupIndex - 1]?.includes(activeKey)
+    ? groupIndex - 1
+    : groupIndex;
+};
+
 const useInsertStrategy: SortStrategyFactory = () => {
   const { activeItemKey, indexToKey, itemHeights, itemWidths, keyToIndex } =
     useCommonValuesContext();
@@ -216,7 +230,11 @@ const useInsertStrategy: SortStrategyFactory = () => {
       if (swapGroupAfterBound !== -Infinity) {
         swappedAfterGroupsCount =
           swappedAfterLayout.value?.itemGroups.length ?? 0;
-        groupIndex = afterIndexes.groupIndex;
+        groupIndex = getSwappedGroupIndex(
+          afterIndexes.groupIndex,
+          afterLayout,
+          activeKey
+        );
         firstAvailableInGroupIndex = afterIndexes.itemIndex;
         itemIndexInGroup = afterIndexes.itemIndexInGroup;
 
@@ -238,10 +256,15 @@ const useInsertStrategy: SortStrategyFactory = () => {
       swapGroupAfterOffset =
         currentGroupBeforeOffset +
         (currentLayout.crossAxisGroupSizes[groupIndex] ?? 0);
+      const afterGroupIndex = getSwappedGroupIndex(
+        afterIndexes.groupIndex,
+        afterLayout,
+        activeKey
+      );
       const afterSwapGroupBeforeOffset =
-        afterLayout?.crossAxisGroupOffsets[afterIndexes.groupIndex] ?? 0;
+        afterLayout?.crossAxisGroupOffsets[afterGroupIndex] ?? 0;
       const afterSwapGroupSize = Math.max(
-        afterLayout?.crossAxisGroupSizes?.[afterIndexes.groupIndex] ?? 0,
+        afterLayout?.crossAxisGroupSizes?.[afterGroupIndex] ?? 0,
         activeItemDimensions[crossDimension]
       );
       const swapOffset = afterSwapGroupBeforeOffset
@@ -251,7 +274,7 @@ const useInsertStrategy: SortStrategyFactory = () => {
           2
         : swapGroupAfterOffset;
       const additionalSwapOffset = getAdditionalSwapOffset(
-        afterLayout?.crossAxisGroupSizes?.[afterIndexes.groupIndex] ?? 0
+        afterLayout?.crossAxisGroupSizes?.[afterGroupIndex] ?? 0
       );
       swapGroupAfterBound = swapOffset + additionalSwapOffset;
     } while (
@@ -261,8 +284,7 @@ const useInsertStrategy: SortStrategyFactory = () => {
     );
 
     // MAIN AXIS BOUNDS
-    // currentGroup is the updated group after new layout calculation
-    // that contains the active item
+    groupIndex = getSwappedGroupIndex(groupIndex, currentLayout, activeKey);
     const currentGroup = currentLayout.itemGroups[groupIndex];
     if (!currentGroup) {
       const lastItemIndex = indexToKey.value.length - 1;
@@ -281,13 +303,10 @@ const useInsertStrategy: SortStrategyFactory = () => {
     }
     const mainAxisPosition = position[mainCoordinate];
 
-    // Find the itemIndexInGroup of the active item if it is in the same group
-    if (groupIndex === activeGroupIndex.value) {
-      const firstItemKey = currentGroup[0];
-      if (firstItemKey === undefined) return;
-      const firstItemIndex = keyToIndex.value[firstItemKey];
-      if (firstItemIndex === undefined) return;
-      itemIndexInGroup = activeIndex - firstItemIndex;
+    // The layout knows where in its line the active item really is
+    const activeIndexInGroup = currentGroup.indexOf(activeKey);
+    if (activeIndexInGroup !== -1) {
+      itemIndexInGroup = activeIndexInGroup;
     }
 
     const initialItemIndexInGroup = itemIndexInGroup;
@@ -465,10 +484,19 @@ const useInsertStrategy: SortStrategyFactory = () => {
       }
     }
 
-    const newIndex = Math.min(
+    let newIndex = Math.min(
       firstAvailableInGroupIndex + (itemIndexInGroup - initialItemIndexInGroup),
       indexToKey.value.length - 1
     );
+    // A fixed item cannot be replaced, so take the closest free slot on the
+    // way to it
+    const step = Math.sign(firstAvailableInGroupIndex - newIndex);
+    while (
+      newIndex !== firstAvailableInGroupIndex &&
+      fixedItemKeys?.value?.[indexToKey.value[newIndex]!]
+    ) {
+      newIndex += step;
+    }
 
     if (
       newIndex === activeIndex ||
