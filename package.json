@@ -11,7 +11,7 @@
     "husky": "^9.1.4",
     "lint-staged": "^15.5.0",
     "prettier": "^3.3.2",
-    "syncpack": "^12.3.3",
+    "syncpack": "^15.5.0",
     "ts-jest": "^29.1.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
@@ -22,7 +22,7 @@
       "eslint --fix ."
     ],
     "package.json": [
-      "syncpack format"
+      "bash -c 'yarn format:deps'"
     ]
   },
   "packageManager": "yarn@4.9.2",
