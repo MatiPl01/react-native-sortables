@@ -2,7 +2,11 @@ import { act, render } from '@testing-library/react-native';
 import { View } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { type AnimatedRef, makeMutable } from 'react-native-reanimated';
+import {
+  type AnimatedRef,
+  makeMutable,
+  scrollTo
+} from 'react-native-reanimated';
 
 import Sortable from '../../index';
 import type {
@@ -17,6 +21,14 @@ const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
 const COLLAPSED = 40;
 
+let mockIsAndroid = false;
+jest.mock('../../constants/platform', () => ({
+  ...jest.requireActual<object>('../../constants/platform'),
+  get IS_ANDROID() {
+    return mockIsAndroid;
+  }
+}));
+
 const mockScrollOffset = makeMutable(0);
 const scrollableRef = { current: null } as unknown as AnimatedRef<View>;
 
@@ -25,7 +37,7 @@ jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<object>('react-native-reanimated'),
   __esModule: true,
   measure: () => null,
-  scrollTo: () => undefined,
+  scrollTo: jest.fn(),
   useScrollViewOffset: () => mockScrollOffset
 }));
 
@@ -131,6 +143,10 @@ const canStartDrag = () => {
 };
 
 describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
+  afterEach(() => {
+    mockIsAndroid = false;
+  });
+
   it('reorders when no item changes size during the drag', () => {
     renderGrid();
     startDrag('a', 10);
@@ -230,6 +246,33 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
       expect(canStartDrag()).toBe(false);
     });
   });
+
+  it.each(['ios', 'android'])(
+    'aligns the scroll with the first shifted frame on %s',
+    platform => {
+      mockIsAndroid = platform === 'android';
+      renderGrid({ scrollable: true });
+      const progress = startDrag('a', 10);
+      setHeights(COLLAPSED);
+      moveTo(130);
+      expect(common.indexToKey.value).toEqual(['b', 'c', 'd', 'a']);
+
+      act(() => {
+        drag.handleDragEnd('a', progress);
+      });
+      const before = common.itemLayoutPositions.value.a!.y;
+      setHeights(EXPANDED);
+      const shift = 3 * (EXPANDED - COLLAPSED);
+      if (mockIsAndroid) {
+        expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
+        expect(common.itemLayoutPositions.value.a!.y).toBe(before);
+      }
+
+      advance(0); // first requestAnimationFrame in the React Native preset
+      expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
+      expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
+    }
+  );
 
   it('keeps the released item in place when items are resized right after the release', () => {
     renderGrid();

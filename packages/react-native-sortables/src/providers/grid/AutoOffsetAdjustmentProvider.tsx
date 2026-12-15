@@ -268,15 +268,13 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
                   itemCrossSize
                 };
 
-          setAnimatedTimeout(() => scrollBy?.(scrollDistance, false));
-
           ctx.state = AutoOffsetAdjustmentState.RESET;
 
           return {
             ...props,
             gaps: prevProps?.gaps ?? gaps,
             [isVertical ? 'itemHeights' : 'itemWidths']: prevCrossIteSizes,
-            requestNextLayout: true,
+            scrollAdjustment: scrollDistance,
             shouldAnimateLayout: false,
             startCrossOffset
           };
@@ -342,7 +340,6 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
         snapOffsetY,
         touchPosition,
         scrollPadding,
-        scrollBy,
         context,
         sortLocked,
         scrollableRef
