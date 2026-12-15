@@ -66,9 +66,9 @@ function colorToHex(color: string): string {
   );
   if (!match) return color;
 
-  const r = parseInt(match[1], 10).toString(16).padStart(2, '0');
-  const g = parseInt(match[2], 10).toString(16).padStart(2, '0');
-  const b = parseInt(match[3], 10).toString(16).padStart(2, '0');
+  const r = Number(match[1]).toString(16).padStart(2, '0');
+  const g = Number(match[2]).toString(16).padStart(2, '0');
+  const b = Number(match[3]).toString(16).padStart(2, '0');
   return `#${r}${g}${b}`.toUpperCase();
 }
 
@@ -111,18 +111,21 @@ export default function InteractiveExample({
         }
       });
 
-      replacements.forEach((val, key) => {
-        newCode = newCode.split(key).join(val);
+      replacements.forEach((value, token) => {
+        newCode = newCode.split(token).join(value);
       });
     }
     setDisplayCode(newCode);
   }, [code, colorMode, key]);
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(displayCode).then(() => {
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    });
+    navigator.clipboard
+      ?.writeText(displayCode)
+      .then(() => {
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000);
+      })
+      .catch(() => setIsCopied(false));
   }, [displayCode]);
 
   const handleReset = () => {
@@ -281,7 +284,7 @@ export default function InteractiveExample({
                   </div>
                 }>
                 {() => (
-                  <GestureHandlerRootView className={styles.gestureHandlerRoot}>
+                  <GestureHandlerRootView style={{ flex: 1, minHeight: 400 }}>
                     <React.Fragment key={key}>
                       <Component />
                     </React.Fragment>

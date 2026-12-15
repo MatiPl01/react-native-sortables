@@ -45,9 +45,11 @@ const config: Config = {
                 {
                   include: [
                     /node_modules[\\/]react-native-reanimated/,
+                    /node_modules[\\/]react-native-worklets/,
                     /node_modules[\\/]react-native-gesture-handler/,
                     /node_modules[\\/]react-native-sortables/
                   ],
+                  resolve: { fullySpecified: false },
                   test: /\.(js|jsx|ts|tsx)$/,
                   use: 'babel-loader'
                 }
