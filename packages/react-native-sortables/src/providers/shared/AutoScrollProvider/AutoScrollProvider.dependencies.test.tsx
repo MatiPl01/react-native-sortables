@@ -27,6 +27,7 @@ jest.mock('../../../constants/platform', () => ({
 jest.mock('../CommonValuesProvider', () => ({
   useCommonValuesContext: () => ({
     activeAnimationProgress: { value: 0 },
+    activeItemBroughtToFront: { value: true },
     containerRef: { current: null },
     touchPosition: { value: null }
   })

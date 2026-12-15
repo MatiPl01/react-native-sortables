@@ -165,14 +165,17 @@ function AutoScrollUpdater({
   scrollOffset,
   scrollToOffset
 }: AutoScrollUpdaterProps) {
-  const { activeAnimationProgress, touchPosition } = useCommonValuesContext();
+  const { activeAnimationProgress, activeItemBroughtToFront, touchPosition } =
+    useCommonValuesContext();
 
   const scrollAxis = isVertical ? 'y' : 'x';
   const activationOffset = toPair(autoScrollActivationOffset);
   const [maxStartVelocity, maxEndVelocity] = toPair(autoScrollMaxVelocity);
   const maxOverscroll = toPair(autoScrollMaxOverscroll);
 
-  const isActive = useDerivedValue(() => activeAnimationProgress.value === 1);
+  const isActive = useDerivedValue(
+    () => activeItemBroughtToFront.value && activeAnimationProgress.value === 1
+  );
 
   const contentAxisBounds = useDerivedValue<[number, number] | null>(() => {
     if (!contentBounds.value) {

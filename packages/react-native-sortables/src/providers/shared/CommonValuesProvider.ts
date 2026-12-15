@@ -61,6 +61,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
     controlledItemDimensions,
     customHandle,
     dragActivationDelay: _dragActivationDelay,
+    dragActivationDistance: _dragActivationDistance,
     dragActivationFailOffset: _dragActivationFailOffset,
     dropAnimationDuration: _dropAnimationDuration,
     enableActiveItemSnap: _enableActiveItemSnap,
@@ -115,6 +116,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
     const activationAnimationDuration = useAnimatableValue(
       _activationAnimationDuration
     );
+    const dragActivationDistance = useAnimatableValue(_dragActivationDistance);
     const dragActivationFailOffset = useAnimatableValue(
       _dragActivationFailOffset
     );
@@ -196,6 +198,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
         controlledItemDimensions,
         customHandle,
         dragActivationDelay,
+        dragActivationDistance,
         dragActivationFailOffset,
         dropAnimationDuration,
         enableActiveItemSnap,

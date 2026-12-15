@@ -187,11 +187,23 @@ Whether the **active item position** should be **clamped to the grid boundaries*
 
 ### dragActivationDelay
 
-The delay (in milliseconds) between when an item is initially pressed and when the drag gesture becomes active.
+How long to hold the item before pickup, in milliseconds. After pickup, [dragActivationDistance](#dragactivationdistance) determines when the drag starts.
 
 | type                 | default | required |
 | -------------------- | ------- | -------- |
 | `Animatable<number>` | 200     | NO       |
+
+---
+
+### dragActivationDistance
+
+After the [activation delay](#dragactivationdelay), the item gives pickup feedback. The drag starts when the pointer has moved this far from its initial position, measured in layout points. Set this to `0` to start dragging on a stationary hold.
+
+Before the delay expires, [dragActivationFailOffset](#dragactivationfailoffset) controls how much movement cancels the gesture.
+
+| type                 | default | required |
+| -------------------- | ------- | -------- |
+| `Animatable<number>` | 5       | NO       |
 
 ---
 
@@ -217,7 +229,7 @@ Duration (in milliseconds) of the animation after the item is dropped (the finge
 
 ### dragActivationFailOffset
 
-The maximum distance (in pixels) the finger can move from the touch start position without cancelling the activation of the drag gesture.
+Moving this many layout points from the initial press before the [activation delay](#dragactivationdelay) expires cancels pickup, allowing the surrounding view to scroll.
 
 | type                 | default | required |
 | -------------------- | ------- | -------- |
@@ -749,7 +761,11 @@ For more information about worklets refer to the [Reanimated documentation](http
 
 ### onDragStart
 
-Called when the drag gesture starts.
+Called once when the drag starts. `touchData` contains the initial press coordinates. The first `onDragMove` reports the pointer position that crossed the threshold.
+
+By default, releasing a stationary long press fires none of the drag callbacks. A drag that returns to its starting position still fires `onDragEnd` with equal indices, followed by `onActiveItemDropped` after the drop animation. Use `fromIndex !== toIndex` to detect a reorder.
+
+The order of touchable press events relative to drag callbacks can vary by platform. Use the drag callbacks for drag state.
 
 | type                | default | required |
 | ------------------- | ------- | -------- |
@@ -762,6 +778,7 @@ Called when the drag gesture starts.
 type DragStartCallback = (params: DragStartParams) => void;
 
 type DragStartParams = {
+  touchData: TouchData;
   key: string;
   fromIndex: number;
   indexToKey: Array<string>;
@@ -963,7 +980,7 @@ Once it is moved, the currently dragged item is rendered on top of all other ite
 
 Controls whether the zIndex of the sortable container should be raised while an item is dragged. This makes the dragged item render above sibling components outside of the grid.
 
-The dragged item and the container are brought to front once the finger moves by [`dragActivationFailOffset`](#dragactivationfailoffset), so a long press alone (e.g. one that opens a native context menu) does not change the stacking order.
+The item and its container move to the front when the drag starts. With the default [dragActivationDistance](#dragactivationdistance), a stationary long press can open a native context menu without changing the stacking order.
 
 | type      | default | required |
 | --------- | ------- | -------- |

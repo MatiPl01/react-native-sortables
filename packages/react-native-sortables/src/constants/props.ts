@@ -29,6 +29,7 @@ export const DEFAULT_SHARED_PROPS = {
   debug: false,
   dimensionsAnimationType: 'none',
   dragActivationDelay: 200,
+  dragActivationDistance: 5,
   dragActivationFailOffset: 5,
   dropAnimationDuration: 300,
   DropIndicatorComponent: DefaultDropIndicator,
