@@ -29,24 +29,18 @@ import {
   getTotalGroupSize
 } from './utils';
 
-// The line the active item really is in after the swap. The predicted one is
-// one too far when the item taking the place of the active item joins the
-// previous line.
+// A replacement can fit on the previous line, shifting the active item up.
 const getSwappedGroupIndex = (
-  indexes: ItemGroupSwapResult,
+  groupIndex: number,
   layout: FlexLayout | null,
   activeKey: string
 ) => {
   'worklet';
   const groups = layout?.itemGroups;
-  if (
-    groups &&
-    !groups[indexes.groupIndex]?.includes(activeKey) &&
-    groups[indexes.groupIndex - 1]?.includes(activeKey)
-  ) {
-    return indexes.groupIndex - 1;
-  }
-  return indexes.groupIndex;
+  return !groups?.[groupIndex]?.includes(activeKey) &&
+    groups?.[groupIndex - 1]?.includes(activeKey)
+    ? groupIndex - 1
+    : groupIndex;
 };
 
 const useInsertStrategy: SortStrategyFactory = () => {
@@ -236,7 +230,11 @@ const useInsertStrategy: SortStrategyFactory = () => {
       if (swapGroupAfterBound !== -Infinity) {
         swappedAfterGroupsCount =
           swappedAfterLayout.value?.itemGroups.length ?? 0;
-        groupIndex = getSwappedGroupIndex(afterIndexes, afterLayout, activeKey);
+        groupIndex = getSwappedGroupIndex(
+          afterIndexes.groupIndex,
+          afterLayout,
+          activeKey
+        );
         firstAvailableInGroupIndex = afterIndexes.itemIndex;
         itemIndexInGroup = afterIndexes.itemIndexInGroup;
 
@@ -259,7 +257,7 @@ const useInsertStrategy: SortStrategyFactory = () => {
         currentGroupBeforeOffset +
         (currentLayout.crossAxisGroupSizes[groupIndex] ?? 0);
       const afterGroupIndex = getSwappedGroupIndex(
-        afterIndexes,
+        afterIndexes.groupIndex,
         afterLayout,
         activeKey
       );
@@ -286,17 +284,8 @@ const useInsertStrategy: SortStrategyFactory = () => {
     );
 
     // MAIN AXIS BOUNDS
-    // currentGroup is the updated group after new layout calculation
-    // that contains the active item
-    let currentGroup = currentLayout.itemGroups[groupIndex];
-    // Taking the active item out of its line can let the next item join the
-    // previous line, so the active item is one line before the expected one
-    if (
-      !currentGroup?.includes(activeKey) &&
-      currentLayout.itemGroups[groupIndex - 1]?.includes(activeKey)
-    ) {
-      currentGroup = currentLayout.itemGroups[--groupIndex];
-    }
+    groupIndex = getSwappedGroupIndex(groupIndex, currentLayout, activeKey);
+    const currentGroup = currentLayout.itemGroups[groupIndex];
     if (!currentGroup) {
       const lastItemIndex = indexToKey.value.length - 1;
       if (
