@@ -59,6 +59,21 @@ it('selects the v3 adapter and wires the drag callbacks into the manual hook', (
   expect(typeof config.onTouchesUp).toBe('function');
 });
 
+it('reuses the drag gesture config until the caller deps change', () => {
+  const { rerender } = renderHook(
+    ({ dep }) => useDragGesture({ ...callbacks }, [dep]),
+    { initialProps: { dep: 1 } }
+  );
+  rerender({ dep: 1 });
+  rerender({ dep: 2 });
+
+  const [first, second, third] = useManualGesture.mock.calls.map(
+    ([config]: [unknown]) => config
+  );
+  expect(second).toBe(first);
+  expect(third).not.toBe(first);
+});
+
 it('creates a gesture only for the handlers that are provided and wraps them as worklets', () => {
   const onTap = jest.fn();
 
@@ -172,4 +187,32 @@ it('returns the bare touch tracker when only touch callbacks are set (no recogni
   expect(mocked.useLongPressGesture).not.toHaveBeenCalled();
   expect(useManualGesture).toHaveBeenCalledTimes(1);
   expect(mocked.useSimultaneousGestures).not.toHaveBeenCalled();
+});
+
+it('puts the double tap before the single tap, so that the single tap waits for it', () => {
+  renderHook(() =>
+    useTouchableGesture({
+      externalGesture: {},
+      failDistance: 10,
+      gestureMode: 'exclusive',
+      onDoubleTap: jest.fn(),
+      onTap: jest.fn()
+    })
+  );
+
+  const [[doubleTap], [tap]] = mocked.useTapGesture.mock.calls.slice(-2) as [
+    [{ numberOfTaps?: number }],
+    [{ numberOfTaps?: number }]
+  ];
+  expect(doubleTap.numberOfTaps).toBe(2);
+  expect(tap.numberOfTaps).toBeUndefined();
+
+  // The mocked hook returns a new object on every call, so the order of the
+  // exclusive gestures can be checked by identity
+  const [doubleTapGesture, tapGesture] = mocked.useTapGesture.mock.results
+    .slice(-2)
+    .map(({ value }) => value as unknown);
+  const exclusive = mocked.useExclusiveGestures.mock.calls[0] as Array<unknown>;
+  expect(exclusive[0]).toBe(doubleTapGesture);
+  expect(exclusive[1]).toBe(tapGesture);
 });

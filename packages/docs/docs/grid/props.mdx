@@ -105,7 +105,7 @@ Number of columns in the grid.
 
 Number of rows in the grid.
 
-Setting this prop switches the grid to a **horizontal layout**, in which items flow from left to right, then top to bottom.
+Setting this prop switches the grid to a **horizontal layout**, in which items flow from top to bottom, then left to right.
 
 | type     | default | required |
 | -------- | ------- | -------- |
@@ -242,10 +242,10 @@ Controls how items **are reordered** while the **active item** is being **dragge
   <summary>Type definitions</summary>
 
 ```tsx
-type SortableGridStrategy = 'insert' | 'swap' | SortableGridStrategyFactory;
+type SortableGridStrategy = 'insert' | 'swap' | SortStrategyFactory;
 ```
 
-{/* TODO: Add link to docs page explaining how to use SortableGridStrategyFactory */}
+{/* TODO: Add link to docs page explaining how to use SortStrategyFactory */}
 
 </details>
 
@@ -839,6 +839,12 @@ Called when the drag gesture ends. Data passed to the callback is sorted accordi
 | -------------------------------- | ------- | -------- |
 | `SortableGridDragEndCallback<T>` | NO      | NO       |
 
+:::warning
+
+The `data` param is available only when `onDragEnd` is a **plain JS function**. In a worklet it is `undefined`, so use `indexToKey` / `keyToIndex` there or pass a JS callback.
+
+:::
+
 <details>
   <summary>Type definitions</summary>
 
@@ -948,14 +954,16 @@ Strategy for setting zIndex of items. This determines which items appear on top 
 - `'desc'` - items with higher index have lower zIndex. This means items at the beginning of the list of items are rendered on top of items at the end.
 
 :::info
-The currently dragged item is always rendered on top of all other items, regardless of this setting.
+Once it is moved, the currently dragged item is rendered on top of all other items, regardless of this setting.
 :::
 
 ---
 
 ### bringToFrontWhenActive
 
-Controls whether the zIndex of the sortable container should be raised when a drag starts. This makes the dragged item render above sibling components outside of the grid.
+Controls whether the zIndex of the sortable container should be raised while an item is dragged. This makes the dragged item render above sibling components outside of the grid.
+
+The dragged item and the container are brought to front once the finger moves by [`dragActivationFailOffset`](#dragactivationfailoffset), so a long press alone (e.g. one that opens a native context menu) does not change the stacking order.
 
 | type      | default | required |
 | --------- | ------- | -------- |

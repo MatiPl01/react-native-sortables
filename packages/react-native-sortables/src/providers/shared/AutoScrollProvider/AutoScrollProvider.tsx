@@ -206,23 +206,32 @@ function AutoScrollUpdater({
       const scrollableSize =
         scrollableMeasurements[isVertical ? 'height' : 'width'];
 
+      // Start from the real offset when the target is behind it, which happens
+      // when the direction changes after the target went past what the scrollable
+      // can reach (differences below 1px are just rounding of the real offset)
+      const lead =
+        (scrollOffset.value - ctx.targetScrollOffset) * Math.sign(distance);
+      const baseOffset =
+        lead >= 1 ? scrollOffset.value : ctx.targetScrollOffset;
+
       let newScrollOffset = 0;
 
       if (distance > 0) {
         // scroll down
         newScrollOffset = Math.min(
-          ctx.targetScrollOffset + distance,
+          baseOffset + distance,
           ctx.sortableOffset - scrollableSize + bounds[1] + maxOverscroll[1]
         );
       } else if (distance < 0) {
         // scroll up
         newScrollOffset = Math.max(
-          ctx.targetScrollOffset + distance,
+          baseOffset + distance,
           ctx.sortableOffset + bounds[0] - maxOverscroll[0]
         );
       } else return;
 
-      if (Math.abs(newScrollOffset - ctx.targetScrollOffset) < 1) {
+      // Sub-pixel steps must add up, otherwise slow speeds would never scroll
+      if (newScrollOffset === ctx.targetScrollOffset) {
         return;
       }
 
@@ -231,6 +240,7 @@ function AutoScrollUpdater({
     },
     [
       context,
+      scrollOffset,
       scrollToOffset,
       contentAxisBounds,
       maxOverscroll,
@@ -244,6 +254,10 @@ function AutoScrollUpdater({
       'worklet';
       const ctx = context.value;
       if (!ctx?.progress) {
+        // The time outside the activation zone must not count as elapsed time
+        if (ctx) {
+          ctx.lastUpdateTimestamp = undefined;
+        }
         return;
       }
 
@@ -281,7 +295,8 @@ function AutoScrollUpdater({
     ]
   );
 
-  const frameCallback = useFrameCallback(frameCallbackFunction);
+  // Started when an item is activated, must not run on every frame before that
+  const frameCallback = useFrameCallback(frameCallbackFunction, false);
 
   const toggleFrameCallback = useCallback(
     (enabled: boolean) => {
@@ -292,11 +307,9 @@ function AutoScrollUpdater({
 
   const enableAutoScroll = useCallback(() => {
     'worklet';
-    if (context.value) {
-      return;
-    }
-
-    context.value = {
+    // The context is kept if auto scroll was disabled and enabled again during
+    // a drag, but the frame callback of the new updater still has to be started
+    context.value ??= {
       progress: 0,
       sortableOffset: getSortableOffset() ?? 0,
       startScrollOffset: scrollOffset.value,
@@ -358,7 +371,15 @@ function AutoScrollUpdater({
         debug?.updateDebugRects?.(containerPos, scrollableSize);
       }
     },
-    IS_WEB ? [debug] : undefined
+    IS_WEB
+      ? [
+          debug,
+          isVertical,
+          autoScrollExtrapolation,
+          ...activationOffset,
+          ...maxOverscroll
+        ]
+      : undefined
   );
 
   return null;

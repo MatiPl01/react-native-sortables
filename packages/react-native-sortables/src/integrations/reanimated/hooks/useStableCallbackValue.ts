@@ -1,67 +1,63 @@
-import { useCallback, useEffect } from 'react';
-import { isWorkletFunction, runOnJS } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import {
+  isWorkletFunction,
+  makeMutable,
+  runOnJS
+} from 'react-native-reanimated';
 
 import type { AnyFunction } from '../../../helperTypes';
-import useMutableValue from './useMutableValue';
 
-// We cannot store a function as a SharedValue because reanimated will treat
-// it as an animation and will try to execute the animation when assigned
-// to the SharedValue. Since we want the function to be treated as a value,
-// we wrap it in an object and store the object in the SharedValue.
-type WrappedCallback<C extends AnyFunction> = {
-  call: C;
+// A shared value treats a bare function as an animation.
+type StoredCallback<C extends AnyFunction> = {
+  worklet?: C;
 };
 
-const wrap = <C extends AnyFunction>(callback: C): WrappedCallback<C> => {
-  if (isWorkletFunction(callback)) {
-    return { call: callback };
-  }
+// Keep the dispatcher outside the hook so it cannot retain the render scope (#619).
+const createStableCallback = <C extends AnyFunction>() => {
+  const shared = makeMutable<null | StoredCallback<C>>(null);
+  const store = { js: undefined as C | undefined, shared };
+
+  const dispatch = (...args: Parameters<C>) => {
+    store.js?.(...args);
+  };
+
   return {
-    call: ((...args: Parameters<C>) => {
+    stable: (...args: Parameters<C>) => {
       'worklet';
-      runOnJS(callback)(...args);
-    }) as C
+      const stored = shared.value;
+      if (!stored) return;
+      if (stored.worklet) stored.worklet(...args);
+      else runOnJS(dispatch)(...args);
+    },
+    store
   };
 };
 
-/** Creates a stable worklet callback that can be called from the UI runtime
- * @param callback The JavaScript or worklet function to be called
- * @returns A worklet function that can be safely called from the UI thread
- * @default Behavior:
- * - If passed a regular JS function, calls it on the JS thread using runOnJS
- * - If passed a worklet function, calls it directly on the UI thread
- * @important The returned function maintains a stable reference and properly handles
- * thread execution based on the input callback type
- */
+/** Dispatches to the latest JS callback or worklet through a stable UI callback. */
 export default function useStableCallbackValue<C extends AnyFunction>(
   callback?: C
 ) {
-  const stableCallback = useMutableValue<null | WrappedCallback<C>>(null);
+  const [{ stable, store }] = useState(createStableCallback<C>);
+  const workletCallback = isWorkletFunction(callback) ? callback : undefined;
+  const hasCallback = !!callback;
+
+  // Only worklets and changes in callback presence need to cross runtimes.
+  useEffect(() => {
+    store.js = callback;
+  }, [callback, store]);
 
   useEffect(() => {
-    if (callback) {
-      stableCallback.value = wrap(callback);
-    } else {
-      stableCallback.value = null;
-    }
-  }, [callback, stableCallback]);
+    store.shared.value = hasCallback ? { worklet: workletCallback } : null;
+  }, [workletCallback, hasCallback, store]);
 
-  // A wrapped JS callback roots its scope on the UI runtime, and the mutable is
-  // never disposed. Kept out of the effect above, whose cleanup would also run
-  // on every `callback` change and could blank the value mid-call.
-  // https://github.com/MatiPl01/react-native-sortables/issues/619
+  // Cleaning up on each callback change would briefly drop calls.
   useEffect(
     () => () => {
-      stableCallback.value = null;
+      store.shared.value = null;
+      store.js = undefined;
     },
-    [stableCallback]
+    [store]
   );
 
-  return useCallback(
-    (...args: Parameters<C>) => {
-      'worklet';
-      stableCallback.value?.call(...args);
-    },
-    [stableCallback]
-  );
+  return stable;
 }
