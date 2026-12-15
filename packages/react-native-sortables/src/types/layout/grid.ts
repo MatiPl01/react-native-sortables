@@ -12,7 +12,7 @@ export type GridLayoutProps = {
   isVertical: boolean;
   numGroups: number;
   shouldAnimateLayout?: boolean;
-  requestNextLayout?: boolean;
+  scrollAdjustment?: number;
   startCrossOffset?: Maybe<number>;
 };
 
