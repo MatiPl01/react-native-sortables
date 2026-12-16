@@ -4,7 +4,15 @@ import { IS_IOS, IS_WEB } from '@/constants';
 import * as SortableFlex from '@/examples/SortableFlex';
 import * as SortableGrid from '@/examples/SortableGrid';
 
+import ZeegoExample from '../ZeegoExample';
 import type { Routes } from './types';
+
+const zeegoRoute = !IS_WEB && {
+  Zeego: {
+    Component: ZeegoExample,
+    name: 'Zeego Menus'
+  }
+};
 
 const routes: Routes = {
   SortableGrid: {
@@ -63,6 +71,7 @@ const routes: Routes = {
             Component: SortableGrid.features.TouchableExample,
             name: 'Touchable'
           },
+          ...zeegoRoute,
           Debug: {
             Component: SortableGrid.features.DebugExample,
             name: 'Debug'
@@ -158,6 +167,7 @@ const routes: Routes = {
             Component: SortableFlex.features.TouchableExample,
             name: 'Touchable'
           },
+          ...zeegoRoute,
           Debug: {
             Component: SortableFlex.features.DebugExample,
             name: 'Debug'
