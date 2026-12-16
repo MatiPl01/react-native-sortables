@@ -232,7 +232,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
         shouldAnimateLayout.value = true;
       }
 
-      if (scrollAdjustment !== undefined && layoutRequestId) {
+      if (scrollAdjustment !== undefined && layoutRequestId !== undefined) {
         setAnimatedTimeout(() => {
           layoutRequestId.value++;
         });

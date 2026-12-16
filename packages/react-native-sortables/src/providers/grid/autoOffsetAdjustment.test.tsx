@@ -20,6 +20,7 @@ import {
   useDragContext,
   useMeasurementsContext
 } from '../shared';
+import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentProvider';
 import { GRID_STRATEGIES } from './GridLayoutProvider';
 
 const KEYS = ['a', 'b', 'c', 'd'];
@@ -49,6 +50,7 @@ jest.mock('react-native-reanimated', () => ({
 let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
+let adjustment: ReturnType<typeof useAutoOffsetAdjustmentContext>;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
@@ -56,6 +58,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
+  adjustment = useAutoOffsetAdjustmentContext();
   return GRID_STRATEGIES.insert();
 };
 
@@ -77,6 +80,15 @@ const setHeights = (height: number) =>
       KEYS.map(key => [key, height])
     );
   });
+
+function measureHeights(height: number) {
+  act(() => {
+    KEYS.forEach(key =>
+      measurements.handleItemMeasurement(key, { height, width: 300 })
+    );
+  });
+  advance(0);
+}
 
 type GridProps = {
   autoAdjustOffsetDuringDrag?: boolean;
@@ -152,7 +164,72 @@ const canStartDrag = () => {
 describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   afterEach(() => {
     mockIsAndroid = false;
+    mockScrollOffset.value = 0;
   });
+
+  it('mounts the adjustment provider only when requested', () => {
+    const { rerender } = renderGrid({ autoAdjustOffsetDuringDrag: false });
+    expect(adjustment).toBeNull();
+    rerender(<Grid />);
+    expect(adjustment).not.toBeNull();
+    rerender(<Grid autoAdjustOffsetDuringDrag={false} />);
+    expect(adjustment).toBeNull();
+  });
+
+  it('preserves the grab point and order in a plain container', () => {
+    renderGrid();
+    act(() => {
+      common.enableActiveItemSnap.value = false;
+    });
+    const progress = startDrag('b', 110);
+    moveTo(120);
+    measureHeights(COLLAPSED);
+    advance(50);
+    // The touch is 10% down the card, so its offset shrinks from 10 to 4.
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(120 - 4);
+    expect(common.itemLayoutPositions.value.b?.y).toBeCloseTo(110 - 4);
+    expect(common.indexToKey.value).toEqual(KEYS);
+    act(() => drag.handleDragEnd('b', progress));
+    setHeights(EXPANDED);
+    advance(500);
+    expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+    expect(common.sortLocked.value).toBe(false);
+  });
+
+  it.each([
+    { distance: 0, scroll: -12 },
+    { distance: 0, scroll: 0 },
+    { distance: 12, scroll: 12 },
+    { distance: 30, scroll: 50 }
+  ])(
+    'resets the layout after scrolling back $distance from $scroll',
+    ({ distance, scroll }) => {
+      mockScrollOffset.value = scroll;
+      renderGrid({ scrollable: true });
+      const progress = startDrag('a', 10);
+      moveTo(18);
+      measureHeights(COLLAPSED);
+      advance(400);
+      expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(30);
+      act(() => drag.handleDragEnd('a', progress));
+      jest.mocked(scrollTo).mockClear();
+      setHeights(EXPANDED);
+      expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(30 - distance);
+      advance(50);
+      if (distance === 0) {
+        expect(scrollTo).not.toHaveBeenCalled();
+      } else {
+        expect(scrollTo).toHaveBeenCalledWith(
+          scrollableRef,
+          0,
+          scroll - distance,
+          false
+        );
+      }
+      expect(common.sortLocked.value).toBe(false);
+      expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+    }
+  );
 
   it('reorders when no item changes size during the drag', () => {
     renderGrid();
@@ -270,14 +347,8 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
       const progress = startDrag('a', 10);
       advance(400);
       moveTo(18);
-      const { handleItemMeasurement } = measurements;
       for (const height of [85, 65, COLLAPSED]) {
-        act(() => {
-          KEYS.forEach(key =>
-            handleItemMeasurement(key, { height, width: 300 })
-          );
-        });
-        advance(0);
+        measureHeights(height);
         expect(common.indexToKey.value).toEqual(KEYS);
       }
       expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(offset);
