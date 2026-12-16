@@ -19,6 +19,7 @@ import {
 } from '../../integrations/reanimated';
 import type {
   Dimensions,
+  DragAdjustment,
   DragContextType,
   DragStartParams,
   OverDrag,
@@ -62,7 +63,7 @@ const INITIAL_STATE: StateContextType = {
   touchStartTouch: null
 };
 
-type DragProviderProps = PropsWithChildren<
+export type DragProviderProps = PropsWithChildren<
   Required<SortableCallbacks> & {
     hapticsEnabled: boolean;
     overDrag: OverDrag;
@@ -71,9 +72,10 @@ type DragProviderProps = PropsWithChildren<
 >;
 
 const { DragProvider, useDragContext } = createProvider('Drag')<
-  DragProviderProps,
+  DragProviderProps & { dragAdjustment?: DragAdjustment },
   DragContextType
 >(({
+  dragAdjustment,
   hapticsEnabled,
   onActiveItemDropped,
   onDragEnd: stableOnDragEnd,
@@ -98,7 +100,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     dragActivationDelay,
     dragActivationDistance,
     dragActivationFailOffset,
-    dragAdjustment,
     dropAnimationDuration,
     enableActiveItemSnap,
     inactiveAnimationProgress,

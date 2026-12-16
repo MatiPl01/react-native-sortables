@@ -8,6 +8,7 @@ import type {
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
+import type { DragProviderProps } from '../shared/DragProvider';
 import { ContextProviderComposer } from '../utils';
 import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
 import type { GridLayoutProviderProps } from './GridLayoutProvider';
@@ -35,17 +36,19 @@ export default function GridProvider({
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const beforeDrag = autoAdjustOffsetDuringDrag
-    ? [
-        <AutoOffsetAdjustmentProvider
-          autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
-          autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
-        />
-      ]
-    : undefined;
+  const renderDrag = (props: DragProviderProps) => (
+    <AutoOffsetAdjustmentProvider
+      {...props}
+      autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
+      autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+    />
+  );
 
   const providers = [
-    <SharedProvider {...sharedProps} beforeDrag={beforeDrag} />,
+    <SharedProvider
+      {...sharedProps}
+      renderDrag={autoAdjustOffsetDuringDrag ? renderDrag : undefined}
+    />,
     <GridLayoutProvider
       columnGap={columnGap}
       isVertical={isVertical}
