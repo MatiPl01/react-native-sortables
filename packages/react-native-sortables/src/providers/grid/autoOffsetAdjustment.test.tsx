@@ -178,10 +178,13 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   it('mounts the adjustment provider only when requested', () => {
     const { rerender } = renderGrid({ autoAdjustOffsetDuringDrag: false });
     expect(adjustment).toBeNull();
+    expect(common.dragAdjustment).toBeUndefined();
     rerender(<Grid />);
     expect(adjustment).not.toBeNull();
+    expect(common.dragAdjustment).toBeDefined();
     rerender(<Grid autoAdjustOffsetDuringDrag={false} />);
     expect(adjustment).toBeNull();
+    expect(common.dragAdjustment).toBeUndefined();
   });
 
   it('preserves the grab point and order in a plain container', () => {

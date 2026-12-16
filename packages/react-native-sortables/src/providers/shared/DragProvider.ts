@@ -30,7 +30,6 @@ import { DragActivationState, LayerState } from '../../types';
 import {
   areVectorsDifferent,
   calculateSnapOffset,
-  getCollapsingSize,
   getItemDimensions,
   getKeyToIndex
 } from '../../utils';
@@ -45,7 +44,6 @@ import { usePortalContext } from './PortalProvider';
 type StateContextType = {
   touchStartTouch: null | TouchData;
   pickup: null | {
-    dimensions: Dimensions | null;
     offset: Vector;
     position: Vector;
   };
@@ -66,7 +64,6 @@ const INITIAL_STATE: StateContextType = {
 
 type DragProviderProps = PropsWithChildren<
   Required<SortableCallbacks> & {
-    autoAdjustOffsetDuringDrag?: boolean;
     hapticsEnabled: boolean;
     overDrag: OverDrag;
     reorderTriggerOrigin: ReorderTriggerOrigin;
@@ -77,7 +74,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
   DragProviderProps,
   DragContextType
 >(({
-  autoAdjustOffsetDuringDrag,
   hapticsEnabled,
   onActiveItemDropped,
   onDragEnd: stableOnDragEnd,
@@ -96,14 +92,13 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activeItemDropped,
     activeItemKey,
     activeItemPosition,
-    collapse,
     containerHeight,
     containerId,
     containerWidth,
-    customHandle,
     dragActivationDelay,
     dragActivationDistance,
     dragActivationFailOffset,
+    dragAdjustment,
     dropAnimationDuration,
     enableActiveItemSnap,
     inactiveAnimationProgress,
@@ -123,6 +118,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
+  const animation = dragAdjustment?.animation;
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
@@ -165,25 +161,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     [activeItemPosition, itemCurrentPositions]
   );
 
-  const getTouchOffset = useCallback(
-    (size: Dimensions) => {
-      'worklet';
-      const { pickup } = context.value;
-      if (!pickup) return null;
-      const { dimensions, offset } = pickup;
-      if (!dimensions || dimensions === size) return offset;
-      return {
-        x: dimensions.width
-          ? (offset.x * size.width) / dimensions.width
-          : offset.x,
-        y: dimensions.height
-          ? (offset.y * size.height) / dimensions.height
-          : offset.y
-      };
-    },
-    [context]
-  );
-
   // ACTIVE ITEM POSITION UPDATER
   useAnimatedReaction(
     () => ({
@@ -191,6 +168,10 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
+      grabDimensions: animation?.getDimensions(
+        activeItemKey.value,
+        activeItemDimensions.value
+      ),
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
@@ -200,17 +181,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       progress: activeAnimationProgress.value,
       scrollDiff: scrollOffsetDiff?.value,
       startTouch: context.value.touchStartTouch,
-      touch: currentTouch.value,
-      visualSize:
-        collapse && !customHandle && activeItemKey.value !== null
-          ? getCollapsingSize(collapse, activeItemKey.value)
-          : undefined
+      touch: currentTouch.value
     }),
     ({
       activeDimensions,
       containerH,
       containerW,
       enableSnap,
+      grabDimensions,
       handleOffset,
       handleSize,
       key,
@@ -220,8 +198,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       progress,
       scrollDiff,
       startTouch,
-      touch,
-      visualSize
+      touch
     }) => {
       if (
         key === null ||
@@ -274,30 +251,29 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const offsetFor = (size: Dimensions) =>
-        enableSnap
+      const offsetFor = (size: Dimensions, snap = enableSnap) => {
+        const offset = snap
           ? calculateSnapOffset(
               offsetX,
               offsetY,
               handleSize ?? size,
               handleOffset
             )
-          : (getTouchOffset(size) ?? pickup.offset);
+          : pickup.offset;
+        return dragAdjustment && !snap
+          ? dragAdjustment.adjustOffset(size, offset)
+          : offset;
+      };
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
-      const size =
-        collapse &&
-        visualSize !== undefined &&
-        visualSize !== activeDimensions[collapse.dimension]
-          ? { ...activeDimensions, [collapse.dimension]: visualSize }
-          : activeDimensions;
+      const size = grabDimensions ?? activeDimensions;
       let grabOffset =
         size === activeDimensions ? targetOffset : offsetFor(size);
       if (enableSnap && progress !== 1) {
         grabOffset = interpolateVector(
           progress,
-          getTouchOffset(size) ?? pickup.offset,
+          offsetFor(size, false),
           grabOffset
         );
       }
@@ -399,12 +375,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         y: itemPosition.y + offset.y
       };
       touchPosition.value = position;
-      ctx.pickup = {
-        dimensions:
-          autoAdjustOffsetDuringDrag && !customHandle ? itemDimensions : null,
-        offset,
-        position
-      };
+      ctx.pickup = { offset, position };
+      dragAdjustment?.onPickup(itemDimensions, offset);
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -442,9 +414,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeItemDropped,
       activationState,
       activeItemKey,
-      autoAdjustOffsetDuringDrag,
       context,
-      customHandle,
+      dragAdjustment,
       dragActivationDistance,
       setActiveItemPosition,
       startDrag,
@@ -646,7 +617,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           keyToIndex: keyToIndex.value,
           toIndex
         });
-        if (dropDuration > 0) collapse?.measureBeforeExpansion();
+        if (dropDuration > 0) animation?.onDrop();
       }
 
       const dropTimeoutId = setAnimatedTimeout(() => {
@@ -690,7 +661,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       onActiveItemDropped,
       dragActivationDistance,
       startDrag,
-      collapse,
+      animation,
       stableOnDragEnd,
       touchPosition,
       updateLayer,
@@ -722,7 +693,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
   return {
     value: {
-      getTouchOffset,
       handleDragEnd,
       handleOrderChange,
       handleTouchesMove,

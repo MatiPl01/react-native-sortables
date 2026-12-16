@@ -1,5 +1,4 @@
 import {
-  createContext,
   type PropsWithChildren,
   useCallback,
   useLayoutEffect,
@@ -12,19 +11,19 @@ import { isPaper } from '../../constants';
 import { setAnimatedTimeout } from '../../integrations/reanimated';
 import type {
   CommonValuesContextType,
-  ItemSizes,
-  MeasurementsContextType
+  Dimensions,
+  ItemSizes
 } from '../../types';
-import { error, getContextProvider } from '../../utils';
+import { error, getCollapsingSize, getContextProvider } from '../../utils';
 import {
   CommonValuesContext,
   useCommonValuesContext
-} from './CommonValuesProvider';
-import { useMeasurementsContext } from './MeasurementsProvider';
+} from '../shared/CommonValuesProvider';
+import {
+  CollapseMeasurementContext,
+  useMeasurementsContext
+} from '../shared/MeasurementsProvider';
 
-export const CollapseMeasurementContext = createContext<
-  MeasurementsContextType['handleItemMeasurement'] | null
->(null);
 const MeasurementProvider = getContextProvider(CollapseMeasurementContext);
 const Provider = getContextProvider(CommonValuesContext);
 
@@ -80,7 +79,7 @@ export default function CollapsibleItemsProvider({
   }, [activeItemDropped, canMeasure, sortLocked]);
 
   const vertical = controlledItemDimensions.width;
-  const dimension = vertical ? 'height' : 'width';
+  const dimension: keyof Dimensions = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
 
@@ -97,29 +96,34 @@ export default function CollapsibleItemsProvider({
     withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
   );
 
-  const value = useMemo<CommonValuesContextType>(
-    () => ({
+  const value = useMemo<CommonValuesContextType>(() => {
+    const animation = { dimension, expandedSizes, progress, size } as const;
+    return {
       ...common,
       collapse: {
-        dimension,
-        expandedSizes,
-        measureBeforeExpansion,
-        progress,
-        size
+        ...animation,
+        getDimensions: (key: null | string, target: Dimensions | null) => {
+          'worklet';
+          if (!target || key === null) return target;
+          const length = getCollapsingSize(animation, key);
+          return length === undefined || length === target[dimension]
+            ? target
+            : { ...target, [dimension]: length };
+        },
+        onDrop: measureBeforeExpansion
       },
       [sizeKey]: layoutSizes
-    }),
-    [
-      common,
-      dimension,
-      expandedSizes,
-      layoutSizes,
-      measureBeforeExpansion,
-      progress,
-      size,
-      sizeKey
-    ]
-  );
+    };
+  }, [
+    common,
+    dimension,
+    expandedSizes,
+    layoutSizes,
+    measureBeforeExpansion,
+    progress,
+    size,
+    sizeKey
+  ]);
 
   return (
     <Provider value={value}>

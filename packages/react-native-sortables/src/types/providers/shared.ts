@@ -55,8 +55,21 @@ export type ItemCollapse = {
   dimension: Dimension;
   size: number;
   expandedSizes: SharedValue<ItemSizes>;
-  measureBeforeExpansion: () => void;
   progress: SharedValue<number>;
+};
+
+type DragAnimation = {
+  getDimensions: (
+    key: null | string,
+    target: Dimensions | null
+  ) => Dimensions | null;
+  onDrop: () => void;
+};
+
+export type DragAdjustment = {
+  animation?: DragAnimation;
+  onPickup: (size: Dimensions, offset: Vector) => void;
+  adjustOffset: (size: Dimensions, offset: Vector) => Vector;
 };
 
 export type ControlledDimensions = { width: boolean; height: boolean };
@@ -96,7 +109,8 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
-      collapse?: ItemCollapse;
+      collapse?: DragAnimation & ItemCollapse;
+      dragAdjustment?: DragAdjustment;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;
@@ -143,7 +157,6 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
-  getTouchOffset: (size: Dimensions) => null | Vector;
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,

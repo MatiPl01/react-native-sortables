@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { createContext, useCallback, useRef } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { runOnUI } from 'react-native-reanimated';
 
@@ -18,6 +18,10 @@ import { areValuesDifferent, resolveDimension } from '../../utils';
 import { createProvider } from '../utils';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useMultiZoneContext } from './MultiZoneProvider';
+
+export const CollapseMeasurementContext = createContext<
+  MeasurementsContextType['handleItemMeasurement'] | null
+>(null);
 
 type StateContextType = {
   measuredItemKeys: Set<string>;
