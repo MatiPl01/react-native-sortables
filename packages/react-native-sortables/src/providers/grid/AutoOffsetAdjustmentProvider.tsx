@@ -307,10 +307,11 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
             itemKey
           });
 
-          // A scroll view cannot absorb the part of the expansion past its start.
+          // Only compensate for the distance we can actually scroll back.
+          const available = Math.max(0, scrollOffset?.value ?? 0);
           const scrollDistance = Math.max(
             newCrossOffset - oldCrossOffset,
-            -Math.max(0, scrollOffset?.value ?? 0)
+            -available
           );
           const startCrossOffset = additionalCrossOffset.value + scrollDistance;
 

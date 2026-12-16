@@ -44,9 +44,11 @@ import { usePortalContext } from './PortalProvider';
 
 type StateContextType = {
   touchStartTouch: null | TouchData;
-  dragStartItemDimensions: Dimensions | null;
-  dragStartItemTouchOffset: null | Vector;
-  dragStartTouchPosition: null | Vector;
+  pickup: null | {
+    dimensions: Dimensions | null;
+    offset: Vector;
+    position: Vector;
+  };
   dragStartIndex: number;
   pendingDragStart: DragStartParams | null;
   dropTimeoutId: number;
@@ -56,11 +58,9 @@ type StateContextType = {
 const INITIAL_STATE: StateContextType = {
   activationTimeoutId: -1,
   dragStartIndex: -1,
-  dragStartItemDimensions: null,
-  dragStartItemTouchOffset: null,
-  dragStartTouchPosition: null,
   dropTimeoutId: -1,
   pendingDragStart: null,
+  pickup: null,
   touchStartTouch: null
 };
 
@@ -168,11 +168,10 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
   const getTouchOffset = useCallback(
     (size: Dimensions) => {
       'worklet';
-      const {
-        dragStartItemDimensions: dimensions,
-        dragStartItemTouchOffset: offset
-      } = context.value;
-      if (!offset || !dimensions || dimensions === size) return offset;
+      const { pickup } = context.value;
+      if (!pickup) return null;
+      const { dimensions, offset } = pickup;
+      if (!dimensions || dimensions === size) return offset;
       return {
         x: dimensions.width
           ? (offset.x * size.width) / dimensions.width
@@ -192,17 +191,15 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
-      itemTouchOffset: context.value.dragStartItemTouchOffset,
+      handleOffset: activeHandleOffset?.value,
+      handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
       offsetX: snapOffsetX.value,
       offsetY: snapOffsetY.value,
+      pickup: context.value.pickup,
       progress: activeAnimationProgress.value,
       scrollDiff: scrollOffsetDiff?.value,
-      snapItemDimensions:
-        activeHandleMeasurements?.value ?? activeItemDimensions.value,
-      snapItemOffset: activeHandleOffset?.value,
       startTouch: context.value.touchStartTouch,
-      startTouchPosition: context.value.dragStartTouchPosition,
       touch: currentTouch.value,
       visualSize:
         collapse && !customHandle && activeItemKey.value !== null
@@ -214,16 +211,15 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH,
       containerW,
       enableSnap,
-      itemTouchOffset,
+      handleOffset,
+      handleSize,
       key,
       offsetX,
       offsetY,
+      pickup,
       progress,
       scrollDiff,
-      snapItemDimensions,
-      snapItemOffset,
       startTouch,
-      startTouchPosition,
       touch,
       visualSize
     }) => {
@@ -232,9 +228,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         containerH === null ||
         containerW === null ||
         !activeDimensions ||
-        !snapItemDimensions ||
-        !itemTouchOffset ||
-        !startTouchPosition ||
+        !pickup ||
         !touch ||
         !startTouch
       ) {
@@ -246,8 +240,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       // Touch position
 
       const newTouchPosition = {
-        x: startTouchPosition.x + (touch.absoluteX - startTouch.absoluteX),
-        y: startTouchPosition.y + (touch.absoluteY - startTouch.absoluteY)
+        x: pickup.position.x + (touch.absoluteX - startTouch.absoluteX),
+        y: pickup.position.y + (touch.absoluteY - startTouch.absoluteY)
       };
 
       if (scrollDiff) {
@@ -282,28 +276,28 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       const offsetFor = (size: Dimensions) =>
         enableSnap
-          ? calculateSnapOffset(offsetX, offsetY, size, snapItemOffset)
-          : (getTouchOffset(size) ?? itemTouchOffset);
+          ? calculateSnapOffset(
+              offsetX,
+              offsetY,
+              handleSize ?? size,
+              handleOffset
+            )
+          : (getTouchOffset(size) ?? pickup.offset);
 
-      // The grab point follows the animation while sorting uses the final size.
-      const targetOffset = offsetFor(snapItemDimensions);
-      let grabOffset = targetOffset;
-      let grabDimensions = activeDimensions;
-      if (
+      // Sorting uses the target size while the grab point follows the animation.
+      const targetOffset = offsetFor(activeDimensions);
+      const size =
         collapse &&
         visualSize !== undefined &&
         visualSize !== activeDimensions[collapse.dimension]
-      ) {
-        grabDimensions = {
-          ...activeDimensions,
-          [collapse.dimension]: visualSize
-        };
-        grabOffset = offsetFor(grabDimensions);
-      }
+          ? { ...activeDimensions, [collapse.dimension]: visualSize }
+          : activeDimensions;
+      let grabOffset =
+        size === activeDimensions ? targetOffset : offsetFor(size);
       if (enableSnap && progress !== 1) {
         grabOffset = interpolateVector(
           progress,
-          getTouchOffset(grabDimensions) ?? itemTouchOffset,
+          getTouchOffset(size) ?? pickup.offset,
           grabOffset
         );
       }
@@ -395,23 +389,22 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       // is used (touch position is relative to the handle in this case)
       updateActiveHandleMeasurements?.(key);
 
-      // Touch position relative to the top-left corner of the sortable
-      // container
-      const dragStartItemTouchOffset = {
+      const offset = {
         x: touch.x + (activeHandleOffset?.value?.x ?? 0),
         y: touch.y + (activeHandleOffset?.value?.y ?? 0)
       };
-      ctx.dragStartItemTouchOffset = dragStartItemTouchOffset;
-      ctx.dragStartItemDimensions =
-        autoAdjustOffsetDuringDrag && !customHandle ? itemDimensions : null;
-      // Must be calculated relative to the item position instead of using
-      // measure on the containerRef, because measure doesn't work properly
-      // on Android on Fabric and returns wrong value on the second measurement
-      touchPosition.value = {
-        x: itemPosition.x + dragStartItemTouchOffset.x,
-        y: itemPosition.y + dragStartItemTouchOffset.y
+      // A second container measurement can be stale on Android Fabric.
+      const position = {
+        x: itemPosition.x + offset.x,
+        y: itemPosition.y + offset.y
       };
-      ctx.dragStartTouchPosition = touchPosition.value;
+      touchPosition.value = position;
+      ctx.pickup = {
+        dimensions:
+          autoAdjustOffsetDuringDrag && !customHandle ? itemDimensions : null,
+        offset,
+        position
+      };
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -624,9 +617,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       const toIndex = keyToIndex.value[key]!;
 
       prevActiveItemKey.value = activeItemKey.value;
-      ctx.dragStartItemTouchOffset = null;
-      ctx.dragStartItemDimensions = null;
-      ctx.dragStartTouchPosition = null;
+      ctx.pickup = null;
       activeItemPosition.value = null;
       activeItemDimensions.value = null;
       touchPosition.value = null;
