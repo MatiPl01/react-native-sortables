@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   type AnimatedRef,
   makeMutable,
+  measure,
   scrollTo
 } from 'react-native-reanimated';
 
@@ -42,7 +43,7 @@ const scrollableRef = { current: null } as unknown as AnimatedRef<View>;
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<object>('react-native-reanimated'),
   __esModule: true,
-  measure: () => null,
+  measure: jest.fn(() => null),
   scrollTo: jest.fn(),
   useScrollViewOffset: () => mockScrollOffset
 }));
@@ -92,6 +93,8 @@ function measureHeights(height: number) {
 
 type GridProps = {
   autoAdjustOffsetDuringDrag?: boolean;
+  autoScrollMaxOverscroll?: [number, number] | number;
+  collapseSize?: number;
   columns?: number;
   keys?: Array<string>;
   scrollable?: boolean;
@@ -100,6 +103,8 @@ type GridProps = {
 
 const Grid = ({
   autoAdjustOffsetDuringDrag = true,
+  autoScrollMaxOverscroll,
+  collapseSize,
   columns = 1,
   keys = KEYS,
   scrollable,
@@ -108,6 +113,8 @@ const Grid = ({
   <GestureHandlerRootView>
     <Sortable.Grid
       autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
+      autoScrollMaxOverscroll={autoScrollMaxOverscroll}
+      collapseSize={collapseSize}
       columns={columns}
       data={keys}
       renderItem={() => <View />}
@@ -123,7 +130,7 @@ function renderGrid(props?: GridProps) {
   act(() => {
     common.containerWidth.value = 300;
   });
-  setHeights(EXPANDED);
+  measureHeights(EXPANDED);
   advance(200); // absolute layout is enabled after a timeout
   return result;
 }
@@ -165,6 +172,7 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   afterEach(() => {
     mockIsAndroid = false;
     mockScrollOffset.value = 0;
+    jest.mocked(measure).mockReturnValue(null);
   });
 
   it('mounts the adjustment provider only when requested', () => {
@@ -230,6 +238,54 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     }
   );
+
+  it('uses the collapsed bounds for asymmetric overscroll and restores the layout on drop', async () => {
+    const viewport = 120;
+    const gridStart = 70;
+    const overscroll: [number, number] = [15, 25];
+    mockScrollOffset.value = 100;
+    jest.mocked(measure).mockImplementation(ref => ({
+      height: viewport,
+      pageX: 0,
+      pageY:
+        (ref as unknown) === scrollableRef
+          ? 0
+          : gridStart - mockScrollOffset.value,
+      width: 300,
+      x: 0,
+      y: 0
+    }));
+    renderGrid({
+      autoAdjustOffsetDuringDrag: false,
+      autoScrollMaxOverscroll: overscroll,
+      collapseSize: COLLAPSED,
+      scrollable: true
+    });
+    expect(adjustment).not.toBeNull();
+    const progress = startDrag('a', 10);
+    moveTo(170);
+    await act(() => jest.advanceTimersByTimeAsync(800));
+    const start = gridStart + (EXPANDED - COLLAPSED) / 2;
+    const end = start + KEYS.length * COLLAPSED;
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      scrollableRef,
+      0,
+      end - viewport + overscroll[1],
+      false
+    );
+    moveTo(0);
+    await act(() => jest.advanceTimersByTimeAsync(800));
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      scrollableRef,
+      0,
+      start - overscroll[0],
+      false
+    );
+    act(() => drag.handleDragEnd('a', progress));
+    advance(900);
+    expect(common.sortLocked.value).toBe(false);
+    expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+  });
 
   it('reorders when no item changes size during the drag', () => {
     renderGrid();

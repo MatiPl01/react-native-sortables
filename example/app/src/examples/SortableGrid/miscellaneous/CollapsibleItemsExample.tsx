@@ -82,6 +82,7 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
           {...layout}
           activeItemScale={1.05}
           autoScrollDirection={direction}
+          autoScrollMaxOverscroll={[32, 48]}
           autoScrollMaxVelocity={750}
           collapseSize={COLLAPSE_SIZE}
           data={DATA}
