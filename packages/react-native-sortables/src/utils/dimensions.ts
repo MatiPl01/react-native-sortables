@@ -1,4 +1,4 @@
-import type { Dimensions, ItemSizes } from '../types';
+import type { Dimensions, ItemCollapse, ItemSizes } from '../types';
 
 export const resolveDimension = (dimension: ItemSizes, key: string) => {
   'worklet';
@@ -22,4 +22,31 @@ export const getItemDimensions = (
   }
 
   return { height: itemHeight, width: itemWidth };
+};
+
+const getCollapseAmount = (collapse: ItemCollapse, expanded: number) => {
+  'worklet';
+  return expanded > collapse.size
+    ? (expanded - collapse.size) * collapse.progress.value
+    : 0;
+};
+
+export const getCollapseStyle = (collapse: ItemCollapse, key: string) => {
+  'worklet';
+  const expanded = resolveDimension(collapse.expandedSizes.value, key) ?? 0;
+  const delta = getCollapseAmount(collapse, expanded);
+  const size: 'auto' | number = delta > 0 ? expanded : 'auto';
+
+  // Padding resizes the content without changing the measured bounds.
+  // The negative margin removes that space from the cell.
+  return collapse.dimension === 'height'
+    ? { height: size, marginBottom: -delta, paddingBottom: delta }
+    : { marginEnd: -delta, paddingEnd: delta, width: size };
+};
+
+export const getCollapsingSize = (collapse: ItemCollapse, key: string) => {
+  'worklet';
+  const expanded = resolveDimension(collapse.expandedSizes.value, key);
+  if (expanded === null) return;
+  return expanded - getCollapseAmount(collapse, expanded);
 };

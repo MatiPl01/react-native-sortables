@@ -12,6 +12,7 @@ import type {
   SortableGridProps,
   SortStrategyFactory
 } from '../../types';
+import { getCollapseStyle, getCollapsingSize } from '../../utils';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
@@ -45,6 +46,7 @@ const advance = (ms: number) =>
 type GridProps = Pick<
   SortableGridProps<string>,
   | 'autoAdjustOffsetDuringDrag'
+  | 'collapseSize'
   | 'dragActivationDistance'
   | 'enableActiveItemSnap'
   | 'onActiveItemDropped'
@@ -129,8 +131,175 @@ describe('DragProvider', () => {
     }
   );
 
+  it.each([
+    { ratio: 0.4, snap: true },
+    { ratio: 0.1, snap: false }
+  ])(
+    'collapses only after movement and keeps the sort target stable (snap: $snap)',
+    ({ ratio, snap }) => {
+      renderGrid({
+        collapseSize: 40,
+        enableActiveItemSnap: snap
+      });
+      act(() => {
+        common.snapOffsetY.value = '40%';
+      });
+      activate('a');
+      advance(400);
+      expect(common.collapse?.progress.value).toBe(0);
+      moveTo(20);
+      advance(120);
+      const target = 10 - 40 * ratio + 20;
+      const progress = common.collapse!.progress.value;
+      expect(progress).toBeGreaterThan(0);
+      expect(progress).toBeLessThan(1);
+      expect(common.activeItemPosition.value?.y).toBeCloseTo(
+        10 - (100 - 60 * progress) * ratio
+      );
+      expect(common.itemCurrentPositions.value.a?.value).toEqual(
+        common.activeItemPosition.value
+      );
+      expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(target);
+      expect(common.activeItemDimensions.value?.height).toBe(40);
+      expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(60 * ratio);
+      advance(400);
+      expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - 40 * ratio);
+      expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(target);
+    }
+  );
+
+  it('returns to automatic sizing and uses the new measurement on the next drag', () => {
+    renderGrid({ collapseSize: 60 });
+    const setHeights = (heights: Record<string, number>) => {
+      act(() => {
+        for (const [key, height] of Object.entries(heights)) {
+          measurements.handleItemMeasurement(key, { height, width: 100 });
+        }
+      });
+      advance(100);
+    };
+    setHeights({ a: 120, b: 36, c: 85 });
+    const collapse = common.collapse!;
+    const cardStyle = () => getCollapseStyle(collapse, 'a');
+    const sizes = () => KEYS.map(key => getCollapsingSize(collapse, key));
+    const activation = activate('a');
+    moveTo(20);
+    expect(sizes()).toEqual([120, 36, 85]);
+    advance(400);
+    expect(sizes()).toEqual([60, 36, 60]);
+    expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 60 });
+
+    expect(cardStyle()).toMatchObject({
+      height: 120,
+      marginBottom: -60,
+      paddingBottom: 60
+    });
+    setHeights({ c: 50 });
+    expect(sizes()).toEqual([60, 36, 50]);
+    expect(common.activeItemDimensions.value?.height).toBe(60);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(200);
+    expect(sizes()).toEqual([60, 36, 50]);
+    advance(240);
+    expect(sizes()[0]).toBeGreaterThan(60);
+    expect(sizes()[0]).toBeLessThan(120);
+    advance(400);
+    expect(cardStyle()).toMatchObject({
+      height: 'auto',
+      paddingBottom: 0
+    });
+
+    setHeights({ a: 150 });
+    expect(sizes()).toEqual([150, 36, 50]);
+    expect(common.itemHeights.value).toEqual({ a: 150, b: 36, c: 50 });
+    expect(common.sortLocked.value).toBe(false);
+
+    activate('a');
+    moveTo(20);
+    advance(400);
+    expect(cardStyle()).toMatchObject({ height: 150, paddingBottom: 90 });
+  });
+
+  it('uses the size measured during drop without starting expansion early', () => {
+    renderGrid({ collapseSize: 60 });
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(50);
+    act(() => {
+      measurements.handleItemMeasurement('a', { height: 75, width: 100 });
+    });
+    advance(120);
+
+    const collapse = common.collapse!;
+    expect(common.activeItemDropped.value).toBe(false);
+    expect(common.sortLocked.value).toBe(true);
+    expect(getCollapsingSize(collapse, 'a')).toBe(60);
+    expect(getCollapseStyle(collapse, 'a')).toMatchObject({
+      height: 75,
+      paddingBottom: 15
+    });
+
+    advance(700);
+    expect(common.itemHeights.value).toMatchObject({ a: 75 });
+    expect(common.sortLocked.value).toBe(false);
+  });
+
+  it('unlocks on drop when every item shrank below the cap', () => {
+    renderGrid({ collapseSize: 60 });
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(50);
+    act(() => {
+      KEYS.forEach(key =>
+        measurements.handleItemMeasurement(key, { height: 45, width: 100 })
+      );
+    });
+    advance(100);
+    expect(common.sortLocked.value).toBe(true);
+    advance(300);
+    expect(common.itemHeights.value).toEqual({ a: 45, b: 45, c: 45 });
+    expect(common.sortLocked.value).toBe(false);
+  });
+
+  it('leaves the layout unchanged when all items fit the cap', () => {
+    renderGrid({ collapseSize: 120 });
+    const heights = common.itemHeights.value;
+    const activation = activate('b');
+    moveTo(20);
+    advance(400);
+    expect(common.itemHeights.value).toBe(heights);
+    expect(common.collapse?.progress.value).toBe(0);
+    act(() => drag.handleDragEnd('b', activation));
+    advance(400);
+    expect(common.sortLocked.value).toBe(false);
+  });
+
+  it('can remove and re-enable the cap between drags', () => {
+    const { rerender } = renderGrid({ collapseSize: 60 });
+    const checkDrag = (height: number) => {
+      const activation = activate('a');
+      moveTo(20);
+      advance(400);
+      expect(common.activeItemDimensions.value?.height).toBe(height);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(1000);
+    };
+
+    checkDrag(60);
+    rerender(<Grid />);
+    expect(common.collapse).toBeUndefined();
+    checkDrag(100);
+    rerender(<Grid collapseSize={45} />);
+    checkDrag(45);
+  });
+
   it('keeps the original grab offset when automatic adjustment is disabled', () => {
     renderGrid({ enableActiveItemSnap: false });
+    expect(common.collapse).toBeUndefined();
     activate('a');
     advance(400);
     moveTo(20);

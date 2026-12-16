@@ -39,6 +39,9 @@ export default function GridProvider({
   const rowGap = useAnimatableValue(rowGap_);
   const columnGap = useAnimatableValue(columnGap_);
 
+  const adjustOffset =
+    autoAdjustOffsetDuringDrag || sharedProps.collapseSize !== undefined;
+
   const sharedGridProviderProps = {
     columnGap,
     isVertical,
@@ -50,11 +53,11 @@ export default function GridProvider({
     // Provider with common sortables functionality
     <SharedProvider
       {...sharedProps}
-      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
+      autoAdjustOffsetDuringDrag={adjustOffset}
     />,
     // Provider with additional cross axis offset calculations to support
     // collapsible items
-    autoAdjustOffsetDuringDrag && (
+    adjustOffset && (
       <AutoOffsetAdjustmentProvider
         {...sharedGridProviderProps}
         autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}

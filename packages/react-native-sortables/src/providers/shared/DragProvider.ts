@@ -30,6 +30,7 @@ import { DragActivationState, LayerState } from '../../types';
 import {
   areVectorsDifferent,
   calculateSnapOffset,
+  getCollapsingSize,
   getItemDimensions,
   getKeyToIndex
 } from '../../utils';
@@ -95,6 +96,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activeItemDropped,
     activeItemKey,
     activeItemPosition,
+    collapse,
     containerHeight,
     containerId,
     containerWidth,
@@ -201,7 +203,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       snapItemOffset: activeHandleOffset?.value,
       startTouch: context.value.touchStartTouch,
       startTouchPosition: context.value.dragStartTouchPosition,
-      touch: currentTouch.value
+      touch: currentTouch.value,
+      visualSize:
+        collapse && !customHandle && activeItemKey.value !== null
+          ? getCollapsingSize(collapse, activeItemKey.value)
+          : undefined
     }),
     ({
       activeDimensions,
@@ -218,7 +224,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       snapItemOffset,
       startTouch,
       startTouchPosition,
-      touch
+      touch,
+      visualSize
     }) => {
       if (
         key === null ||
@@ -273,22 +280,33 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const targetOffset = enableSnap
-        ? calculateSnapOffset(
-            offsetX,
-            offsetY,
-            snapItemDimensions,
-            snapItemOffset
-          )
-        : (getTouchOffset(activeDimensions) ?? itemTouchOffset);
-      const grabOffset =
-        enableSnap && progress !== 1
-          ? interpolateVector(
-              progress,
-              getTouchOffset(activeDimensions) ?? itemTouchOffset,
-              targetOffset
-            )
-          : targetOffset;
+      const offsetFor = (size: Dimensions) =>
+        enableSnap
+          ? calculateSnapOffset(offsetX, offsetY, size, snapItemOffset)
+          : (getTouchOffset(size) ?? itemTouchOffset);
+
+      // The grab point follows the animation while sorting uses the final size.
+      const targetOffset = offsetFor(snapItemDimensions);
+      let grabOffset = targetOffset;
+      let grabDimensions = activeDimensions;
+      if (
+        collapse &&
+        visualSize !== undefined &&
+        visualSize !== activeDimensions[collapse.dimension]
+      ) {
+        grabDimensions = {
+          ...activeDimensions,
+          [collapse.dimension]: visualSize
+        };
+        grabOffset = offsetFor(grabDimensions);
+      }
+      if (enableSnap && progress !== 1) {
+        grabOffset = interpolateVector(
+          progress,
+          getTouchOffset(grabDimensions) ?? itemTouchOffset,
+          grabOffset
+        );
+      }
       const position = positionFor(grabOffset);
       setActiveItemPosition(key, position);
 
@@ -637,6 +655,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           keyToIndex: keyToIndex.value,
           toIndex
         });
+        if (dropDuration > 0) collapse?.measureBeforeExpansion();
       }
 
       const dropTimeoutId = setAnimatedTimeout(() => {
@@ -680,6 +699,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       onActiveItemDropped,
       dragActivationDistance,
       startDrag,
+      collapse,
       stableOnDragEnd,
       touchPosition,
       updateLayer,

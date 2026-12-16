@@ -80,7 +80,7 @@ export type AutoAdjustOffsetSettings = {
    */
   autoAdjustOffsetResetTimeout: number;
   /** Padding to add when adjusting the scroll offset after the active item is released.
-   * @note This takes effect only if autoAdjustOffsetDuringDrag is true and the scrollableRef is provided.
+   * @note Requires scrollableRef and either autoAdjustOffsetDuringDrag or collapseSize.
    * @note When null, the scrollable container will not automatically scroll to keep the released item visible with padding from the container edges.
    * @default 25
    */
@@ -92,6 +92,11 @@ export type SortableGridProps<I> = Simplify<
   Omit<SharedProps, 'onDragEnd'> &
     Partial<AutoAdjustOffsetSettings> &
     SortableGridLayoutSettings & {
+      /** Maximum item height (vertical grid) or width (horizontal grid) during a drag.
+       * Use flexShrink: 1 on the item's root view so it can shrink to fit.
+       * Smaller items keep their size. Enables autoAdjustOffsetDuringDrag.
+       */
+      collapseSize?: number;
       /** Array of items to render in the grid */
       data: Array<I>;
       /** Function to render each item */
@@ -143,6 +148,6 @@ type ExcludedFromDefaultGridProps = 'data' | 'onDragEnd' | 'renderItem';
 
 export type DefaultSortableGridProps = DefaultProps<
   Omit<SortableGridProps<unknown>, keyof DefaultSharedProps>,
-  'rowHeight' | 'rows',
+  'collapseSize' | 'rowHeight' | 'rows',
   ExcludedFromDefaultGridProps
 >;

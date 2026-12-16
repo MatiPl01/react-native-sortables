@@ -18,6 +18,7 @@ import type {
 } from '../../types';
 import { ContextProviderComposer } from '../utils';
 import { AutoScrollProvider } from './AutoScrollProvider';
+import CollapsibleItemsProvider from './CollapsibleItemsProvider';
 import { CommonValuesProvider } from './CommonValuesProvider';
 import { CustomHandleProvider } from './CustomHandleProvider';
 import { DragProvider } from './DragProvider';
@@ -45,6 +46,7 @@ export type SharedProviderProps = PropsWithChildren<
     > &
     Required<SortableCallbacks> & {
       autoAdjustOffsetDuringDrag?: boolean;
+      collapseSize?: number;
       controlledContainerDimensions: ControlledDimensions;
       controlledItemDimensions: ControlledDimensions;
       dropIndicatorStyle?: ViewStyle;
@@ -63,6 +65,7 @@ export default function SharedProvider({
   autoScrollMaxVelocity,
   bringToFrontWhenActive,
   children,
+  collapseSize,
   customHandle,
   debug,
   hapticsEnabled,
@@ -100,6 +103,9 @@ export default function SharedProvider({
     />,
     // Provider used for measurements of items and the container
     <MeasurementsProvider measureDebounceDelay={measureDebounceDelay} />,
+    collapseSize !== undefined && (
+      <CollapsibleItemsProvider size={collapseSize} />
+    ),
     // Provider used for auto-scrolling when dragging an item near the
     // edge of the container
     scrollableRef && (

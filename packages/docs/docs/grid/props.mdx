@@ -147,9 +147,23 @@ Gap between columns in the grid.
 
 ---
 
+### collapseSize
+
+Set a positive number to cap each item's height in a vertical grid or width in a [horizontal grid](#rows) during a drag. Smaller items keep their size. Omit this prop to leave item sizes unchanged.
+
+Give your card's root view `flexShrink: 1` so its contents can reflow as the card shrinks. The grid enables [offset adjustment](#autoadjustoffsetduringdrag) automatically. Items shrink when the [drag starts](#dragactivationdistance) and expand once the [drop animation](#dropanimationduration) finishes.
+
+| type     | default     | required |
+| -------- | ----------- | -------- |
+| `number` | `undefined` | NO       |
+
+See [Collapsible items](./usage#collapsible-items) for an example.
+
+---
+
 ### dimensionsAnimationType
 
-Whether and how to animate container dimensions changes.
+Controls how the grid animates changes to its **container** dimensions. [Collapsible items](#collapsesize) animate even with the default `'none'`.
 
 | type                              | default  | required |
 | --------------------------------- | -------- | -------- |
@@ -521,7 +535,7 @@ Use this prop to **disable** auto scroll instead of removing the `scrollableRef`
 
 Enable this when your code resizes items during a drag. The grid follows the measured size and adjusts the scroll offset on release when you provide a [scrollableRef](#scrollableref).
 
-With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item.
+With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item. [`collapseSize`](#collapsesize) enables offset adjustment automatically.
 
 | type      | default | required |
 | --------- | ------- | -------- |
@@ -531,7 +545,7 @@ With snapping enabled, the grab point follows the configured snap offset. With s
 
 ### autoAdjustOffsetResetTimeout
 
-Timeout in milliseconds to wait for layout updates after the active item is released.
+Timeout in milliseconds to wait for layout updates when your code resizes items after release. With [`collapseSize`](#collapsesize), the grid already knows the target sizes at drop and skips this wait.
 
 React state updates happen asynchronously after the drag end callback fires. During this period the released item must still be treated as active to prevent content jumps.
 
@@ -552,7 +566,7 @@ You can provide a **single number**, which will be used for both edges or an arr
 | `[number, number] \| null \| number` | 25      | NO       |
 
 :::info
-Takes effect only when `autoAdjustOffsetDuringDrag` is `true` and the `scrollableRef` prop is provided.
+Requires `scrollableRef` and either `autoAdjustOffsetDuringDrag` or `collapseSize`.
 :::
 
 ---

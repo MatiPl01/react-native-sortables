@@ -65,6 +65,7 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
       activeItemDimensions,
       activeItemDropped,
       activeItemKey,
+      collapse,
       containerRef,
       customHandle,
       enableActiveItemSnap,
@@ -124,22 +125,27 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
         isActive: activeItemKey.value !== null
       }),
       ({ dropped, isActive }) => {
-        clearAnimatedTimeout(context.value.resetTimeoutId);
-        // Enabled only from the drag start, so that a finished drag doesn't
-        // leave it waiting for size changes that are not related to a drag
+        const ctx = context.value;
+        clearAnimatedTimeout(ctx.resetTimeoutId);
         if (isActive) {
-          context.value.state = AutoOffsetAdjustmentState.ENABLED;
-        } else if (
-          dropped &&
-          context.value.state !== AutoOffsetAdjustmentState.DISABLED
-        ) {
-          context.value.resetTimeoutId = setAnimatedTimeout(() => {
-            // Only a timeout clears the offset outside a layout pass.
-            const hadOffset = additionalCrossOffset.value !== null;
-            disableAutoOffsetAdjustment();
-            if (hadOffset) layoutRequestId.value++;
-          }, autoAdjustOffsetResetTimeout);
+          ctx.state = AutoOffsetAdjustmentState.ENABLED;
+          return;
         }
+        if (!dropped || ctx.state === AutoOffsetAdjustmentState.DISABLED) {
+          return;
+        }
+
+        // Only caller-managed sizes can arrive asynchronously after drop.
+        const delay = collapse ? 0 : autoAdjustOffsetResetTimeout;
+        ctx.resetTimeoutId = setAnimatedTimeout(() => {
+          // A pending scroll reset releases the lock in its own layout pass.
+          if (collapse && ctx.state === AutoOffsetAdjustmentState.RESET) {
+            return;
+          }
+          const hadOffset = additionalCrossOffset.value !== null;
+          disableAutoOffsetAdjustment();
+          if (hadOffset) layoutRequestId.value++;
+        }, delay);
       }
     );
 
@@ -268,7 +274,10 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
           crossItemSizes !== previousCrossSizes ||
           gaps.cross !== prevProps?.gaps.cross;
 
-        if (!crossOffsetsChanged) {
+        // A new measurement during drop must not start the scroll reset early.
+        const dropping =
+          collapse && activeItemKey.value === null && !activeItemDropped.value;
+        if (!crossOffsetsChanged || dropping) {
           return { ...props, startCrossOffset: additionalCrossOffset.value };
         }
 
@@ -327,6 +336,15 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
           };
         }
 
+        if (collapse && activeItemDimensions.value) {
+          const length = resolveDimension(crossItemSizes, itemKey);
+          const { dimension } = collapse;
+          const active = activeItemDimensions.value;
+          if (length !== null && active[dimension] !== length) {
+            activeItemDimensions.value = { ...active, [dimension]: length };
+          }
+        }
+
         const anchorShift = prevProps ? getAnchorShift(itemKey, prevProps) : 0;
 
         const activeItemCrossOffset = calculateItemCrossOffset({
@@ -354,9 +372,12 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
         };
       },
       [
+        activeItemDimensions,
+        activeItemDropped,
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
+        collapse,
         disableAutoOffsetAdjustment,
         getAnchorShift,
         itemLayoutPositions,

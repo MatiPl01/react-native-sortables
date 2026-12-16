@@ -16,7 +16,12 @@ import type {
   DebugRectUpdater,
   DebugViews
 } from '../debug';
-import type { Dimensions, ItemSizes, Vector } from '../layout/shared';
+import type {
+  Dimension,
+  Dimensions,
+  ItemSizes,
+  Vector
+} from '../layout/shared';
 import type {
   ActiveItemDecorationSettings,
   ActiveItemSnapSettings,
@@ -45,6 +50,14 @@ export type ItemsContextType = {
 };
 
 // COMMON VALUES
+
+export type ItemCollapse = {
+  dimension: Dimension;
+  size: number;
+  expandedSizes: SharedValue<ItemSizes>;
+  measureBeforeExpansion: () => void;
+  progress: SharedValue<number>;
+};
 
 export type ControlledDimensions = { width: boolean; height: boolean };
 
@@ -83,6 +96,7 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
+      collapse?: ItemCollapse;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;

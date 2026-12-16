@@ -1,38 +1,24 @@
-import type { PropsWithChildren } from 'react';
-import {
-  type LayoutChangeEvent,
-  Platform,
-  StyleSheet,
-  type ViewStyle
-} from 'react-native';
-import type {
-  AnimatedStyle,
-  SharedValue,
-  TransformArrayItem
-} from 'react-native-reanimated';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
+import type { SharedValue, TransformArrayItem } from 'react-native-reanimated';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET, IS_WEB, isPaper } from '../../../constants';
-import type {
-  AnimatedStyleProp,
-  LayoutAnimation
-} from '../../../integrations/reanimated';
+import type { AnimatedStyleProp } from '../../../integrations/reanimated';
 import { useCommonValuesContext, useItemDecoration } from '../../../providers';
 import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
+import AnimatedItemContent, {
+  type ItemContentProps
+} from './AnimatedItemContent';
 
 type TransformsArray = Array<TransformArrayItem>;
 
-export type ItemCellProps = PropsWithChildren<{
-  itemKey: string;
+export type ItemCellProps = ItemContentProps & {
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
   baseStyle: AnimatedStyleProp;
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
-  entering?: LayoutAnimation;
-  exiting?: LayoutAnimation;
-  onLayout?: (event: LayoutChangeEvent) => void;
-}>;
+};
 
 export default function ItemCell({
   activationAnimationProgress,
@@ -46,7 +32,7 @@ export default function ItemCell({
   layoutStyleValue,
   onLayout
 }: ItemCellProps) {
-  const { overriddenCellDimensions } = useCommonValuesContext();
+  const { collapse, overriddenCellDimensions } = useCommonValuesContext();
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -64,28 +50,23 @@ export default function ItemCell({
     ...(!IS_WEB && overriddenCellDimensions.value)
   }));
 
-  let innerAnimatedStyle: AnimatedStyle<ViewStyle> | undefined;
-  if (IS_WEB) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    innerAnimatedStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
-  }
+  const contentProps = {
+    children,
+    entering,
+    exiting,
+    onLayout,
+    style: hidden
+      ? { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
+      : undefined
+  };
 
   return (
     <Animated.View style={[baseStyle, styles.decoration, animatedCellStyle]}>
-      <AnimatedOnLayoutView
-        entering={entering}
-        exiting={exiting}
-        style={[
-          styles.inner,
-          innerAnimatedStyle,
-          hidden && {
-            left: isPaper() ? HIDDEN_X_OFFSET : undefined,
-            opacity: 0
-          }
-        ]}
-        onLayout={onLayout}>
-        {children}
-      </AnimatedOnLayoutView>
+      {IS_WEB || collapse ? (
+        <AnimatedItemContent {...contentProps} itemKey={itemKey} />
+      ) : (
+        <AnimatedOnLayoutView {...contentProps} />
+      )}
     </Animated.View>
   );
 }
@@ -102,9 +83,5 @@ const styles = StyleSheet.create({
       shadowOpacity: 1,
       shadowRadius: 5
     }
-  }),
-  inner: Platform.select<ViewStyle>({
-    default: {},
-    web: { flex: 1 }
   })
 });
