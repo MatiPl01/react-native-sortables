@@ -312,7 +312,6 @@ describe('DragProvider', () => {
         </Sortable.Flex>
       </GestureHandlerRootView>
     );
-    expect(common.dragAdjustment).toBeUndefined();
     expect(common.collapse).toBeUndefined();
     const [key] = common.indexToKey.value;
     act(() => {
@@ -331,7 +330,6 @@ describe('DragProvider', () => {
 
   it('keeps the original grab offset when automatic adjustment is disabled', () => {
     renderGrid({ enableActiveItemSnap: false });
-    expect(common.dragAdjustment).toBeUndefined();
     expect(common.collapse).toBeUndefined();
     activate('a');
     advance(400);

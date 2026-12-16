@@ -1,4 +1,3 @@
-import type { PropsWithChildren } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
@@ -16,19 +15,13 @@ import type {
 } from '../../types';
 import {
   calculateSnapOffset,
-  getContextProvider,
   getItemDimensions,
   resolveDimension
 } from '../../utils';
-import {
-  CommonValuesContext,
-  useAutoScrollContext,
-  useCommonValuesContext
-} from '../shared';
+import { useAutoScrollContext, useCommonValuesContext } from '../shared';
+import { DragProvider, type DragProviderProps } from '../shared/DragProvider';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
-
-const Provider = getContextProvider(CommonValuesContext);
 
 enum AutoOffsetAdjustmentState {
   ENABLED,
@@ -49,10 +42,10 @@ type StateContextType = {
   keepInViewData: KeepInViewData | null;
 };
 
-type AutoOffsetAdjustmentProviderProps = PropsWithChildren<{
+type AutoOffsetAdjustmentProviderProps = DragProviderProps & {
   autoAdjustOffsetResetTimeout: number;
   autoAdjustOffsetScrollPadding: [number, number] | null | number;
-}>;
+};
 
 const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
   createProvider('AutoOffsetAdjustment', {
@@ -60,9 +53,8 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
   })<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(({
     autoAdjustOffsetResetTimeout,
     autoAdjustOffsetScrollPadding,
-    children
+    ...dragProps
   }) => {
-    const common = useCommonValuesContext();
     const {
       activeItemDimensions,
       activeItemDropped,
@@ -78,7 +70,7 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
       snapOffsetX,
       snapOffsetY,
       sortLocked
-    } = common;
+    } = useCommonValuesContext();
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
@@ -136,11 +128,6 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
         }
       }),
       [collapse, context, controlledItemDimensions, customHandle]
-    );
-
-    const values = useMemo(
-      () => ({ ...common, dragAdjustment }),
-      [common, dragAdjustment]
     );
 
     const disableAutoOffsetAdjustment = useCallback(() => {
@@ -441,7 +428,7 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
     );
 
     return {
-      children: <Provider value={values}>{children}</Provider>,
+      children: <DragProvider {...dragProps} dragAdjustment={dragAdjustment} />,
       value: {
         adaptLayoutProps,
         additionalCrossOffset,
