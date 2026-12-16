@@ -45,6 +45,28 @@ Determines the reordering behavior of the item.
 - `'non-draggable'` - the item **cannot be dragged** but **moves** when other items are reordered.
 - `'fixed-order'` - the item **cannot be dragged** and **does not move** when other items are reordered.
 
+### resizeAlignment
+
+Use this with a fixed-size handle when a grid item resizes during a drag. Enable [`collapseSize`](../grid/props#collapsesize) or [`autoAdjustOffsetDuringDrag`](../grid/props#autoadjustoffsetduringdrag) on the grid.
+
+| type                               | default     | required |
+| ---------------------------------- | ----------- | -------- |
+| `'start'` \| `'center'` \| `'end'` | `undefined` | NO       |
+
+Match the handle's position along the dimension that changes. For a vertical grid, use `'start'` for the top, `'center'` for the middle and `'end'` for the bottom. For a horizontal grid these correspond to the left, middle and right.
+
+```tsx
+<View style={{ height: 160, flexShrink: 1, justifyContent: 'center' }}>
+  <Sortable.Handle resizeAlignment='center' style={{ width: 40, height: 40 }}>
+    <GripIcon />
+  </Sortable.Handle>
+</View>
+```
+
+The card's styles position the handle. The grid measures it at pickup and uses the alignment to follow its movement without measuring every frame. Snapping uses the configured point inside the handle. With snapping off, the original point under your finger stays there.
+
+Omit this prop for a handle that changes its own size or moves independently of the card. The default behavior measures the handle on layout changes and cannot predict arbitrary movement during a resize.
+
 ### children
 
 The handle component (can be anything, e.g. an icon, image, etc.).

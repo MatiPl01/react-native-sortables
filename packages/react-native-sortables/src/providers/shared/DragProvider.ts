@@ -45,8 +45,9 @@ import { usePortalContext } from './PortalProvider';
 type StateContextType = {
   touchStartTouch: null | TouchData;
   pickup: null | {
-    dimensions: Dimensions | null;
+    dimensions: Dimensions;
     offset: Vector;
+    resizeRatio?: Vector;
     position: Vector;
   };
   dragStartIndex: number;
@@ -166,19 +167,16 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
   );
 
   const getTouchOffset = useCallback(
-    (size: Dimensions) => {
+    (size: Dimensions, snap?: Vector) => {
       'worklet';
       const { pickup } = context.value;
       if (!pickup) return null;
-      const { dimensions, offset } = pickup;
-      if (!dimensions || dimensions === size) return offset;
+      const { dimensions, resizeRatio } = pickup;
+      const offset = snap ?? pickup.offset;
+      if (!resizeRatio || dimensions === size) return offset;
       return {
-        x: dimensions.width
-          ? (offset.x * size.width) / dimensions.width
-          : offset.x,
-        y: dimensions.height
-          ? (offset.y * size.height) / dimensions.height
-          : offset.y
+        x: offset.x + (size.width - dimensions.width) * resizeRatio.x,
+        y: offset.y + (size.height - dimensions.height) * resizeRatio.y
       };
     },
     [context]
@@ -202,7 +200,9 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       startTouch: context.value.touchStartTouch,
       touch: currentTouch.value,
       visualSize:
-        collapse && !customHandle && activeItemKey.value !== null
+        collapse &&
+        context.value.pickup?.resizeRatio &&
+        activeItemKey.value !== null
           ? getCollapsingSize(collapse, activeItemKey.value)
           : undefined
     }),
@@ -274,15 +274,18 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const offsetFor = (size: Dimensions) =>
-        enableSnap
-          ? calculateSnapOffset(
-              offsetX,
-              offsetY,
-              handleSize ?? size,
-              handleOffset
-            )
-          : (getTouchOffset(size) ?? pickup.offset);
+      const offsetFor = (size: Dimensions) => {
+        if (!enableSnap) return getTouchOffset(size) ?? pickup.offset;
+        const snap = calculateSnapOffset(
+          offsetX,
+          offsetY,
+          handleSize ?? size,
+          handleOffset
+        );
+        return handleSize && pickup.resizeRatio
+          ? (getTouchOffset(size, snap) ?? snap)
+          : snap;
+      };
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
@@ -387,7 +390,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // We need to update the custom handle measurements if the custom handle
       // is used (touch position is relative to the handle in this case)
-      updateActiveHandleMeasurements?.(key);
+      const handleRatio = updateActiveHandleMeasurements?.(key);
 
       const offset = {
         x: touch.x + (activeHandleOffset?.value?.x ?? 0),
@@ -399,11 +402,20 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         y: itemPosition.y + offset.y
       };
       touchPosition.value = position;
+      let resizeRatio: undefined | Vector;
+      if (autoAdjustOffsetDuringDrag) {
+        resizeRatio = customHandle
+          ? handleRatio
+          : {
+              x: itemDimensions.width ? offset.x / itemDimensions.width : 0,
+              y: itemDimensions.height ? offset.y / itemDimensions.height : 0
+            };
+      }
       ctx.pickup = {
-        dimensions:
-          autoAdjustOffsetDuringDrag && !customHandle ? itemDimensions : null,
+        dimensions: itemDimensions,
         offset,
-        position
+        position,
+        resizeRatio
       };
 
       const hasInactiveAnimation =

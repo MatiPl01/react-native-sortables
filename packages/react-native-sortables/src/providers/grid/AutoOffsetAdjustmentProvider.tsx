@@ -202,7 +202,7 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
       (key: string, previous: GridLayoutProps) => {
         'worklet';
         const size = activeItemDimensions.value;
-        if (!size || customHandle) return 0;
+        if (!size) return 0;
 
         const previousSize = getItemDimensions(
           key,
@@ -212,7 +212,7 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
         if (!previousSize) return 0;
 
         const getOffset = (dimensions: Dimensions) =>
-          enableActiveItemSnap.value
+          enableActiveItemSnap.value && !customHandle
             ? calculateSnapOffset(
                 snapOffsetX.value,
                 snapOffsetY.value,

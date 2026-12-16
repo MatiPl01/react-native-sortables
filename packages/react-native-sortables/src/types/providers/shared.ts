@@ -143,7 +143,7 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
-  getTouchOffset: (size: Dimensions) => null | Vector;
+  getTouchOffset: (size: Dimensions, offset?: Vector) => null | Vector;
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,
@@ -198,9 +198,10 @@ export type CustomHandleContextType = {
   registerHandle: (
     key: string,
     handleRef: AnimatedRef<View>,
-    fixed: boolean
+    fixed: boolean,
+    resizeRatio?: number
   ) => () => void;
-  updateActiveHandleMeasurements: (key: string) => void;
+  updateActiveHandleMeasurements: (key: string) => undefined | Vector;
 };
 
 // PORTAL

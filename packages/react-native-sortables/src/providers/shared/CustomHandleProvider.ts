@@ -20,24 +20,27 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   'CustomHandle',
   { guarded: false }
 )<CustomHandleProviderProps, CustomHandleContextType>(() => {
-  const { containerRef, itemLayoutPositions } = useCommonValuesContext();
+  const { containerRef, controlledItemDimensions, itemLayoutPositions } =
+    useCommonValuesContext();
   const debounce = useAnimatedDebounce();
   // Only Paper moves a hidden item outside of the viewport (see ItemCell).
   // It is read here, because isPaper can't be called on the UI thread
   const hidesOffScreen = isPaper();
 
   const fixedItemKeys = useMutableValue<Record<string, boolean>>({});
-  const handleRefs = useMutableValue<Record<string, AnimatedRef<View>>>({});
+  const handles = useMutableValue<
+    Record<string, { ref: AnimatedRef<View>; resizeRatio: number }>
+  >({});
   const activeHandleMeasurements = useMutableValue<MeasuredDimensions | null>(
     null
   );
   const activeHandleOffset = useMutableValue<null | Vector>(null);
 
   const registerHandle = useCallback(
-    (key: string, handleRef: AnimatedRef<View>, fixed: boolean) => {
+    (key: string, ref: AnimatedRef<View>, fixed: boolean, resizeRatio = 0) => {
       runOnUI(() => {
         'worklet';
-        handleRefs.value[key] = handleRef;
+        handles.value[key] = { ref, resizeRatio };
         if (fixed) {
           fixedItemKeys.value[key] = true;
           debounce.schedule(fixedItemKeys.modify, 100);
@@ -46,7 +49,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
       const unregister = () => {
         'worklet';
-        delete handleRefs.value[key];
+        delete handles.value[key];
         if (fixed) {
           fixedItemKeys.value[key] = false;
           debounce.schedule(fixedItemKeys.modify, 100);
@@ -55,18 +58,18 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
       return runOnUI(unregister);
     },
-    [debounce, fixedItemKeys, handleRefs]
+    [debounce, fixedItemKeys, handles]
   );
 
   const updateActiveHandleMeasurements = useCallback(
     (key: string) => {
       'worklet';
-      const handleRef = handleRefs.value[key];
-      if (!handleRef) {
+      const handle = handles.value[key];
+      if (!handle) {
         return;
       }
 
-      const handleMeasurements = measure(handleRef);
+      const handleMeasurements = measure(handle.ref);
       const containerMeasurements = measure(containerRef);
       const itemPosition = itemLayoutPositions.value[key];
 
@@ -91,12 +94,17 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
           itemX,
         y: handleY - containerY - itemY
       };
+      if (!handle.resizeRatio) return;
+      return controlledItemDimensions.width
+        ? { x: 0, y: handle.resizeRatio }
+        : { x: handle.resizeRatio, y: 0 };
     },
     [
       activeHandleMeasurements,
       activeHandleOffset,
       containerRef,
-      handleRefs,
+      controlledItemDimensions,
+      handles,
       hidesOffScreen,
       itemLayoutPositions
     ]

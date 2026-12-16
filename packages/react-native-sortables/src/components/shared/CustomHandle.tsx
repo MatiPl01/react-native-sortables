@@ -11,9 +11,15 @@ import {
 import { error } from '../../utils';
 import SortableGestureDetector from './SortableGestureDetector';
 
+const RESIZE_RATIO = { center: 0.5, end: 1, start: 0 } as const;
+
 /** Props for the Sortable Handle component */
 export type CustomHandleProps = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
+  /** Where a fixed-size handle stays along the grid's resizing axis.
+   * Match the card layout when using collapseSize or autoAdjustOffsetDuringDrag.
+   */
+  resizeAlignment?: keyof typeof RESIZE_RATIO;
   /** Controls how the item behaves in the sortable component
    * - 'draggable': Item can be dragged and moves with reordering (default)
    * - 'non-draggable': Item cannot be dragged but moves with reordering
@@ -23,29 +29,20 @@ export type CustomHandleProps = PropsWithChildren<{
   mode?: 'draggable' | 'fixed-order' | 'non-draggable';
 }>;
 
-export default function CustomHandle({
-  children,
-  mode,
-  style
-}: CustomHandleProps) {
-  // The item is teleported when it is rendered within the PortalOutlet
-  // component
+export default function CustomHandle(props: CustomHandleProps) {
   const isTeleported = useIsInPortalOutlet();
 
-  // In case of teleported handle items, we want to render just the
-  // handle component without any functionality
   return isTeleported ? (
-    <View style={style}>{children}</View>
+    <View style={props.style}>{props.children}</View>
   ) : (
-    <CustomHandleComponent mode={mode} style={style}>
-      {children}
-    </CustomHandleComponent>
+    <CustomHandleComponent {...props} />
   );
 }
 
 function CustomHandleComponent({
   children,
   mode = 'draggable',
+  resizeAlignment,
   style
 }: CustomHandleProps) {
   const customHandleContext = useCustomHandleContext();
@@ -62,8 +59,9 @@ function CustomHandleComponent({
     customHandleContext;
 
   useEffect(() => {
-    return registerHandle(itemKey, handleRef, mode === 'fixed-order');
-  }, [handleRef, itemKey, registerHandle, mode]);
+    const ratio = resizeAlignment ? RESIZE_RATIO[resizeAlignment] : 0;
+    return registerHandle(itemKey, handleRef, mode === 'fixed-order', ratio);
+  }, [handleRef, itemKey, registerHandle, mode, resizeAlignment]);
 
   const onLayout = useCallback(() => {
     'worklet';
@@ -77,9 +75,7 @@ function CustomHandleComponent({
       collapsable={false}
       ref={handleRef}
       style={style}
-      onLayout={() => {
-        runOnUI(onLayout)();
-      }}>
+      onLayout={resizeAlignment ? undefined : () => runOnUI(onLayout)()}>
       {children}
     </View>
   );
