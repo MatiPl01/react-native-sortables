@@ -69,7 +69,7 @@ export type CommonValuesContextType =
       touchPosition: SharedValue<null | Vector>;
       activeItemPosition: SharedValue<null | Vector>;
       itemLayoutPositions: SharedValue<Record<string, Vector>>;
-      // Per-item current on-screen position mutables, written by the dispatcher.
+      // Current on-screen position of each mounted item.
       itemCurrentPositions: SharedValue<
         Record<string, SharedValue<null | Vector>>
       >;
@@ -129,7 +129,7 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
-  getDragTarget: () => null | { offset: Vector; size: Dimensions };
+  getTouchOffset: (size: Dimensions) => null | Vector;
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,

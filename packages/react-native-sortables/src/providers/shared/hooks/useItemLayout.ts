@@ -176,15 +176,14 @@ export default function useItemLayout(
     progress: number;
   }>(null);
 
-  // Seeds the mutable when an item mounts already-active; the dispatcher drives it after.
+  // An item can mount while it is already active.
   positionRef.current ??= makeMutable(
     isActive.value ? activeItemPosition.value : layoutPosition.value
   );
 
   const position = positionRef.current;
 
-  // Expose this item's position mutable so the dispatcher in CommonValuesProvider
-  // can drive it while this item is active.
+  // DragProvider updates just the active cell.
   useEffect(() => {
     runOnUI(() => {
       itemCurrentPositions.value[key] = position;

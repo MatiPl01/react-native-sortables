@@ -519,19 +519,13 @@ Use this prop to **disable** auto scroll instead of removing the `scrollableRef`
 
 ### autoAdjustOffsetDuringDrag
 
-Adjust item positions when a drag changes their size. With a scrollable container, the grid also adjusts the scroll offset on release.
+Enable this when your code resizes items during a drag. The grid follows the measured size and adjusts the scroll offset on release when you provide a [scrollableRef](#scrollableref).
 
-When the active item resizes, the grid animates the grab point while still following the finger. With [snapping](#enableactiveitemsnap) disabled, the grab point keeps its relative position. For example, grabbing a quarter of the way down a card keeps the finger a quarter of the way down as the card shrinks.
-
-This keeps the content under the finger visually stable when the grid grows or shrinks while an item is being dragged.
+With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item.
 
 | type      | default | required |
 | --------- | ------- | -------- |
 | `boolean` | false   | NO       |
-
-:::info
-Takes effect only when the `scrollableRef` prop is provided.
-:::
 
 ---
 

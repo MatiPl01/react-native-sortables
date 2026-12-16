@@ -12,9 +12,14 @@ import Sortable from '../../index';
 import type {
   CommonValuesContextType,
   DragContextType,
+  MeasurementsContextType,
   SortStrategyFactory
 } from '../../types';
-import { useCommonValuesContext, useDragContext } from '../shared';
+import {
+  useCommonValuesContext,
+  useDragContext,
+  useMeasurementsContext
+} from '../shared';
 import { GRID_STRATEGIES } from './GridLayoutProvider';
 
 const KEYS = ['a', 'b', 'c', 'd'];
@@ -43,12 +48,14 @@ jest.mock('react-native-reanimated', () => ({
 
 let common: CommonValuesContextType;
 let drag: DragContextType;
+let measurements: MeasurementsContextType;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
+  measurements = useMeasurementsContext();
   return GRID_STRATEGIES.insert();
 };
 
@@ -248,24 +255,32 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   });
 
   it.each([
-    { offset: 30, snap: true },
-    { offset: 6, snap: false }
+    { offset: 30, snap: true, snapOffset: '50%' as const },
+    { offset: 24, snap: true, snapOffset: '40%' as const },
+    { offset: 0, snap: true, snapOffset: 20 },
+    { offset: 6, snap: false, snapOffset: '50%' as const }
   ])(
-    'keeps the first item under the grab point when it collapses (snap: $snap)',
-    ({ offset, snap }) => {
+    'keeps the first item under the grab point across resizes (snap: $snap, offset: $snapOffset)',
+    ({ offset, snap, snapOffset }) => {
       renderGrid({ scrollable: true });
       act(() => {
         common.enableActiveItemSnap.value = snap;
+        common.snapOffsetY.value = snapOffset;
       });
       const progress = startDrag('a', 10);
       advance(400);
       moveTo(18);
-      act(() => {
-        common.activeItemDimensions.value = { height: COLLAPSED, width: 300 };
-      });
-      setHeights(COLLAPSED);
+      const { handleItemMeasurement } = measurements;
+      for (const height of [85, 65, COLLAPSED]) {
+        act(() => {
+          KEYS.forEach(key =>
+            handleItemMeasurement(key, { height, width: 300 })
+          );
+        });
+        advance(0);
+        expect(common.indexToKey.value).toEqual(KEYS);
+      }
       expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(offset);
-      expect(common.indexToKey.value).toEqual(KEYS);
 
       act(() => {
         drag.handleDragEnd('a', progress);
