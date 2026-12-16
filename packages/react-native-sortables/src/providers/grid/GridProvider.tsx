@@ -1,7 +1,6 @@
 /* eslint-disable react/jsx-key */
 import type { PropsWithChildren } from 'react';
 
-import { useAnimatableValue } from '../../integrations/reanimated';
 import type {
   AutoAdjustOffsetSettings,
   ReorderTriggerOrigin,
@@ -28,41 +27,32 @@ export default function GridProvider({
   autoAdjustOffsetResetTimeout,
   autoAdjustOffsetScrollPadding,
   children,
-  columnGap: columnGap_,
+  columnGap,
   isVertical,
   numGroups,
-  rowGap: rowGap_,
+  rowGap,
   rowHeight,
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const rowGap = useAnimatableValue(rowGap_);
-  const columnGap = useAnimatableValue(columnGap_);
-
-  const sharedGridProviderProps = {
-    columnGap,
-    isVertical,
-    numGroups,
-    rowGap
-  };
+  const beforeDrag = autoAdjustOffsetDuringDrag
+    ? [
+        <AutoOffsetAdjustmentProvider
+          autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
+          autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+        />
+      ]
+    : undefined;
 
   const providers = [
-    // Provider with common sortables functionality
-    <SharedProvider
-      {...sharedProps}
-      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
-    />,
-    // Provider with additional cross axis offset calculations to support
-    // collapsible items
-    autoAdjustOffsetDuringDrag && (
-      <AutoOffsetAdjustmentProvider
-        {...sharedGridProviderProps}
-        autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
-        autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
-      />
-    ),
-    // Provider with grid layout calculations
-    <GridLayoutProvider {...sharedGridProviderProps} rowHeight={rowHeight} />
+    <SharedProvider {...sharedProps} beforeDrag={beforeDrag} />,
+    <GridLayoutProvider
+      columnGap={columnGap}
+      isVertical={isVertical}
+      numGroups={numGroups}
+      rowGap={rowGap}
+      rowHeight={rowHeight}
+    />
   ];
 
   return (

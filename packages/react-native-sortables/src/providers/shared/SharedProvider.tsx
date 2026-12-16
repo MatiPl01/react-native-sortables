@@ -1,9 +1,10 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 /* eslint-disable react/jsx-key */
-import type { PropsWithChildren } from 'react';
+import type { JSX, PropsWithChildren } from 'react';
 import type { ViewStyle } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { EMPTY_ARRAY } from '../../constants';
 import { DebugProvider } from '../../debug';
 import type { PartialBy } from '../../helperTypes';
 import { useWarnOnPropChange } from '../../hooks';
@@ -44,7 +45,6 @@ export type SharedProviderProps = PropsWithChildren<
       >
     > &
     Required<SortableCallbacks> & {
-      autoAdjustOffsetDuringDrag?: boolean;
       controlledContainerDimensions: ControlledDimensions;
       controlledItemDimensions: ControlledDimensions;
       dropIndicatorStyle?: ViewStyle;
@@ -53,7 +53,6 @@ export type SharedProviderProps = PropsWithChildren<
 
 export default function SharedProvider({
   animateScrollTo,
-  autoAdjustOffsetDuringDrag,
   autoScrollActivationOffset,
   autoScrollDirection,
   autoScrollEnabled,
@@ -61,6 +60,7 @@ export default function SharedProvider({
   autoScrollInterval,
   autoScrollMaxOverscroll,
   autoScrollMaxVelocity,
+  beforeDrag = EMPTY_ARRAY,
   bringToFrontWhenActive,
   children,
   customHandle,
@@ -77,7 +77,7 @@ export default function SharedProvider({
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps) {
+}: SharedProviderProps & { beforeDrag?: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -117,9 +117,9 @@ export default function SharedProvider({
     ),
     // Provider used for custom handle component related values
     customHandle && <CustomHandleProvider />,
+    ...beforeDrag,
     // Provider used for dragging and item swapping logic
     <DragProvider
-      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
       hapticsEnabled={hapticsEnabled}
       overDrag={overDrag}
       reorderTriggerOrigin={reorderTriggerOrigin}

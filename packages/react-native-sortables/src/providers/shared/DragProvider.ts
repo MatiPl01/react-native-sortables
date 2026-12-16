@@ -44,7 +44,6 @@ import { usePortalContext } from './PortalProvider';
 type StateContextType = {
   touchStartTouch: null | TouchData;
   pickup: null | {
-    dimensions: Dimensions | null;
     offset: Vector;
     position: Vector;
   };
@@ -65,7 +64,6 @@ const INITIAL_STATE: StateContextType = {
 
 type DragProviderProps = PropsWithChildren<
   Required<SortableCallbacks> & {
-    autoAdjustOffsetDuringDrag?: boolean;
     hapticsEnabled: boolean;
     overDrag: OverDrag;
     reorderTriggerOrigin: ReorderTriggerOrigin;
@@ -76,7 +74,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
   DragProviderProps,
   DragContextType
 >(({
-  autoAdjustOffsetDuringDrag,
   hapticsEnabled,
   onActiveItemDropped,
   onDragEnd: stableOnDragEnd,
@@ -98,10 +95,10 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     containerHeight,
     containerId,
     containerWidth,
-    customHandle,
     dragActivationDelay,
     dragActivationDistance,
     dragActivationFailOffset,
+    dragAdjustment,
     dropAnimationDuration,
     enableActiveItemSnap,
     inactiveAnimationProgress,
@@ -161,25 +158,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       }
     },
     [activeItemPosition, itemCurrentPositions]
-  );
-
-  const getTouchOffset = useCallback(
-    (size: Dimensions) => {
-      'worklet';
-      const { pickup } = context.value;
-      if (!pickup) return null;
-      const { dimensions, offset } = pickup;
-      if (!dimensions || dimensions === size) return offset;
-      return {
-        x: dimensions.width
-          ? (offset.x * size.width) / dimensions.width
-          : offset.x,
-        y: dimensions.height
-          ? (offset.y * size.height) / dimensions.height
-          : offset.y
-      };
-    },
-    [context]
   );
 
   // ACTIVE ITEM POSITION UPDATER
@@ -268,7 +246,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       };
 
       const touchOffset = () =>
-        getTouchOffset(activeDimensions) ?? pickup.offset;
+        dragAdjustment?.adjustOffset(activeDimensions, pickup.offset) ??
+        pickup.offset;
       const targetOffset = enableSnap
         ? calculateSnapOffset(
             offsetX,
@@ -379,12 +358,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         y: itemPosition.y + offset.y
       };
       touchPosition.value = position;
-      ctx.pickup = {
-        dimensions:
-          autoAdjustOffsetDuringDrag && !customHandle ? itemDimensions : null,
-        offset,
-        position
-      };
+      ctx.pickup = { offset, position };
+      dragAdjustment?.onPickup(itemDimensions, offset);
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -422,9 +397,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeItemDropped,
       activationState,
       activeItemKey,
-      autoAdjustOffsetDuringDrag,
       context,
-      customHandle,
+      dragAdjustment,
       dragActivationDistance,
       setActiveItemPosition,
       startDrag,
@@ -700,7 +674,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
   return {
     value: {
-      getTouchOffset,
       handleDragEnd,
       handleOrderChange,
       handleTouchesMove,

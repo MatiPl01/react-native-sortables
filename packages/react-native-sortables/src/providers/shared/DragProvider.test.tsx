@@ -12,6 +12,7 @@ import type {
   SortableGridProps,
   SortStrategyFactory
 } from '../../types';
+import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
@@ -129,8 +130,39 @@ describe('DragProvider', () => {
     }
   );
 
+  it('keeps the pickup point fixed in Flex without grid adjustments', () => {
+    const useFlexStrategy = () => {
+      common = useCommonValuesContext();
+      drag = useDragContext();
+      measurements = useMeasurementsContext();
+      return FLEX_STRATEGIES.insert();
+    };
+    render(
+      <GestureHandlerRootView>
+        <Sortable.Flex enableActiveItemSnap={false} strategy={useFlexStrategy}>
+          <View key='item' />
+        </Sortable.Flex>
+      </GestureHandlerRootView>
+    );
+    expect(common.dragAdjustment).toBeUndefined();
+    const [key] = common.indexToKey.value;
+    act(() => {
+      common.containerWidth.value = 300;
+      measurements.handleItemMeasurement(key!, { height: 100, width: 100 });
+    });
+    advance(200);
+    activate(key!);
+    moveTo(20);
+    act(() =>
+      measurements.handleItemMeasurement(key!, { height: 40, width: 60 })
+    );
+    advance(400);
+    expect(common.activeItemPosition.value).toEqual({ x: 10, y: 0 });
+  });
+
   it('keeps the original grab offset when automatic adjustment is disabled', () => {
     renderGrid({ enableActiveItemSnap: false });
+    expect(common.dragAdjustment).toBeUndefined();
     activate('a');
     advance(400);
     moveTo(20);

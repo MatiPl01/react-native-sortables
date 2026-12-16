@@ -46,6 +46,11 @@ export type ItemsContextType = {
 
 // COMMON VALUES
 
+export type DragAdjustment = {
+  onPickup: (size: Dimensions, offset: Vector) => void;
+  adjustOffset: (size: Dimensions, offset: Vector) => Vector;
+};
+
 export type ControlledDimensions = { width: boolean; height: boolean };
 
 /**
@@ -83,6 +88,7 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
+      dragAdjustment?: DragAdjustment;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;
@@ -129,7 +135,6 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
-  getTouchOffset: (size: Dimensions) => null | Vector;
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,
