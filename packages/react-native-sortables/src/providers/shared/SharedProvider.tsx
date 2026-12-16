@@ -44,6 +44,7 @@ export type SharedProviderProps = PropsWithChildren<
       >
     > &
     Required<SortableCallbacks> & {
+      autoAdjustOffsetDuringDrag?: boolean;
       controlledContainerDimensions: ControlledDimensions;
       controlledItemDimensions: ControlledDimensions;
       dropIndicatorStyle?: ViewStyle;
@@ -52,6 +53,7 @@ export type SharedProviderProps = PropsWithChildren<
 
 export default function SharedProvider({
   animateScrollTo,
+  autoAdjustOffsetDuringDrag,
   autoScrollActivationOffset,
   autoScrollDirection,
   autoScrollEnabled,
@@ -117,6 +119,7 @@ export default function SharedProvider({
     customHandle && <CustomHandleProvider />,
     // Provider used for dragging and item swapping logic
     <DragProvider
+      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
       hapticsEnabled={hapticsEnabled}
       overDrag={overDrag}
       reorderTriggerOrigin={reorderTriggerOrigin}

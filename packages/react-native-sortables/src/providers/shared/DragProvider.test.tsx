@@ -41,7 +41,9 @@ const advance = (ms: number) =>
 function renderGrid(
   callbacks: Pick<
     SortableGridProps<string>,
+    | 'autoAdjustOffsetDuringDrag'
     | 'dragActivationDistance'
+    | 'enableActiveItemSnap'
     | 'onActiveItemDropped'
     | 'onDragEnd'
     | 'onDragMove'
@@ -88,6 +90,47 @@ function activate(key: string, sortable = { common, drag }) {
 }
 
 describe('DragProvider', () => {
+  it.each([
+    { end: -10, snap: true, start: -40 },
+    { end: 6, snap: false, start: 0 }
+  ])(
+    'moves the grab point with the resizing item (snap: $snap)',
+    ({ end, snap, start }) => {
+      renderGrid({
+        autoAdjustOffsetDuringDrag: true,
+        enableActiveItemSnap: snap
+      });
+      activate('a');
+      advance(400);
+      moveTo(20);
+      expect(common.activeItemPosition.value?.y).toBeCloseTo(start);
+      act(() => {
+        common.activeItemDimensions.value = { height: 40, width: 100 };
+      });
+      advance(120);
+      const y = common.activeItemPosition.value!.y;
+      expect(y).toBeGreaterThan(start);
+      expect(y).toBeLessThan(end);
+      expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(end + 20);
+      moveTo(30);
+      expect(common.activeItemPosition.value?.x).toBeCloseTo(snap ? -20 : 20);
+      advance(300);
+      expect(common.activeItemPosition.value?.y).toBeCloseTo(end);
+    }
+  );
+
+  it('keeps the original grab offset when automatic adjustment is disabled', () => {
+    renderGrid({ enableActiveItemSnap: false });
+    activate('a');
+    advance(400);
+    moveTo(20);
+    act(() => {
+      common.activeItemDimensions.value = { height: 40, width: 100 };
+    });
+    advance(400);
+    expect(common.activeItemPosition.value).toEqual({ x: 10, y: 0 });
+  });
+
   it('ignores a stationary hold and finger jitter', () => {
     const callback = jest.fn();
     renderGrid({

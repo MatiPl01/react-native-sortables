@@ -133,6 +133,7 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
       isVerticalScroll: isVertical,
       scrollableRef,
       scrollBy,
+      scrollOffset,
       scrollOffsetDiff
     }
   };

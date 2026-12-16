@@ -119,6 +119,7 @@ export type MeasurementsContextType = {
 
 export type AutoScrollContextType = {
   scrollableRef: AnimatedRef<ScrollView>;
+  scrollOffset: SharedValue<number>;
   scrollOffsetDiff: SharedValue<number>;
   isVerticalScroll: boolean;
   contentBounds: SharedValue<[Vector, Vector] | null>;
@@ -128,6 +129,7 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
+  getDragTarget: () => null | { offset: Vector; size: Dimensions };
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,

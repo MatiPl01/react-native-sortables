@@ -48,7 +48,10 @@ export default function GridProvider({
 
   const providers = [
     // Provider with common sortables functionality
-    <SharedProvider {...sharedProps} />,
+    <SharedProvider
+      {...sharedProps}
+      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
+    />,
     // Provider with additional cross axis offset calculations to support
     // collapsible items
     autoAdjustOffsetDuringDrag && (

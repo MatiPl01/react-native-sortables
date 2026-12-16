@@ -247,6 +247,37 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
     });
   });
 
+  it.each([
+    { offset: 30, snap: true },
+    { offset: 6, snap: false }
+  ])(
+    'keeps the first item under the grab point when it collapses (snap: $snap)',
+    ({ offset, snap }) => {
+      renderGrid({ scrollable: true });
+      act(() => {
+        common.enableActiveItemSnap.value = snap;
+      });
+      const progress = startDrag('a', 10);
+      advance(400);
+      moveTo(18);
+      act(() => {
+        common.activeItemDimensions.value = { height: COLLAPSED, width: 300 };
+      });
+      setHeights(COLLAPSED);
+      expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(offset);
+      expect(common.indexToKey.value).toEqual(KEYS);
+
+      act(() => {
+        drag.handleDragEnd('a', progress);
+      });
+      jest.mocked(scrollTo).mockClear();
+      setHeights(EXPANDED);
+      expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(offset);
+      advance(0);
+      expect(scrollTo).not.toHaveBeenCalled();
+    }
+  );
+
   it.each(['ios', 'android'])(
     'aligns the scroll with the first shifted frame on %s',
     platform => {
