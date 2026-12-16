@@ -10,7 +10,7 @@ import { useAnimatedStyle } from 'react-native-reanimated';
 import { IS_WEB } from '../../../constants';
 import type { LayoutAnimation } from '../../../integrations/reanimated';
 import { useCommonValuesContext } from '../../../providers';
-import { CollapseMeasurementContext } from '../../../providers/shared/CollapsibleItemsProvider';
+import { CollapseMeasurementContext } from '../../../providers/shared/MeasurementsProvider';
 import { getCollapseStyle } from '../../../utils';
 import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
 

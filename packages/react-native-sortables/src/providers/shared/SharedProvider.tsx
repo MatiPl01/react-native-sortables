@@ -1,9 +1,10 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 /* eslint-disable react/jsx-key */
-import type { PropsWithChildren } from 'react';
+import type { JSX, PropsWithChildren } from 'react';
 import type { ViewStyle } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { EMPTY_ARRAY } from '../../constants';
 import { DebugProvider } from '../../debug';
 import type { PartialBy } from '../../helperTypes';
 import { useWarnOnPropChange } from '../../hooks';
@@ -18,7 +19,6 @@ import type {
 } from '../../types';
 import { ContextProviderComposer } from '../utils';
 import { AutoScrollProvider } from './AutoScrollProvider';
-import CollapsibleItemsProvider from './CollapsibleItemsProvider';
 import { CommonValuesProvider } from './CommonValuesProvider';
 import { CustomHandleProvider } from './CustomHandleProvider';
 import { DragProvider } from './DragProvider';
@@ -45,8 +45,6 @@ export type SharedProviderProps = PropsWithChildren<
       >
     > &
     Required<SortableCallbacks> & {
-      autoAdjustOffsetDuringDrag?: boolean;
-      collapseSize?: number;
       controlledContainerDimensions: ControlledDimensions;
       controlledItemDimensions: ControlledDimensions;
       dropIndicatorStyle?: ViewStyle;
@@ -55,7 +53,6 @@ export type SharedProviderProps = PropsWithChildren<
 
 export default function SharedProvider({
   animateScrollTo,
-  autoAdjustOffsetDuringDrag,
   autoScrollActivationOffset,
   autoScrollDirection,
   autoScrollEnabled,
@@ -63,9 +60,9 @@ export default function SharedProvider({
   autoScrollInterval,
   autoScrollMaxOverscroll,
   autoScrollMaxVelocity,
+  beforeDrag = EMPTY_ARRAY,
   bringToFrontWhenActive,
   children,
-  collapseSize,
   customHandle,
   debug,
   hapticsEnabled,
@@ -80,7 +77,7 @@ export default function SharedProvider({
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps) {
+}: SharedProviderProps & { beforeDrag?: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -103,9 +100,6 @@ export default function SharedProvider({
     />,
     // Provider used for measurements of items and the container
     <MeasurementsProvider measureDebounceDelay={measureDebounceDelay} />,
-    collapseSize !== undefined && (
-      <CollapsibleItemsProvider size={collapseSize} />
-    ),
     // Provider used for auto-scrolling when dragging an item near the
     // edge of the container
     scrollableRef && (
@@ -123,9 +117,9 @@ export default function SharedProvider({
     ),
     // Provider used for custom handle component related values
     customHandle && <CustomHandleProvider />,
+    ...beforeDrag,
     // Provider used for dragging and item swapping logic
     <DragProvider
-      autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
       hapticsEnabled={hapticsEnabled}
       overDrag={overDrag}
       reorderTriggerOrigin={reorderTriggerOrigin}

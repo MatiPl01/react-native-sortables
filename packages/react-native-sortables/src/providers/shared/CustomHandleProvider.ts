@@ -20,8 +20,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   'CustomHandle',
   { guarded: false }
 )<CustomHandleProviderProps, CustomHandleContextType>(() => {
-  const { containerRef, controlledItemDimensions, itemLayoutPositions } =
-    useCommonValuesContext();
+  const { containerRef, itemLayoutPositions } = useCommonValuesContext();
   const debounce = useAnimatedDebounce();
   // Only Paper moves a hidden item outside of the viewport (see ItemCell).
   // It is read here, because isPaper can't be called on the UI thread
@@ -94,16 +93,12 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
           itemX,
         y: handleY - containerY - itemY
       };
-      if (!handle.resizeRatio) return;
-      return controlledItemDimensions.width
-        ? { x: 0, y: handle.resizeRatio }
-        : { x: handle.resizeRatio, y: 0 };
+      return handle.resizeRatio;
     },
     [
       activeHandleMeasurements,
       activeHandleOffset,
       containerRef,
-      controlledItemDimensions,
       handles,
       hidesOffScreen,
       itemLayoutPositions

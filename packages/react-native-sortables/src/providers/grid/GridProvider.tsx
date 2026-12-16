@@ -1,7 +1,6 @@
 /* eslint-disable react/jsx-key */
 import type { PropsWithChildren } from 'react';
 
-import { useAnimatableValue } from '../../integrations/reanimated';
 import type {
   AutoAdjustOffsetSettings,
   ReorderTriggerOrigin,
@@ -11,6 +10,7 @@ import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
 import { ContextProviderComposer } from '../utils';
 import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
+import CollapsibleItemsProvider from './CollapsibleItemsProvider';
 import type { GridLayoutProviderProps } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
 
@@ -18,6 +18,7 @@ export type GridProviderProps = PropsWithChildren<
   AutoAdjustOffsetSettings &
     GridLayoutProviderProps &
     SharedProviderProps & {
+      collapseSize?: number;
       strategy: SortableGridStrategy;
       reorderTriggerOrigin: ReorderTriggerOrigin;
     }
@@ -28,44 +29,36 @@ export default function GridProvider({
   autoAdjustOffsetResetTimeout,
   autoAdjustOffsetScrollPadding,
   children,
-  columnGap: columnGap_,
+  collapseSize,
+  columnGap,
   isVertical,
   numGroups,
-  rowGap: rowGap_,
+  rowGap,
   rowHeight,
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const rowGap = useAnimatableValue(rowGap_);
-  const columnGap = useAnimatableValue(columnGap_);
-
-  const adjustOffset =
-    autoAdjustOffsetDuringDrag || sharedProps.collapseSize !== undefined;
-
-  const sharedGridProviderProps = {
-    columnGap,
-    isVertical,
-    numGroups,
-    rowGap
-  };
+  const collapsible = collapseSize !== undefined;
+  const beforeDrag =
+    autoAdjustOffsetDuringDrag || collapsible
+      ? [
+          collapsible && <CollapsibleItemsProvider size={collapseSize} />,
+          <AutoOffsetAdjustmentProvider
+            autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
+            autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+          />
+        ]
+      : undefined;
 
   const providers = [
-    // Provider with common sortables functionality
-    <SharedProvider
-      {...sharedProps}
-      autoAdjustOffsetDuringDrag={adjustOffset}
-    />,
-    // Provider with additional cross axis offset calculations to support
-    // collapsible items
-    adjustOffset && (
-      <AutoOffsetAdjustmentProvider
-        {...sharedGridProviderProps}
-        autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
-        autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
-      />
-    ),
-    // Provider with grid layout calculations
-    <GridLayoutProvider {...sharedGridProviderProps} rowHeight={rowHeight} />
+    <SharedProvider {...sharedProps} beforeDrag={beforeDrag} />,
+    <GridLayoutProvider
+      columnGap={columnGap}
+      isVertical={isVertical}
+      numGroups={numGroups}
+      rowGap={rowGap}
+      rowHeight={rowHeight}
+    />
   ];
 
   return (
