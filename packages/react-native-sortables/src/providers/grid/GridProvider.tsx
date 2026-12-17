@@ -39,7 +39,7 @@ export default function GridProvider({
   ...sharedProps
 }: GridProviderProps) {
   const collapsible = collapseSize !== undefined;
-  const additionalProviders =
+  const resizeProviders =
     autoAdjustOffsetDuringDrag || collapsible
       ? [
           collapsible && <CollapsibleItemsProvider size={collapseSize} />,
@@ -51,10 +51,7 @@ export default function GridProvider({
       : undefined;
 
   const providers = [
-    <SharedProvider
-      {...sharedProps}
-      additionalProviders={additionalProviders}
-    />,
+    <SharedProvider {...sharedProps} providersBeforeDrag={resizeProviders} />,
     <GridLayoutProvider
       columnGap={columnGap}
       isVertical={isVertical}
