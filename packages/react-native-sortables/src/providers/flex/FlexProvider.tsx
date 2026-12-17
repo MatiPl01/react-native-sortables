@@ -8,7 +8,6 @@ import type {
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
-import { ContextProviderComposer } from '../utils';
 import type { FlexStyleProps } from './FlexLayoutProvider';
 import { FlexLayoutProvider } from './FlexLayoutProvider';
 
@@ -27,16 +26,11 @@ export default function FlexProvider({
   styleProps,
   ...sharedProps
 }: FlexProviderProps) {
-  const providers = [
-    // Provider with common sortables functionality
-    <SharedProvider {...sharedProps} />,
-    // Provider with flex layout calculations
-    <FlexLayoutProvider {...styleProps} />
-  ];
+  const layoutProviders = [<FlexLayoutProvider {...styleProps} />];
 
   return (
-    <ContextProviderComposer providers={providers}>
+    <SharedProvider {...sharedProps} layoutProviders={layoutProviders}>
       {children}
-    </ContextProviderComposer>
+    </SharedProvider>
   );
 }
