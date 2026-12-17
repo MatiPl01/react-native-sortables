@@ -15,13 +15,13 @@ import type {
 } from '../../../types';
 import { areValuesDifferent, reconcilePositions } from '../../../utils';
 import {
+  useAutoOffsetAdjustmentContext,
   useAutoScrollContext,
   useCommonValuesContext,
   useItemsCount,
   useMeasurementsContext
 } from '../../shared';
 import { createProvider } from '../../utils';
-import { useAutoOffsetAdjustmentContext } from '../AutoOffsetAdjustmentProvider';
 import { calculateLayout, shouldUpdateContainerDimensions } from './utils';
 
 type UpdateShouldAnimateWeb = (
@@ -53,6 +53,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
 }) => {
   const {
     containerHeight,
+    containerId,
     containerWidth,
     indexToKey,
     itemHeights,
@@ -62,8 +63,8 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
     shouldAnimateLayout
   } = useCommonValuesContext();
   const { applyControlledContainerDimensions } = useMeasurementsContext();
-  const { adaptLayoutProps, additionalCrossOffset } =
-    useAutoOffsetAdjustmentContext() ?? {};
+  const { adaptLayoutProps, layoutRequestId } =
+    useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
 
@@ -82,7 +83,6 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   const crossGap = isVertical ? rowGap : columnGap;
 
   const mainGroupSize = useMutableValue<null | number>(null);
-  const layoutRequestId = useMutableValue(0);
 
   let updateShouldAnimateWeb: null | UpdateShouldAnimateWeb = null;
 
@@ -176,8 +176,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
       itemHeights: itemHeights.value,
       itemWidths: itemWidths.value,
       numGroups,
-      offset: additionalCrossOffset?.value, // Not used, removes the offset from the layout when it is reset
-      requestId: layoutRequestId.value // Helper to force layout re-calculation
+      requestId: layoutRequestId?.value
     }),
     (props, prevProps) => {
       const adaptedProps: GridLayoutProps =
@@ -234,7 +233,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
         shouldAnimateLayout.value = true;
       }
 
-      if (scrollAdjustment !== undefined) {
+      if (scrollAdjustment !== undefined && layoutRequestId !== undefined) {
         setAnimatedTimeout(() => {
           layoutRequestId.value++;
         });

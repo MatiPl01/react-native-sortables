@@ -519,17 +519,15 @@ Use this prop to **disable** auto scroll instead of removing the `scrollableRef`
 
 ### autoAdjustOffsetDuringDrag
 
-Whether the scroll offset of the scrollable container should be adjusted automatically when items change their size during a drag.
+Enable this when your code resizes items during a drag. The grid follows the measured size and adjusts the scroll offset on release when you provide a [scrollableRef](#scrollableref).
 
-This keeps the content under the finger visually stable when the grid grows or shrinks while an item is being dragged.
+With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item.
+
+A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
 
 | type      | default | required |
 | --------- | ------- | -------- |
 | `boolean` | false   | NO       |
-
-:::info
-Takes effect only when the `scrollableRef` prop is provided.
-:::
 
 ---
 

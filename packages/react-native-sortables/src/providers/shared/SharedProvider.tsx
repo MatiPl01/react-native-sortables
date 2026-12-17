@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 /* eslint-disable react/jsx-key */
-import type { PropsWithChildren } from 'react';
+import type { JSX, PropsWithChildren } from 'react';
 import type { ViewStyle } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
@@ -64,6 +64,7 @@ export default function SharedProvider({
   customHandle,
   debug,
   hapticsEnabled,
+  layoutProviders,
   measureDebounceDelay,
   onActiveItemDropped,
   onDragEnd,
@@ -75,7 +76,7 @@ export default function SharedProvider({
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps) {
+}: SharedProviderProps & { layoutProviders: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -115,6 +116,7 @@ export default function SharedProvider({
     ),
     // Provider used for custom handle component related values
     customHandle && <CustomHandleProvider />,
+    ...layoutProviders,
     // Provider used for dragging and item swapping logic
     <DragProvider
       hapticsEnabled={hapticsEnabled}

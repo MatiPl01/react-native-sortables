@@ -8,24 +8,29 @@ import Sortable from '../../index';
 import type {
   CommonValuesContextType,
   DragContextType,
+  MeasurementsContextType,
   SortableGridProps,
   SortStrategyFactory
 } from '../../types';
+import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
+import { useMeasurementsContext } from './MeasurementsProvider';
 
 const KEYS = ['a', 'b', 'c'];
 const noop = jest.fn();
 
 let common: CommonValuesContextType;
 let drag: DragContextType;
+let measurements: MeasurementsContextType;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
+  measurements = useMeasurementsContext();
   return GRID_STRATEGIES.insert();
 };
 
@@ -38,33 +43,43 @@ const advance = (ms: number) =>
     jest.advanceTimersByTime(ms);
   });
 
-function renderGrid(
-  callbacks: Pick<
-    SortableGridProps<string>,
-    | 'dragActivationDistance'
-    | 'onActiveItemDropped'
-    | 'onDragEnd'
-    | 'onDragMove'
-    | 'onDragStart'
-    | 'onOrderChange'
-  > = {}
-) {
-  render(
+type GridProps = Pick<
+  SortableGridProps<string>,
+  | 'autoAdjustOffsetDuringDrag'
+  | 'dragActivationDistance'
+  | 'enableActiveItemSnap'
+  | 'onActiveItemDropped'
+  | 'onDragEnd'
+  | 'onDragMove'
+  | 'onDragStart'
+  | 'onOrderChange'
+  | 'overDrag'
+>;
+
+function Grid(props: GridProps) {
+  return (
     <GestureHandlerRootView>
       <Sortable.Grid
         columns={3}
         data={KEYS}
         renderItem={() => <View />}
         strategy={useCapturingStrategy}
-        {...callbacks}
+        {...props}
       />
     </GestureHandlerRootView>
   );
+}
+
+function renderGrid(props: GridProps = {}) {
+  const view = render(<Grid {...props} />);
   act(() => {
     common.containerWidth.value = 300;
-    common.itemHeights.value = 100;
+    KEYS.forEach(key =>
+      measurements.handleItemMeasurement(key, { height: 100, width: 100 })
+    );
   });
   advance(200); // absolute layout is enabled after a timeout
+  return view;
 }
 
 function moveTo(x: number, sortable = { common, drag }) {
@@ -88,6 +103,89 @@ function activate(key: string, sortable = { common, drag }) {
 }
 
 describe('DragProvider', () => {
+  it.each([
+    { offset: 0.5, snap: true },
+    { offset: 0.1, snap: false }
+  ])(
+    'tracks each measured size without assuming a duration (snap: $snap)',
+    ({ offset, snap }) => {
+      renderGrid({
+        autoAdjustOffsetDuringDrag: true,
+        enableActiveItemSnap: snap
+      });
+      activate('a');
+      if (snap) advance(400);
+      moveTo(20);
+      const { handleItemMeasurement } = measurements;
+      for (const height of [72, 68, 40, 100]) {
+        act(() => {
+          handleItemMeasurement('a', { height, width: 100 });
+        });
+        advance(0);
+        const y = 10 - offset * height;
+        expect(common.activeItemPosition.value?.y).toBeCloseTo(y);
+        expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(y + height / 2);
+        advance(35);
+      }
+    }
+  );
+
+  it('keeps the pickup point fixed in Flex without grid adjustments', () => {
+    const useFlexStrategy = () => {
+      common = useCommonValuesContext();
+      drag = useDragContext();
+      measurements = useMeasurementsContext();
+      return FLEX_STRATEGIES.insert();
+    };
+    render(
+      <GestureHandlerRootView>
+        <Sortable.Flex enableActiveItemSnap={false} strategy={useFlexStrategy}>
+          <View key='item' />
+        </Sortable.Flex>
+      </GestureHandlerRootView>
+    );
+    const [key] = common.indexToKey.value;
+    act(() => {
+      common.containerWidth.value = 300;
+      measurements.handleItemMeasurement(key!, { height: 100, width: 100 });
+    });
+    advance(200);
+    activate(key!);
+    moveTo(20);
+    act(() =>
+      measurements.handleItemMeasurement(key!, { height: 40, width: 60 })
+    );
+    advance(400);
+    expect(common.activeItemPosition.value).toEqual({ x: 10, y: 0 });
+  });
+
+  it('keeps the original grab offset when automatic adjustment is disabled', () => {
+    renderGrid({ enableActiveItemSnap: false });
+    activate('a');
+    advance(400);
+    moveTo(20);
+    act(() => {
+      measurements.handleItemMeasurement('a', { height: 40, width: 100 });
+    });
+    advance(400);
+    expect(common.activeItemPosition.value).toEqual({ x: 10, y: 0 });
+  });
+
+  it('keeps the sort target aligned with the clamped position when snap settings change', () => {
+    renderGrid({ overDrag: 'none' });
+    activate('a');
+    advance(400);
+    moveTo(45);
+    expect(common.activeItemPosition.value?.x).toBe(0);
+    expect(drag.triggerOriginPosition.value?.x).toBe(50);
+
+    act(() => {
+      common.snapOffsetX.value = '40%';
+    });
+    expect(common.activeItemPosition.value?.x).toBe(5);
+    expect(drag.triggerOriginPosition.value?.x).toBe(55);
+  });
+
   it('ignores a stationary hold and finger jitter', () => {
     const callback = jest.fn();
     renderGrid({

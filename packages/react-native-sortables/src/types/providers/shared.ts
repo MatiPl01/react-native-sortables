@@ -69,7 +69,7 @@ export type CommonValuesContextType =
       touchPosition: SharedValue<null | Vector>;
       activeItemPosition: SharedValue<null | Vector>;
       itemLayoutPositions: SharedValue<Record<string, Vector>>;
-      // Per-item current on-screen position mutables, written by the dispatcher.
+      // Current on-screen position of each mounted item.
       itemCurrentPositions: SharedValue<
         Record<string, SharedValue<null | Vector>>
       >;
@@ -119,6 +119,7 @@ export type MeasurementsContextType = {
 
 export type AutoScrollContextType = {
   scrollableRef: AnimatedRef<ScrollView>;
+  scrollOffset: SharedValue<number>;
   scrollOffsetDiff: SharedValue<number>;
   isVerticalScroll: boolean;
   contentBounds: SharedValue<[Vector, Vector] | null>;

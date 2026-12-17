@@ -20,11 +20,11 @@ export default function createProvider<
       value?: ContextValue;
       enabled?: boolean;
       children?: ReactNode;
-    }
+    },
+    Context = createContext<ContextValue | null>(null)
   ) {
     const { guarded = true } = options ?? {};
 
-    const Context = createContext<ContextValue | null>(null);
     Context.displayName = name;
 
     const Provider: React.FC<ProviderProps> = props => {

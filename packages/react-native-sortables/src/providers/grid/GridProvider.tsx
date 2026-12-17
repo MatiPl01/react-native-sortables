@@ -1,7 +1,6 @@
 /* eslint-disable react/jsx-key */
 import type { PropsWithChildren } from 'react';
 
-import { useAnimatableValue } from '../../integrations/reanimated';
 import type {
   AutoAdjustOffsetSettings,
   ReorderTriggerOrigin,
@@ -9,7 +8,6 @@ import type {
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
-import { ContextProviderComposer } from '../utils';
 import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
 import type { GridLayoutProviderProps } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
@@ -28,43 +26,33 @@ export default function GridProvider({
   autoAdjustOffsetResetTimeout,
   autoAdjustOffsetScrollPadding,
   children,
-  columnGap: columnGap_,
+  columnGap,
   isVertical,
   numGroups,
-  rowGap: rowGap_,
+  rowGap,
   rowHeight,
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const rowGap = useAnimatableValue(rowGap_);
-  const columnGap = useAnimatableValue(columnGap_);
-
-  const sharedGridProviderProps = {
-    columnGap,
-    isVertical,
-    numGroups,
-    rowGap
-  };
-
-  const providers = [
-    // Provider with common sortables functionality
-    <SharedProvider {...sharedProps} />,
-    // Provider with additional cross axis offset calculations to support
-    // collapsible items
+  const layoutProviders = [
     autoAdjustOffsetDuringDrag && (
       <AutoOffsetAdjustmentProvider
-        {...sharedGridProviderProps}
         autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
       />
     ),
-    // Provider with grid layout calculations
-    <GridLayoutProvider {...sharedGridProviderProps} rowHeight={rowHeight} />
+    <GridLayoutProvider
+      columnGap={columnGap}
+      isVertical={isVertical}
+      numGroups={numGroups}
+      rowGap={rowGap}
+      rowHeight={rowHeight}
+    />
   ];
 
   return (
-    <ContextProviderComposer providers={providers}>
+    <SharedProvider {...sharedProps} layoutProviders={layoutProviders}>
       {children}
-    </ContextProviderComposer>
+    </SharedProvider>
   );
 }
