@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { DefaultProps, Simplify } from '../../helperTypes';
 import type {
@@ -89,6 +90,8 @@ export type SortableFlexProps = Simplify<
   PropsWithChildren<
     Omit<SharedProps, 'onDragEnd'> &
       SortableFlexStyle & {
+        /** Style applied to each sortable item wrapper. */
+        itemStyle?: StyleProp<ViewStyle>;
         /** Strategy to use for reordering items.
          * @default 'insert'
          */
@@ -107,6 +110,7 @@ type OptionalDefaultFlexProps =
   | 'children'
   | 'columnGap'
   | 'height'
+  | 'itemStyle'
   | 'maxHeight'
   | 'maxWidth'
   | 'minHeight'

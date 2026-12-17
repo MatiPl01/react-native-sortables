@@ -60,3 +60,19 @@ To create a sortable flex container, you need to import the `Sortable` object fr
 The `Sortable.Flex` component has no required props. Pass the items as its `children` and give every child a unique `key`, which identifies the item when items are reordered.
 
 You can customize the flex appearance and behavior by using other props. See the [Props](./props) section for more information.
+
+## Full-width items
+
+For a vertical list whose rows should follow the container width, use `width="fill"` and apply a percentage width to each sortable item wrapper with `itemStyle`. The percentage tracks the parent during window resizing or device rotation without waiting for a JavaScript width measurement.
+
+```tsx
+<Sortable.Flex
+  width='fill'
+  flexDirection='column'
+  flexWrap='nowrap'
+  itemStyle={{ width: '100%' }}>
+  {items.map(item => (
+    <View key={item.id}>{/* Item content */}</View>
+  ))}
+</Sortable.Flex>
+```

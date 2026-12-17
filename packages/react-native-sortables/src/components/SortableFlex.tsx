@@ -87,6 +87,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
   height,
   itemEntering,
   itemExiting,
+  itemStyle,
   justifyContent,
   maxHeight,
   maxWidth,
@@ -157,6 +158,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
         dropIndicatorStyle={dropIndicatorStyle}
         itemEntering={itemEntering}
         itemExiting={itemExiting}
+        itemStyle={itemStyle}
         overflow={overflow}
         showDropIndicator={showDropIndicator}
         strategy={strategy}
@@ -174,6 +176,7 @@ type SortableFlexComponentProps = Pick<
   | 'dropIndicatorStyle'
   | 'itemEntering'
   | 'itemExiting'
+  | 'itemStyle'
   | 'overflow'
   | 'showDropIndicator'
   | 'strategy'
@@ -182,6 +185,7 @@ type SortableFlexComponentProps = Pick<
 };
 
 function SortableFlexComponent({
+  itemStyle,
   strategy,
   styleProps,
   ...rest
@@ -204,7 +208,7 @@ function SortableFlexComponent({
   const baseContainerStyle: ViewStyle = {
     ...styleProps,
     height: height === 'fill' ? undefined : height,
-    width: width === 'fill' ? undefined : width
+    width: width === 'fill' ? '100%' : width
   };
 
   const animatedContainerStyle = useAnimatedStyle(() =>
@@ -235,6 +239,7 @@ function SortableFlexComponent({
     <SortableContainer
       {...rest}
       containerStyle={[baseContainerStyle, animatedContainerStyle]}
+      itemStyle={itemStyle}
       onLayout={runOnUI(handleContainerMeasurement)}
     />
   );
