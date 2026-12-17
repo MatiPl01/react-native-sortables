@@ -141,18 +141,12 @@ export type AutoScrollContextType = {
 
 // DRAG
 
-type DragAnimation = {
+export type DragAnimation = {
   getDimensions: (
     key: null | string,
     target: Dimensions | null
   ) => Dimensions | null;
   onDrop: () => void;
-};
-
-export type DragAdjustment = {
-  animation?: DragAnimation;
-  onPickup: (size: Dimensions, offset: Vector) => void;
-  adjustOffset: (size: Dimensions, offset: Vector) => Vector;
 };
 
 export type DragContextType = {
