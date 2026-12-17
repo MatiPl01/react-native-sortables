@@ -9,8 +9,10 @@ import { useAnimatedStyle } from 'react-native-reanimated';
 
 import { IS_WEB } from '../../../constants';
 import type { LayoutAnimation } from '../../../integrations/reanimated';
-import { useCommonValuesContext } from '../../../providers';
-import { CollapseMeasurementContext } from '../../../providers/shared/MeasurementsProvider';
+import {
+  CollapseMeasurementContext,
+  useCommonValuesContext
+} from '../../../providers';
 import { getCollapseStyle } from '../../../utils';
 import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
 
@@ -29,7 +31,7 @@ export default function AnimatedItemContent({
   ...props
 }: ItemContentProps & { style?: ViewStyle }) {
   const { collapse, overriddenCellDimensions } = useCommonValuesContext();
-  const vertical = collapse?.dimension === 'height';
+  const horizontal = collapse?.dimension === 'width';
 
   const contentStyle = useAnimatedStyle(() => {
     if (!collapse) return overriddenCellDimensions.value;
@@ -41,14 +43,14 @@ export default function AnimatedItemContent({
     <AnimatedOnLayoutView
       {...props}
       style={[
-        IS_WEB && !vertical && styles.fill,
-        collapse?.dimension === 'width' && styles.row,
+        IS_WEB && (!collapse || horizontal) && styles.fill,
+        horizontal && styles.row,
         contentStyle,
         style
       ]}
       onLayout={onLayout}>
       {collapse ? (
-        <CollapsibleContent itemKey={itemKey} vertical={vertical}>
+        <CollapsibleContent horizontal={horizontal} itemKey={itemKey}>
           {children}
         </CollapsibleContent>
       ) : (
@@ -60,9 +62,9 @@ export default function AnimatedItemContent({
 
 function CollapsibleContent({
   children,
-  itemKey,
-  vertical
-}: PropsWithChildren<{ itemKey: string; vertical: boolean }>) {
+  horizontal,
+  itemKey
+}: PropsWithChildren<{ horizontal: boolean; itemKey: string }>) {
   const measure = useContext(CollapseMeasurementContext);
 
   const measureContent = (view: null | View) => {
@@ -74,7 +76,7 @@ function CollapsibleContent({
   return (
     <View
       ref={measure ? measureContent : undefined}
-      style={[!vertical && styles.row, !measure && styles.shrink]}>
+      style={[horizontal && styles.row, !measure && styles.shrink]}>
       {children}
     </View>
   );

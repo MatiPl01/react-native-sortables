@@ -95,7 +95,9 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
-      collapse?: DragAnimation & ItemCollapse;
+      collapse?: ItemCollapse & {
+        measureBeforeExpansion: () => void;
+      };
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;
@@ -140,14 +142,6 @@ export type AutoScrollContextType = {
 };
 
 // DRAG
-
-export type DragAnimation = {
-  getDimensions: (
-    key: null | string,
-    target: Dimensions | null
-  ) => Dimensions | null;
-  onDrop: () => void;
-};
 
 export type DragContextType = {
   triggerOriginPosition: SharedValue<null | Vector>;
