@@ -5,14 +5,13 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { HIDDEN_X_OFFSET, IS_WEB, isPaper } from '../../../constants';
 import type { AnimatedStyleProp } from '../../../integrations/reanimated';
 import { useCommonValuesContext, useItemDecoration } from '../../../providers';
+import type { ItemContentProps } from '../../../types';
 import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
-import AnimatedItemContent, {
-  type ItemContentProps
-} from './AnimatedItemContent';
 
 type TransformsArray = Array<TransformArrayItem>;
 
 export type ItemCellProps = ItemContentProps & {
+  itemKey: string;
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
   baseStyle: AnimatedStyleProp;
@@ -32,7 +31,8 @@ export default function ItemCell({
   layoutStyleValue,
   onLayout
 }: ItemCellProps) {
-  const { collapse, overriddenCellDimensions } = useCommonValuesContext();
+  const { overriddenCellDimensions, renderItemContent } =
+    useCommonValuesContext();
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -50,22 +50,32 @@ export default function ItemCell({
     ...(!IS_WEB && overriddenCellDimensions.value)
   }));
 
+  let webDimensions;
+  if (IS_WEB) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    webDimensions = useAnimatedStyle(() => overriddenCellDimensions.value);
+  }
+
   const contentProps = {
     children,
     entering,
     exiting,
     onLayout,
-    style: hidden
-      ? { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
-      : undefined
+    style: [
+      webDimensions,
+      hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
+    ]
   };
 
   return (
     <Animated.View style={[baseStyle, styles.decoration, animatedCellStyle]}>
-      {IS_WEB || collapse ? (
-        <AnimatedItemContent {...contentProps} itemKey={itemKey} />
+      {renderItemContent ? (
+        renderItemContent(itemKey, contentProps)
       ) : (
-        <AnimatedOnLayoutView {...contentProps} />
+        <AnimatedOnLayoutView
+          {...contentProps}
+          style={[styles.inner, contentProps.style]}
+        />
       )}
     </Animated.View>
   );
@@ -83,5 +93,6 @@ const styles = StyleSheet.create({
       shadowOpacity: 1,
       shadowRadius: 5
     }
-  })
+  }),
+  inner: Platform.select<ViewStyle>({ default: {}, web: { flex: 1 } })
 });

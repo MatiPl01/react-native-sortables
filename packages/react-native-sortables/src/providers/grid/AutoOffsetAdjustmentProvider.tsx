@@ -1,19 +1,6 @@
-import {
-  type PropsWithChildren,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState
-} from 'react';
-import {
-  clamp,
-  measure,
-  runOnJS,
-  useAnimatedReaction
-} from 'react-native-reanimated';
+import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react';
+import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
-import { isPaper } from '../../constants';
 import {
   clearAnimatedTimeout,
   setAnimatedTimeout,
@@ -22,21 +9,27 @@ import {
 import type {
   AutoOffsetAdjustmentContextType,
   Dimensions,
+  GridCollapseSettings,
   GridLayoutProps,
   Vector
 } from '../../types';
-import { getOffsetDistance, resolveDimension, toPair } from '../../utils';
-import { useAutoScrollContext, useCommonValuesContext } from '../shared';
+import {
+  getContextProvider,
+  getOffsetDistance,
+  resolveDimension,
+  toPair
+} from '../../utils';
+import {
+  CommonValuesContext,
+  useAutoScrollContext,
+  useCommonValuesContext
+} from '../shared';
 import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
 import { createProvider } from '../utils';
-import CollapsibleItems from './CollapsibleItems';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
+import useItemCollapse from './useItemCollapse';
 
-enum AutoOffsetAdjustmentState {
-  ENABLED,
-  DISABLED,
-  RESET
-}
+const CommonValues = getContextProvider(CommonValuesContext);
 
 type KeepInViewData = {
   itemCrossOffset: number;
@@ -45,17 +38,15 @@ type KeepInViewData = {
 };
 
 type StateContextType = {
-  state: AutoOffsetAdjustmentState;
+  resetting: boolean;
   anchor?: { size: Dimensions; ratio: Vector };
   resetTimeoutId: number;
   keepInViewData: KeepInViewData | null;
 };
 
-type AutoOffsetAdjustmentProviderProps = PropsWithChildren<{
-  autoAdjustOffsetResetTimeout: number;
-  autoAdjustOffsetScrollPadding: [number, number] | null | number;
-  collapseSize?: number;
-}>;
+type AutoOffsetAdjustmentProviderProps = PropsWithChildren<
+  Required<GridCollapseSettings>
+>;
 
 const { AutoOffsetAdjustmentProvider } = createProvider(
   'AutoOffsetAdjustment',
@@ -63,14 +54,10 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     guarded: false
   }
 )<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(
-  ({
-    autoAdjustOffsetResetTimeout,
-    autoAdjustOffsetScrollPadding,
-    children,
-    collapseSize
-  }) => {
+  ({ autoAdjustOffsetScrollPadding, children, collapseSize }) => {
     const {
       activeAnimationProgress,
+      activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
       activeItemDropped,
       activeItemKey,
@@ -89,14 +76,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
-    const collapsible = collapseSize !== undefined;
-    const canMeasure = collapsible && !isPaper();
-    const [measuring, setMeasuring] = useState(false);
-
-    // Restore the cap before paint after reading the natural sizes.
-    useLayoutEffect(() => {
-      if (measuring) setMeasuring(false);
-    }, [measuring]);
+    const { grab, itemValues, measureItems } = useItemCollapse(collapseSize);
 
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
@@ -112,7 +92,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const context = useMutableValue<StateContextType>({
       keepInViewData: null,
       resetTimeoutId: -1,
-      state: AutoOffsetAdjustmentState.DISABLED
+      resetting: false
     });
 
     const setDragAnchor = useCallback(
@@ -153,17 +133,16 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       [context]
     );
 
-    const disableAutoOffsetAdjustment = useCallback(() => {
+    const resetOffset = useCallback(() => {
       'worklet';
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
-      ctx.state = AutoOffsetAdjustmentState.DISABLED;
+      ctx.resetting = false;
       sortLocked.value = false;
       additionalCrossOffset.value = null;
     }, [additionalCrossOffset, context, sortLocked]);
 
-    // The lock is kept in the common values, which stay mounted when this
-    // provider is removed with the offset still applied
+    // The shared lock outlives this provider when collapseSize is removed.
     useEffect(
       () => () => {
         sortLocked.value = false;
@@ -179,34 +158,26 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ({ dropped, isActive }) => {
         const ctx = context.value;
         clearAnimatedTimeout(ctx.resetTimeoutId);
-        if (isActive) {
-          ctx.state = AutoOffsetAdjustmentState.ENABLED;
-          return;
-        }
+        if (isActive) return;
         ctx.anchor = undefined;
-        if (ctx.state === AutoOffsetAdjustmentState.DISABLED) return;
+        if (!sortLocked.value || ctx.resetting) return;
         if (!dropped) {
-          if (!canMeasure || !sortLocked.value) return;
+          if (!measureItems) return;
           // Let onDragEnd update the content before measuring it.
           ctx.resetTimeoutId = setAnimatedTimeout(() => {
             if (sortLocked.value && activeAnimationProgress.value > 0) {
-              runOnJS(setMeasuring)(true);
+              measureItems();
             }
           });
           return;
         }
 
-        // Only caller-managed sizes can arrive asynchronously after drop.
-        const delay = collapsible ? 0 : autoAdjustOffsetResetTimeout;
+        // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
-          // A pending scroll reset releases the lock in its own layout pass.
-          if (collapsible && ctx.state === AutoOffsetAdjustmentState.RESET) {
-            return;
-          }
-          const hadOffset = additionalCrossOffset.value !== null;
-          disableAutoOffsetAdjustment();
-          if (hadOffset) layoutRequestId.value++;
-        }, delay);
+          if (ctx.resetting) return;
+          resetOffset();
+          layoutRequestId.value++;
+        });
       }
     );
 
@@ -280,19 +251,18 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ): GridLayoutProps => {
         'worklet';
         const ctx = context.value;
-        if (ctx.state === AutoOffsetAdjustmentState.DISABLED) {
-          return props;
-        }
         const released = activeItemKey.value === null;
+        if (!hasDragged.value || (released && !sortLocked.value)) return props;
+
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
-        if (ctx.state === AutoOffsetAdjustmentState.RESET || itemKey === null) {
-          // This auto adjustment must be delayed one frame after the scrollBy call
+        if (ctx.resetting || itemKey === null) {
+          // Wait for the scroll adjustment before checking the visible bounds.
           if (scrollPadding) {
             setAnimatedTimeout(() =>
               adjustScrollToKeepItemInView(scrollPadding)
             );
           }
-          disableAutoOffsetAdjustment();
+          resetOffset();
           return props;
         }
 
@@ -305,7 +275,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           gaps.cross !== prevProps?.gaps.cross;
 
         // A new measurement during drop must not start the scroll reset early.
-        const dropping = collapsible && released && !activeItemDropped.value;
+        const dropping = released && !activeItemDropped.value;
         if (!crossOffsetsChanged || dropping) {
           return { ...props, startCrossOffset: additionalCrossOffset.value };
         }
@@ -314,7 +284,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         const resetting =
           released && offset !== null && previousCrossSizes !== null;
         if (resetting && !scrollableRef) {
-          disableAutoOffsetAdjustment();
+          resetOffset();
           return props;
         }
 
@@ -341,7 +311,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
             itemCrossSize === null
               ? null
               : { isVertical, itemCrossOffset, itemCrossSize };
-          ctx.state = AutoOffsetAdjustmentState.RESET;
+          ctx.resetting = true;
           return {
             ...props,
             gaps: prevProps?.gaps ?? gaps,
@@ -356,10 +326,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         let anchorShift = 0;
         if (active) {
           const dimension = isVertical ? 'height' : 'width';
-          const size =
-            collapsible && itemCrossSize !== null
-              ? itemCrossSize
-              : active[dimension];
+          const size = itemCrossSize ?? active[dimension];
           if (size !== active[dimension]) {
             activeItemDimensions.value = { ...active, [dimension]: size };
           }
@@ -394,9 +361,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
-        collapsible,
-        disableAutoOffsetAdjustment,
+        resetOffset,
         getAnchorShift,
+        hasDragged,
         itemLayoutPositions,
         keyToIndex,
         prevActiveItemKey,
@@ -409,18 +376,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     );
 
     return {
-      children: collapsible ? (
-        <CollapsibleItems measuring={measuring} size={collapseSize}>
-          {children}
-        </CollapsibleItems>
-      ) : (
-        children
-      ),
+      children: <CommonValues value={itemValues}>{children}</CommonValues>,
       value: {
         adaptLayoutProps,
         additionalCrossOffset,
         adjustOffset,
         containerId,
+        grab,
         layoutRequestId,
         setDragAnchor
       }

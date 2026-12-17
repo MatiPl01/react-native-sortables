@@ -17,7 +17,7 @@ const RESIZE_RATIO = { center: 0.5, end: 1, start: 0 } as const;
 export type CustomHandleProps = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   /** Where a fixed-size handle stays along the grid's resizing axis.
-   * Match the card layout when using collapseSize or autoAdjustOffsetDuringDrag.
+   * Match the card layout when using collapseSize.
    */
   resizeAlignment?: keyof typeof RESIZE_RATIO;
   /** Controls how the item behaves in the sortable component
