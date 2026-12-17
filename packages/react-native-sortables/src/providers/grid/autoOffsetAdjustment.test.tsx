@@ -85,6 +85,7 @@ function measureHeights(height: number) {
 }
 
 type GridProps = {
+  autoAdjustOffsetScrollPadding?: [number, number] | null | number;
   autoScrollMaxOverscroll?: [number, number] | number;
   collapseSize?: number;
   columns?: number;
@@ -95,6 +96,7 @@ type GridProps = {
 };
 
 const Grid = ({
+  autoAdjustOffsetScrollPadding,
   autoScrollMaxOverscroll,
   collapseSize,
   columns = 1,
@@ -105,6 +107,7 @@ const Grid = ({
 }: GridProps) => (
   <GestureHandlerRootView>
     <Sortable.Grid
+      autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
       autoScrollMaxOverscroll={autoScrollMaxOverscroll}
       collapseSize={collapseSize}
       columns={columns}
@@ -244,6 +247,38 @@ describe('Sortable.Grid collapseSize', () => {
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     expect(common.sortLocked.value).toBe(false);
   });
+
+  it.each([
+    { expected: 25, padding: undefined },
+    { expected: 32, padding: [12, 32] as [number, number] },
+    { expected: 0, padding: null }
+  ])(
+    'applies scroll padding $padding after expansion',
+    ({ expected, padding }) => {
+      renderGrid({ autoAdjustOffsetScrollPadding: padding, scrollable: true });
+      const progress = startDrag('a', 10);
+      moveTo(18);
+      advance(400);
+      act(() => drag.handleDragEnd('a', progress));
+
+      // The expanded card ends exactly at the viewport edge.
+      jest.mocked(measure).mockImplementation(ref => ({
+        height: 180,
+        pageX: 0,
+        pageY: (ref as unknown) === scrollableRef ? 0 : 80,
+        width: 300,
+        x: 0,
+        y: 0
+      }));
+      jest.mocked(scrollTo).mockClear();
+      advance(900);
+      if (expected) {
+        expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, expected, true);
+      } else {
+        expect(scrollTo).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it.each([
     { distance: 0, scroll: -12 },
