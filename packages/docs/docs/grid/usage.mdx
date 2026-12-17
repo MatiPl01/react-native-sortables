@@ -85,8 +85,14 @@ function renderItem({ item }) {
 
 By default, a long press picks up a card. Once you move it, cards taller than 60 points shrink to 60. A 40-point card stays at 40. In a [horizontal grid](./props#rows), the same prop limits width. Children follow the usual flex layout, so fixed-size content can still overflow.
 
-After the drop, cards expand together and return to automatic sizing. On web and Fabric, the grid measures each card once during the drop to pick up content changes. Paper uses the last measured size. Late changes or a drop too short to measure can cause a final adjustment.
+After the drop, cards expand together and return to automatic sizing. On iOS and Android the animation uses the last measured size. If a card’s content changes while collapsed, it can adjust again when automatic sizing resumes. On web, the grid also checks for content changes once during an animated drop.
 
 Adding or removing `collapseSize` remounts item views. If cards store local state, keep the prop set and change its numeric value between drags.
 
-For [auto scroll](./examples/auto-scroll), also pass [`scrollableRef`](./props#scrollableref).
+For [auto scroll](./examples/auto-scroll), also pass [`scrollableRef`](./props#scrollableref). Use [`autoAdjustOffsetScrollPadding`](./props#autoadjustoffsetscrollpadding) to control the space around the card after release.
+
+### Migrating from manual resizing
+
+The grid no longer accepts `autoAdjustOffsetDuringDrag` or `autoAdjustOffsetResetTimeout`. To collapse cards to a common maximum size, replace those props and the drag callbacks that changed card sizes with `collapseSize`. Keep the expanded layout on each card. The grid now handles the grab point and scroll position automatically.
+
+If your callbacks resize cards independently, `collapseSize` only works as a shared cap. The grid no longer provides separate offset adjustment for arbitrary size changes.

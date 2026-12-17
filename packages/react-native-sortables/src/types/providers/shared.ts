@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { ScrollView, View } from 'react-native';
+import type { PropsWithChildren, ReactNode } from 'react';
+import type { LayoutChangeEvent, ScrollView, View } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import type {
   AnimatedRef,
@@ -9,19 +9,18 @@ import type {
 
 import type { DeepReadonly, Maybe, Simplify } from '../../helperTypes';
 import type { SortableGesture } from '../../integrations/gesture-handler';
-import type { AnimatedValues } from '../../integrations/reanimated';
+import type {
+  AnimatedStyleProp,
+  AnimatedValues,
+  LayoutAnimation
+} from '../../integrations/reanimated';
 import type {
   DebugCrossUpdater,
   DebugLineUpdater,
   DebugRectUpdater,
   DebugViews
 } from '../debug';
-import type {
-  Dimension,
-  Dimensions,
-  ItemSizes,
-  Vector
-} from '../layout/shared';
+import type { Dimensions, ItemSizes, Vector } from '../layout/shared';
 import type {
   ActiveItemDecorationSettings,
   ActiveItemSnapSettings,
@@ -51,12 +50,12 @@ export type ItemsContextType = {
 
 // COMMON VALUES
 
-export type ItemCollapse = {
-  dimension: Dimension;
-  size: number;
-  expandedSizes: SharedValue<ItemSizes>;
-  progress: SharedValue<number>;
-};
+export type ItemContentProps = PropsWithChildren<{
+  entering?: LayoutAnimation;
+  exiting?: LayoutAnimation;
+  onLayout?: (event: LayoutChangeEvent) => void;
+  style?: AnimatedStyleProp;
+}>;
 
 export type ControlledDimensions = { width: boolean; height: boolean };
 
@@ -95,7 +94,7 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
-      collapse?: ItemCollapse;
+      renderItemContent?: (key: string, props: ItemContentProps) => ReactNode;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;
