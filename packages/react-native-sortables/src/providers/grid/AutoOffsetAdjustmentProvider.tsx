@@ -63,6 +63,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       activeItemKey,
       containerId,
       containerRef,
+      controlledItemDimensions,
       customHandle,
       enableActiveItemSnap,
       itemLayoutPositions,
@@ -95,9 +96,19 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     });
 
     const setDragAnchor = useCallback(
-      (size: Dimensions, offset: Vector) => {
+      (size: Dimensions, offset: Vector, handleRatio = 0) => {
         'worklet';
-        if (customHandle) return;
+        if (customHandle) {
+          if (!handleRatio) {
+            context.value.anchor = undefined;
+            return;
+          }
+          const ratio = controlledItemDimensions.width
+            ? { x: 0, y: handleRatio }
+            : { x: handleRatio, y: 0 };
+          context.value.anchor = { ratio, size };
+          return;
+        }
         context.value.anchor = {
           ratio: {
             x: size.width ? offset.x / size.width : 0,
@@ -106,7 +117,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           size
         };
       },
-      [context, customHandle]
+      [context, controlledItemDimensions, customHandle]
     );
 
     const adjustOffset = useCallback(
@@ -222,8 +233,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const getAnchorShift = useCallback(
       (isVertical: boolean, delta: number) => {
         'worklet';
-        if (customHandle || delta === 0) return 0;
-        if (enableActiveItemSnap.value) {
+        if (delta === 0) return 0;
+        if (enableActiveItemSnap.value && !customHandle) {
           const snap = isVertical ? snapOffsetY.value : snapOffsetX.value;
           return typeof snap === 'number' ? 0 : getOffsetDistance(snap, delta);
         }

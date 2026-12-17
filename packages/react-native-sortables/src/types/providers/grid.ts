@@ -4,7 +4,11 @@ import type { Dimensions, GridLayoutProps, Vector } from '../layout';
 
 export type AutoOffsetAdjustmentContextType = {
   containerId: number;
-  setDragAnchor: (size: Dimensions, offset: Vector) => void;
+  setDragAnchor: (
+    size: Dimensions,
+    offset: Vector,
+    handleRatio?: number
+  ) => void;
   grab: {
     progress: SharedValue<number>;
     getDimensions: (progress: number) => Dimensions | undefined;

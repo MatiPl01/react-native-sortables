@@ -249,15 +249,19 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const offsetFor = (size: Dimensions, snap = enableSnap) =>
-        snap
+      const offsetFor = (size: Dimensions, snap = enableSnap) => {
+        const offset = snap
           ? calculateSnapOffset(
               offsetX,
               offsetY,
               handleSize ?? size,
               handleOffset
             )
-          : (adjustOffset?.(size, pickup.offset) ?? pickup.offset);
+          : pickup.offset;
+        return adjustOffset && (!snap || handleSize)
+          ? adjustOffset(size, offset)
+          : offset;
+      };
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
@@ -357,7 +361,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // We need to update the custom handle measurements if the custom handle
       // is used (touch position is relative to the handle in this case)
-      updateActiveHandleMeasurements?.(key);
+      const handleRatio = updateActiveHandleMeasurements?.(key);
 
       const offset = {
         x: touch.x + (activeHandleOffset?.value?.x ?? 0),
@@ -370,7 +374,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       };
       touchPosition.value = position;
       ctx.pickup = { offset, position };
-      setDragAnchor?.(itemDimensions, offset);
+      setDragAnchor?.(itemDimensions, offset, handleRatio);
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;

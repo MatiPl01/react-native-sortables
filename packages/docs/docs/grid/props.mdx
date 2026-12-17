@@ -159,7 +159,7 @@ Give your card's root view `flexShrink: 1` so its contents can reflow as the car
 
 With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item. The grid adjusts the scroll position on release when you provide a [scrollableRef](#scrollableref).
 
-A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
+If a fixed-size [custom handle](#customhandle) moves within the card as it resizes, set [`resizeAlignment`](../helper-components/handle#resizealignment) to match its position.
 
 See [Collapsible items](./usage#collapsible-items) for an example.
 

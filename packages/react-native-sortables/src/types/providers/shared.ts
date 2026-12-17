@@ -195,9 +195,10 @@ export type CustomHandleContextType = {
   registerHandle: (
     key: string,
     handleRef: AnimatedRef<View>,
-    fixed: boolean
+    fixed: boolean,
+    resizeRatio?: number
   ) => () => void;
-  updateActiveHandleMeasurements: (key: string) => void;
+  updateActiveHandleMeasurements: (key: string) => number | undefined;
 };
 
 // PORTAL

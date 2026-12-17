@@ -9,7 +9,7 @@ import {
   scrollTo
 } from 'react-native-reanimated';
 
-import Sortable from '../../index';
+import Sortable, { type CustomHandleProps } from '../../index';
 import type {
   CommonValuesContextType,
   DragContextType,
@@ -89,6 +89,7 @@ type GridProps = {
   autoScrollMaxOverscroll?: [number, number] | number;
   collapseSize?: number;
   columns?: number;
+  handle?: CustomHandleProps;
   keys?: Array<string>;
   scrollable?: boolean;
   sortEnabled?: boolean;
@@ -99,6 +100,7 @@ const Grid = ({
   autoScrollMaxOverscroll,
   collapseSize,
   columns = 1,
+  handle,
   keys = KEYS,
   scrollable,
   sortEnabled
@@ -109,11 +111,20 @@ const Grid = ({
       autoScrollMaxOverscroll={autoScrollMaxOverscroll}
       collapseSize={collapseSize}
       columns={columns}
+      customHandle={!!handle}
       data={keys}
-      renderItem={() => <View />}
       scrollableRef={scrollable ? scrollableRef : undefined}
       sortEnabled={sortEnabled}
       strategy={useCapturingStrategy}
+      renderItem={() =>
+        handle ? (
+          <Sortable.Handle {...handle}>
+            <View />
+          </Sortable.Handle>
+        ) : (
+          <View />
+        )
+      }
     />
   </GestureHandlerRootView>
 );
@@ -302,6 +313,51 @@ describe('Sortable.Grid collapseSize', () => {
       }
       expect(common.sortLocked.value).toBe(false);
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+    }
+  );
+
+  it.each([
+    { alignment: undefined, origin: 5, shift: 0 },
+    { alignment: 'start' as const, origin: 5, shift: 0 },
+    { alignment: 'center' as const, origin: 30, shift: 30 },
+    { alignment: 'end' as const, origin: 60, shift: 60 }
+  ])(
+    'keeps the handle under the finger during collapse (alignment: $alignment)',
+    ({ alignment, origin, shift }) => {
+      jest.mocked(measure).mockImplementation(ref => ({
+        height: 40,
+        pageX: 0,
+        pageY: (ref as unknown) === common.containerRef ? 0 : origin,
+        width: 40,
+        x: 0,
+        y: 0
+      }));
+      renderGrid({
+        collapseSize: COLLAPSED,
+        handle: { resizeAlignment: alignment }
+      });
+      const progress = startDrag('a', origin + 10);
+      advance(400);
+      moveTo(origin + 18);
+      const top = () => common.activeItemPosition.value!.y;
+      const snapped = 18 - 20;
+      expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(shift);
+      advance(80);
+      const fraction = adjustment!.grab.progress.value;
+      expect(fraction).toBeGreaterThan(0);
+      expect(fraction).toBeLessThan(1);
+      expect(top()).toBeCloseTo(snapped + shift * fraction);
+      advance(400);
+      expect(top()).toBeCloseTo(snapped + shift);
+      act(() => {
+        common.enableActiveItemSnap.value = false;
+      });
+      advance(30);
+      expect(top()).toBeCloseTo(18 - 10 + shift);
+      expect(common.indexToKey.value).toEqual(KEYS);
+      act(() => drag.handleDragEnd('a', progress));
+      advance(800);
+      expect(common.sortLocked.value).toBe(false);
     }
   );
 

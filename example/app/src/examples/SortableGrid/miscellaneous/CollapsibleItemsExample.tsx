@@ -1,3 +1,5 @@
+import { faGripVertical } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
@@ -6,7 +8,7 @@ import Sortable from 'react-native-sortables';
 
 import { CheckBox, GridCard, Group, Screen, Section } from '@/components';
 import { IS_WEB } from '@/constants';
-import { flex, sizes, spacing, style, text } from '@/theme';
+import { colors, flex, sizes, spacing, style, text } from '@/theme';
 import { getItems } from '@/utils';
 
 type Card = {
@@ -31,6 +33,7 @@ export default function CollapsibleItemsExample() {
 }
 
 function Example({ horizontal = false }: { horizontal?: boolean }) {
+  const [handles, setHandles] = useState(false);
   const [snap, setSnap] = useState(true);
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
@@ -40,10 +43,21 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
         height={horizontal ? sizes.xl : item.size}
         style={flex.shrink}
         width={horizontal ? item.size : undefined}>
-        {item.id}
+        {handles ? (
+          <>
+            <Text style={styles.label}>{item.id}</Text>
+            <Sortable.Handle
+              resizeAlignment='center'
+              style={[styles.handle, !horizontal && styles.right]}>
+              <FontAwesomeIcon color={colors.white} icon={faGripVertical} />
+            </Sortable.Handle>
+          </>
+        ) : (
+          item.id
+        )}
       </GridCard>
     ),
-    [horizontal]
+    [handles, horizontal]
   );
 
   const direction = horizontal ? 'horizontal' : 'vertical';
@@ -66,8 +80,9 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
           : `Tall cards shrink to ${COLLAPSE_SIZE} points as you drag.`
       }
       titleRight={
-        <Group padding={spacing.xs} withMargin={false}>
-          <CheckBox label='Snap to finger' selected={snap} onChange={setSnap} />
+        <Group padding={spacing.xs} style={styles.options} withMargin={false}>
+          <CheckBox label='Handle' selected={handles} onChange={setHandles} />
+          <CheckBox label='Snap' selected={snap} onChange={setSnap} />
         </Group>
       }>
       <Animated.ScrollView
@@ -80,13 +95,15 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
 
         <Sortable.Grid
           {...layout}
-          activeItemScale={1.05}
+          activeItemScale={handles ? 1 : 1.05}
           autoScrollDirection={direction}
           autoScrollMaxOverscroll={[32, 48]}
           autoScrollMaxVelocity={750}
           collapseSize={COLLAPSE_SIZE}
+          customHandle={handles}
           data={DATA}
           enableActiveItemSnap={snap}
+          key={String(handles)}
           overDrag={direction}
           renderItem={renderItem}
           scrollableRef={scrollableRef}
@@ -105,6 +122,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.sm
   },
+  handle: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.12)',
+    borderRadius: spacing.xs,
+    height: sizes.md,
+    justifyContent: 'center',
+    width: sizes.md
+  },
   horizontalMarker: { height: sizes.xl, width: sizes.lg },
+  label: { color: colors.white, fontSize: 12, fontWeight: 'bold' },
+  options: { flexDirection: 'row', gap: spacing.sm },
+  right: { position: 'absolute', right: spacing.xs },
   verticalMarker: { height: sizes.md }
 });
