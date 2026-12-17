@@ -8,7 +8,6 @@ import type {
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
-import { ContextProviderComposer } from '../utils';
 import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
 import CollapsibleItemsProvider from './CollapsibleItemsProvider';
 import type { GridLayoutProviderProps } from './GridLayoutProvider';
@@ -39,19 +38,14 @@ export default function GridProvider({
   ...sharedProps
 }: GridProviderProps) {
   const collapsible = collapseSize !== undefined;
-  const resizeProviders =
-    autoAdjustOffsetDuringDrag || collapsible
-      ? [
-          collapsible && <CollapsibleItemsProvider size={collapseSize} />,
-          <AutoOffsetAdjustmentProvider
-            autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
-            autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
-          />
-        ]
-      : undefined;
-
-  const providers = [
-    <SharedProvider {...sharedProps} providersBeforeDrag={resizeProviders} />,
+  const layoutProviders = [
+    collapsible && <CollapsibleItemsProvider size={collapseSize} />,
+    (autoAdjustOffsetDuringDrag || collapsible) && (
+      <AutoOffsetAdjustmentProvider
+        autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
+        autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+      />
+    ),
     <GridLayoutProvider
       columnGap={columnGap}
       isVertical={isVertical}
@@ -62,8 +56,8 @@ export default function GridProvider({
   ];
 
   return (
-    <ContextProviderComposer providers={providers}>
+    <SharedProvider {...sharedProps} layoutProviders={layoutProviders}>
       {children}
-    </ContextProviderComposer>
+    </SharedProvider>
   );
 }

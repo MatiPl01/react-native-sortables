@@ -4,7 +4,6 @@ import type { JSX, PropsWithChildren } from 'react';
 import type { ViewStyle } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { EMPTY_ARRAY } from '../../constants';
 import { DebugProvider } from '../../debug';
 import type { PartialBy } from '../../helperTypes';
 import { useWarnOnPropChange } from '../../hooks';
@@ -65,6 +64,7 @@ export default function SharedProvider({
   customHandle,
   debug,
   hapticsEnabled,
+  layoutProviders,
   measureDebounceDelay,
   onActiveItemDropped,
   onDragEnd,
@@ -72,12 +72,11 @@ export default function SharedProvider({
   onDragStart,
   onOrderChange,
   overDrag,
-  providersBeforeDrag = EMPTY_ARRAY,
   reorderTriggerOrigin,
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps & { providersBeforeDrag?: Array<false | JSX.Element> }) {
+}: SharedProviderProps & { layoutProviders: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -117,7 +116,7 @@ export default function SharedProvider({
     ),
     // Provider used for custom handle component related values
     customHandle && <CustomHandleProvider />,
-    ...providersBeforeDrag,
+    ...layoutProviders,
     // Provider used for dragging and item swapping logic
     <DragProvider
       hapticsEnabled={hapticsEnabled}
