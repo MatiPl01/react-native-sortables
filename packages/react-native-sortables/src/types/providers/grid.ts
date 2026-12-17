@@ -1,11 +1,11 @@
 import type { SharedValue } from 'react-native-reanimated';
 
 import type { Dimensions, GridLayoutProps, Vector } from '../layout';
-import type { DragAnimation } from './shared';
+import type { ItemCollapse } from './shared';
 
 export type AutoOffsetAdjustmentContextType = {
   containerId: number;
-  animation?: DragAnimation;
+  grabAnimation?: ItemCollapse;
   setDragAnchor: (
     size: Dimensions,
     offset: Vector,

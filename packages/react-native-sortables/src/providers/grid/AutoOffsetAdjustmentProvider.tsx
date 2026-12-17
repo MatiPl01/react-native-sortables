@@ -15,7 +15,8 @@ import type {
 import {
   calculateSnapOffset,
   getItemDimensions,
-  resolveDimension
+  resolveDimension,
+  toPair
 } from '../../utils';
 import { useAutoScrollContext, useCommonValuesContext } from '../shared';
 import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
@@ -80,9 +81,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       () =>
         autoAdjustOffsetScrollPadding === null
           ? null
-          : Array.isArray(autoAdjustOffsetScrollPadding)
-            ? autoAdjustOffsetScrollPadding
-            : [autoAdjustOffsetScrollPadding, autoAdjustOffsetScrollPadding],
+          : toPair(autoAdjustOffsetScrollPadding),
       [autoAdjustOffsetScrollPadding]
     );
 
@@ -161,7 +160,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           return;
         }
         ctx.anchor = undefined;
-        if (!dropped || ctx.state === AutoOffsetAdjustmentState.DISABLED) {
+        if (ctx.state === AutoOffsetAdjustmentState.DISABLED) return;
+        if (!dropped) {
+          collapse?.measureBeforeExpansion();
           return;
         }
 
@@ -432,8 +433,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         adaptLayoutProps,
         additionalCrossOffset,
         adjustOffset,
-        animation: collapse,
         containerId,
+        grabAnimation: collapse,
         layoutRequestId,
         setDragAnchor
       }

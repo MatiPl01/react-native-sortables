@@ -4,6 +4,7 @@ import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { makeMutable } from 'react-native-reanimated';
 
+import * as platform from '../../constants/platform';
 import Sortable from '../../index';
 import type {
   CommonValuesContextType,
@@ -49,6 +50,7 @@ type GridProps = Pick<
   | 'autoAdjustOffsetDuringDrag'
   | 'collapseSize'
   | 'dragActivationDistance'
+  | 'dropAnimationDuration'
   | 'enableActiveItemSnap'
   | 'onActiveItemDropped'
   | 'onDragEnd'
@@ -220,6 +222,41 @@ describe('DragProvider', () => {
     advance(400);
     expect(cardStyle()).toMatchObject({ height: 150, paddingBottom: 90 });
   });
+
+  it.each([
+    { duration: 0, height: 100, reads: 0 },
+    { duration: 300, height: 135, reads: KEYS.length }
+  ])(
+    'measures natural sizes only during an animated drop ($duration ms)',
+    async ({ duration, height, reads }) => {
+      const paper = jest.spyOn(platform, 'isPaper').mockReturnValue(false);
+      const readHeight = jest.fn(() => 135);
+      try {
+        const grid = renderGrid({
+          collapseSize: 60,
+          dropAnimationDuration: duration
+        });
+        for (const view of grid.UNSAFE_root.findAllByType(View)) {
+          Object.defineProperties(view.instance, {
+            offsetHeight: { get: readHeight },
+            offsetWidth: { value: 100 }
+          });
+        }
+        const activation = activate('a');
+        moveTo(20);
+        advance(400);
+        expect(readHeight).not.toHaveBeenCalled();
+        act(() => drag.handleDragEnd('a', activation));
+        await act(() => jest.advanceTimersByTimeAsync(100));
+        advance(900);
+        expect(readHeight).toHaveBeenCalledTimes(reads);
+        expect(common.itemHeights.value).toMatchObject({ a: height });
+        expect(common.sortLocked.value).toBe(false);
+      } finally {
+        paper.mockRestore();
+      }
+    }
+  );
 
   it('uses the size measured during drop without starting expansion early', () => {
     renderGrid({ collapseSize: 60 });

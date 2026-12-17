@@ -1,4 +1,5 @@
 import {
+  createContext,
   type PropsWithChildren,
   useCallback,
   useLayoutEffect,
@@ -11,18 +12,19 @@ import { isPaper } from '../../constants';
 import { setAnimatedTimeout } from '../../integrations/reanimated';
 import type {
   CommonValuesContextType,
-  Dimensions,
-  ItemSizes
+  ItemSizes,
+  MeasurementsContextType
 } from '../../types';
-import { error, getCollapsingSize, getContextProvider } from '../../utils';
+import { error, getContextProvider } from '../../utils';
 import {
   CommonValuesContext,
   useCommonValuesContext
 } from '../shared/CommonValuesProvider';
-import {
-  CollapseMeasurementContext,
-  useMeasurementsContext
-} from '../shared/MeasurementsProvider';
+import { useMeasurementsContext } from '../shared/MeasurementsProvider';
+
+export const CollapseMeasurementContext = createContext<
+  MeasurementsContextType['handleItemMeasurement'] | null
+>(null);
 
 const MeasurementProvider = getContextProvider(CollapseMeasurementContext);
 const Provider = getContextProvider(CommonValuesContext);
@@ -52,6 +54,7 @@ export default function CollapsibleItemsProvider({
 
   const common = useCommonValuesContext();
   const {
+    activeAnimationProgress,
     activeItemBroughtToFront,
     activeItemDropped,
     controlledItemDimensions,
@@ -72,14 +75,14 @@ export default function CollapsibleItemsProvider({
 
     // Give onDragEnd a chance to update the content while the item settles.
     setAnimatedTimeout(() => {
-      if (sortLocked.value && !activeItemDropped.value) {
+      if (sortLocked.value && activeAnimationProgress.value > 0) {
         runOnJS(setMeasuring)(true);
       }
     });
-  }, [activeItemDropped, canMeasure, sortLocked]);
+  }, [activeAnimationProgress, canMeasure, sortLocked]);
 
   const vertical = controlledItemDimensions.width;
-  const dimension: keyof Dimensions = vertical ? 'height' : 'width';
+  const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
 
@@ -96,34 +99,29 @@ export default function CollapsibleItemsProvider({
     withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
   );
 
-  const value = useMemo<CommonValuesContextType>(() => {
-    const animation = { dimension, expandedSizes, progress, size } as const;
-    return {
+  const value = useMemo<CommonValuesContextType>(
+    () => ({
       ...common,
       collapse: {
-        ...animation,
-        getDimensions: (key: null | string, target: Dimensions | null) => {
-          'worklet';
-          if (!target || key === null) return target;
-          const length = getCollapsingSize(animation, key);
-          return length === undefined || length === target[dimension]
-            ? target
-            : { ...target, [dimension]: length };
-        },
-        onDrop: measureBeforeExpansion
+        dimension,
+        expandedSizes,
+        measureBeforeExpansion,
+        progress,
+        size
       },
       [sizeKey]: layoutSizes
-    };
-  }, [
-    common,
-    dimension,
-    expandedSizes,
-    layoutSizes,
-    measureBeforeExpansion,
-    progress,
-    size,
-    sizeKey
-  ]);
+    }),
+    [
+      common,
+      dimension,
+      expandedSizes,
+      layoutSizes,
+      measureBeforeExpansion,
+      progress,
+      size,
+      sizeKey
+    ]
+  );
 
   return (
     <Provider value={value}>

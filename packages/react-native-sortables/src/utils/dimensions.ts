@@ -50,3 +50,15 @@ export const getCollapsingSize = (collapse: ItemCollapse, key: string) => {
   if (expanded === null) return;
   return expanded - getCollapseAmount(collapse, expanded);
 };
+
+export const getGrabDimensions = (
+  animation: ItemCollapse,
+  key: string,
+  target: Dimensions
+) => {
+  'worklet';
+  const length = getCollapsingSize(animation, key);
+  return length === undefined || length === target[animation.dimension]
+    ? target
+    : { ...target, [animation.dimension]: length };
+};

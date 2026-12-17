@@ -30,6 +30,7 @@ import { DragActivationState, LayerState } from '../../types';
 import {
   areVectorsDifferent,
   calculateSnapOffset,
+  getGrabDimensions,
   getItemDimensions,
   getKeyToIndex
 } from '../../utils';
@@ -118,7 +119,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { adjustOffset, animation, setDragAnchor } =
+  const { adjustOffset, grabAnimation, setDragAnchor } =
     useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
@@ -169,10 +170,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
-      grabDimensions: animation?.getDimensions(
-        activeItemKey.value,
-        activeItemDimensions.value
-      ),
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
@@ -180,6 +177,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       offsetY: snapOffsetY.value,
       pickup: context.value.pickup,
       progress: activeAnimationProgress.value,
+      resizeProgress: grabAnimation?.progress.value,
       scrollDiff: scrollOffsetDiff?.value,
       startTouch: context.value.touchStartTouch,
       touch: currentTouch.value
@@ -189,7 +187,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH,
       containerW,
       enableSnap,
-      grabDimensions,
       handleOffset,
       handleSize,
       key,
@@ -197,6 +194,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       offsetY,
       pickup,
       progress,
+      resizeProgress,
       scrollDiff,
       startTouch,
       touch
@@ -268,7 +266,10 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
-      const size = grabDimensions ?? activeDimensions;
+      const size =
+        grabAnimation && resizeProgress !== 1
+          ? getGrabDimensions(grabAnimation, key, activeDimensions)
+          : activeDimensions;
       let grabOffset =
         size === activeDimensions ? targetOffset : offsetFor(size);
       if (enableSnap && progress !== 1) {
@@ -618,7 +619,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           keyToIndex: keyToIndex.value,
           toIndex
         });
-        if (dropDuration > 0) animation?.onDrop();
       }
 
       const dropTimeoutId = setAnimatedTimeout(() => {
@@ -662,7 +662,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       onActiveItemDropped,
       dragActivationDistance,
       startDrag,
-      animation,
       stableOnDragEnd,
       touchPosition,
       updateLayer,
