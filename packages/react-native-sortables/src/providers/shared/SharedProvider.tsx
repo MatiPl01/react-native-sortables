@@ -52,7 +52,6 @@ export type SharedProviderProps = PropsWithChildren<
 >;
 
 export default function SharedProvider({
-  additionalProviders = EMPTY_ARRAY,
   animateScrollTo,
   autoScrollActivationOffset,
   autoScrollDirection,
@@ -73,11 +72,12 @@ export default function SharedProvider({
   onDragStart,
   onOrderChange,
   overDrag,
+  providersBeforeDrag = EMPTY_ARRAY,
   reorderTriggerOrigin,
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps & { additionalProviders?: Array<false | JSX.Element> }) {
+}: SharedProviderProps & { providersBeforeDrag?: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -117,7 +117,7 @@ export default function SharedProvider({
     ),
     // Provider used for custom handle component related values
     customHandle && <CustomHandleProvider />,
-    ...additionalProviders,
+    ...providersBeforeDrag,
     // Provider used for dragging and item swapping logic
     <DragProvider
       hapticsEnabled={hapticsEnabled}

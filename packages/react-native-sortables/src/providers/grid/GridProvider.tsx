@@ -35,7 +35,7 @@ export default function GridProvider({
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const additionalProviders = autoAdjustOffsetDuringDrag
+  const resizeProviders = autoAdjustOffsetDuringDrag
     ? [
         <AutoOffsetAdjustmentProvider
           autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
@@ -45,10 +45,7 @@ export default function GridProvider({
     : undefined;
 
   const providers = [
-    <SharedProvider
-      {...sharedProps}
-      additionalProviders={additionalProviders}
-    />,
+    <SharedProvider {...sharedProps} providersBeforeDrag={resizeProviders} />,
     <GridLayoutProvider
       columnGap={columnGap}
       isVertical={isVertical}
