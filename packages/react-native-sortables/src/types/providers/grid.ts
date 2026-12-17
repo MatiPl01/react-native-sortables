@@ -1,8 +1,11 @@
 import type { SharedValue } from 'react-native-reanimated';
 
-import type { GridLayoutProps } from '../layout';
+import type { Dimensions, GridLayoutProps, Vector } from '../layout';
 
 export type AutoOffsetAdjustmentContextType = {
+  containerId: number;
+  setDragAnchor: (size: Dimensions, offset: Vector) => void;
+  adjustOffset: (size: Dimensions, offset: Vector) => Vector;
   additionalCrossOffset: SharedValue<null | number>;
   layoutRequestId: SharedValue<number>;
   adaptLayoutProps: (

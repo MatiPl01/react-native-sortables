@@ -19,7 +19,6 @@ import {
 } from '../../integrations/reanimated';
 import type {
   Dimensions,
-  DragAdjustment,
   DragContextType,
   DragStartParams,
   OverDrag,
@@ -35,6 +34,7 @@ import {
   getKeyToIndex
 } from '../../utils';
 import { createProvider } from '../utils';
+import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
 import { useAutoScrollContext } from './AutoScrollProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useCustomHandleContext } from './CustomHandleProvider';
@@ -63,7 +63,7 @@ const INITIAL_STATE: StateContextType = {
   touchStartTouch: null
 };
 
-export type DragProviderProps = PropsWithChildren<
+type DragProviderProps = PropsWithChildren<
   Required<SortableCallbacks> & {
     hapticsEnabled: boolean;
     overDrag: OverDrag;
@@ -72,10 +72,9 @@ export type DragProviderProps = PropsWithChildren<
 >;
 
 const { DragProvider, useDragContext } = createProvider('Drag')<
-  DragProviderProps & { dragAdjustment?: DragAdjustment },
+  DragProviderProps,
   DragContextType
 >(({
-  dragAdjustment,
   hapticsEnabled,
   onActiveItemDropped,
   onDragEnd: stableOnDragEnd,
@@ -119,6 +118,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
+  const { adjustOffset, setDragAnchor } =
+    useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
@@ -247,8 +248,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       };
 
       const touchOffset = () =>
-        dragAdjustment?.adjustOffset(activeDimensions, pickup.offset) ??
-        pickup.offset;
+        adjustOffset?.(activeDimensions, pickup.offset) ?? pickup.offset;
       const targetOffset = enableSnap
         ? calculateSnapOffset(
             offsetX,
@@ -360,7 +360,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       };
       touchPosition.value = position;
       ctx.pickup = { offset, position };
-      dragAdjustment?.onPickup(itemDimensions, offset);
+      setDragAnchor?.(itemDimensions, offset);
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -399,8 +399,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activationState,
       activeItemKey,
       context,
-      dragAdjustment,
       dragActivationDistance,
+      setDragAnchor,
       setActiveItemPosition,
       startDrag,
       haptics,

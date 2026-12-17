@@ -128,11 +128,6 @@ export type AutoScrollContextType = {
 
 // DRAG
 
-export type DragAdjustment = {
-  onPickup: (size: Dimensions, offset: Vector) => void;
-  adjustOffset: (size: Dimensions, offset: Vector) => Vector;
-};
-
 export type DragContextType = {
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
