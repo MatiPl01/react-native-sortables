@@ -4,6 +4,7 @@ import type { JSX, PropsWithChildren } from 'react';
 import type { ViewStyle } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { EMPTY_ARRAY } from '../../constants';
 import { DebugProvider } from '../../debug';
 import type { PartialBy } from '../../helperTypes';
 import { useWarnOnPropChange } from '../../hooks';
@@ -20,7 +21,7 @@ import { ContextProviderComposer } from '../utils';
 import { AutoScrollProvider } from './AutoScrollProvider';
 import { CommonValuesProvider } from './CommonValuesProvider';
 import { CustomHandleProvider } from './CustomHandleProvider';
-import { DragProvider, type DragProviderProps } from './DragProvider';
+import { DragProvider } from './DragProvider';
 import { LayerProvider } from './LayerProvider';
 import { MeasurementsProvider } from './MeasurementsProvider';
 import { useMultiZoneContext } from './MultiZoneProvider';
@@ -51,6 +52,7 @@ export type SharedProviderProps = PropsWithChildren<
 >;
 
 export default function SharedProvider({
+  additionalProviders = EMPTY_ARRAY,
   animateScrollTo,
   autoScrollActivationOffset,
   autoScrollDirection,
@@ -71,14 +73,11 @@ export default function SharedProvider({
   onDragStart,
   onOrderChange,
   overDrag,
-  renderDrag,
   reorderTriggerOrigin,
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps & {
-  renderDrag?: (props: DragProviderProps) => JSX.Element;
-}) {
+}: SharedProviderProps & { additionalProviders?: Array<false | JSX.Element> }) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -117,28 +116,26 @@ export default function SharedProvider({
       />
     ),
     // Provider used for custom handle component related values
-    customHandle && <CustomHandleProvider />
+    customHandle && <CustomHandleProvider />,
+    ...additionalProviders,
+    // Provider used for dragging and item swapping logic
+    <DragProvider
+      hapticsEnabled={hapticsEnabled}
+      overDrag={overDrag}
+      reorderTriggerOrigin={reorderTriggerOrigin}
+      onActiveItemDropped={onActiveItemDropped}
+      onDragEnd={onDragEnd}
+      onDragMove={onDragMove}
+      onDragStart={onDragStart}
+      onOrderChange={onOrderChange}
+    />
   ];
-
-  const dragProps = {
-    children: (
-      <LayoutAnimationConfig skipEntering skipExiting>
-        {children}
-      </LayoutAnimationConfig>
-    ),
-    hapticsEnabled,
-    onActiveItemDropped,
-    onDragEnd,
-    onDragMove,
-    onDragStart,
-    onOrderChange,
-    overDrag,
-    reorderTriggerOrigin
-  };
 
   return (
     <ContextProviderComposer providers={providers}>
-      {renderDrag ? renderDrag(dragProps) : <DragProvider {...dragProps} />}
+      <LayoutAnimationConfig skipEntering skipExiting>
+        {children}
+      </LayoutAnimationConfig>
     </ContextProviderComposer>
   );
 }

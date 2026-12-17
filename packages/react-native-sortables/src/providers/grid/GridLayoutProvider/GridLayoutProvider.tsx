@@ -15,13 +15,13 @@ import type {
 } from '../../../types';
 import { areValuesDifferent, reconcilePositions } from '../../../utils';
 import {
+  useAutoOffsetAdjustmentContext,
   useAutoScrollContext,
   useCommonValuesContext,
   useItemsCount,
   useMeasurementsContext
 } from '../../shared';
 import { createProvider } from '../../utils';
-import { useAutoOffsetAdjustmentContext } from '../AutoOffsetAdjustmentProvider';
 import { calculateLayout, shouldUpdateContainerDimensions } from './utils';
 
 type UpdateShouldAnimateWeb = (
@@ -53,6 +53,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
 }) => {
   const {
     containerHeight,
+    containerId,
     containerWidth,
     indexToKey,
     itemHeights,
@@ -63,7 +64,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   } = useCommonValuesContext();
   const { applyControlledContainerDimensions } = useMeasurementsContext();
   const { adaptLayoutProps, layoutRequestId } =
-    useAutoOffsetAdjustmentContext() ?? {};
+    useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
 

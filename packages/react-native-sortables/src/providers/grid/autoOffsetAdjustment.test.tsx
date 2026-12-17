@@ -17,11 +17,11 @@ import type {
   SortStrategyFactory
 } from '../../types';
 import {
+  useAutoOffsetAdjustmentContext,
   useCommonValuesContext,
   useDragContext,
   useMeasurementsContext
 } from '../shared';
-import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentProvider';
 import { GRID_STRATEGIES } from './GridLayoutProvider';
 
 const KEYS = ['a', 'b', 'c', 'd'];
@@ -59,7 +59,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
-  adjustment = useAutoOffsetAdjustmentContext();
+  adjustment = useAutoOffsetAdjustmentContext(common.containerId);
   return GRID_STRATEGIES.insert();
 };
 
@@ -191,8 +191,21 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
     expect(adjustment).toBeNull();
     rerender(<Grid />);
     expect(adjustment).not.toBeNull();
-    expect(common).not.toHaveProperty('dragAdjustment');
     rerender(<Grid autoAdjustOffsetDuringDrag={false} />);
+    expect(adjustment).toBeNull();
+  });
+
+  it('does not apply the parent offset to a nested grid', () => {
+    render(
+      <GestureHandlerRootView>
+        <Sortable.Grid
+          columns={1}
+          data={['parent']}
+          renderItem={() => <Grid autoAdjustOffsetDuringDrag={false} />}
+          autoAdjustOffsetDuringDrag
+        />
+      </GestureHandlerRootView>
+    );
     expect(adjustment).toBeNull();
   });
 

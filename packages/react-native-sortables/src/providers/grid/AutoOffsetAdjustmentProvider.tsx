@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react';
 import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
 import {
@@ -9,7 +9,6 @@ import {
 import type {
   AutoOffsetAdjustmentContextType,
   Dimensions,
-  DragAdjustment,
   GridLayoutProps,
   Vector
 } from '../../types';
@@ -19,7 +18,7 @@ import {
   resolveDimension
 } from '../../utils';
 import { useAutoScrollContext, useCommonValuesContext } from '../shared';
-import { DragProvider, type DragProviderProps } from '../shared/DragProvider';
+import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 
@@ -42,24 +41,24 @@ type StateContextType = {
   keepInViewData: KeepInViewData | null;
 };
 
-type AutoOffsetAdjustmentProviderProps = DragProviderProps & {
+type AutoOffsetAdjustmentProviderProps = PropsWithChildren<{
   autoAdjustOffsetResetTimeout: number;
   autoAdjustOffsetScrollPadding: [number, number] | null | number;
-};
+}>;
 
-const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
-  createProvider('AutoOffsetAdjustment', {
+const { AutoOffsetAdjustmentProvider } = createProvider(
+  'AutoOffsetAdjustment',
+  {
     guarded: false
-  })<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(({
-    autoAdjustOffsetResetTimeout,
-    autoAdjustOffsetScrollPadding,
-    ...dragProps
-  }) => {
+  }
+)<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(
+  ({ autoAdjustOffsetResetTimeout, autoAdjustOffsetScrollPadding }) => {
     const {
       activeItemDimensions,
       activeItemDropped,
       activeItemKey,
       collapse,
+      containerId,
       containerRef,
       controlledItemDimensions,
       customHandle,
@@ -93,41 +92,42 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
       state: AutoOffsetAdjustmentState.DISABLED
     });
 
-    const dragAdjustment = useMemo<DragAdjustment>(
-      () => ({
-        adjustOffset: (size, offset) => {
-          'worklet';
-          const anchor = context.value.anchor;
-          if (!anchor || anchor.size === size) return offset;
-          return {
-            x: offset.x + (size.width - anchor.size.width) * anchor.ratio.x,
-            y: offset.y + (size.height - anchor.size.height) * anchor.ratio.y
-          };
-        },
-        animation: collapse,
-        onPickup: (size, offset, handleRatio = 0) => {
-          'worklet';
-          if (customHandle) {
-            if (!handleRatio) {
-              context.value.anchor = undefined;
-              return;
-            }
-            const ratio = controlledItemDimensions.width
-              ? { x: 0, y: handleRatio }
-              : { x: handleRatio, y: 0 };
-            context.value.anchor = { ratio, size };
+    const setDragAnchor = useCallback(
+      (size: Dimensions, offset: Vector, handleRatio = 0) => {
+        'worklet';
+        if (customHandle) {
+          if (!handleRatio) {
+            context.value.anchor = undefined;
             return;
           }
-          context.value.anchor = {
-            ratio: {
-              x: size.width ? offset.x / size.width : 0,
-              y: size.height ? offset.y / size.height : 0
-            },
-            size
-          };
+          const ratio = controlledItemDimensions.width
+            ? { x: 0, y: handleRatio }
+            : { x: handleRatio, y: 0 };
+          context.value.anchor = { ratio, size };
+          return;
         }
-      }),
-      [collapse, context, controlledItemDimensions, customHandle]
+        context.value.anchor = {
+          ratio: {
+            x: size.width ? offset.x / size.width : 0,
+            y: size.height ? offset.y / size.height : 0
+          },
+          size
+        };
+      },
+      [context, controlledItemDimensions, customHandle]
+    );
+
+    const adjustOffset = useCallback(
+      (size: Dimensions, offset: Vector) => {
+        'worklet';
+        const anchor = context.value.anchor;
+        if (!anchor || anchor.size === size) return offset;
+        return {
+          x: offset.x + (size.width - anchor.size.width) * anchor.ratio.x,
+          y: offset.y + (size.height - anchor.size.height) * anchor.ratio.y
+        };
+      },
+      [context]
     );
 
     const disableAutoOffsetAdjustment = useCallback(() => {
@@ -428,13 +428,18 @@ const { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext } =
     );
 
     return {
-      children: <DragProvider {...dragProps} dragAdjustment={dragAdjustment} />,
       value: {
         adaptLayoutProps,
         additionalCrossOffset,
-        layoutRequestId
+        adjustOffset,
+        animation: collapse,
+        containerId,
+        layoutRequestId,
+        setDragAnchor
       }
     };
-  });
+  },
+  AutoOffsetAdjustmentContext
+);
 
-export { AutoOffsetAdjustmentProvider, useAutoOffsetAdjustmentContext };
+export { AutoOffsetAdjustmentProvider };
