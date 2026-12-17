@@ -184,6 +184,42 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
     expect(adjustment).toBeNull();
   });
 
+  it('can toggle the cap without losing automatic offset adjustment', () => {
+    const { rerender } = renderGrid();
+    expect(common.collapse).toBeUndefined();
+    rerender(<Grid collapseSize={COLLAPSED} />);
+    const activation = startDrag('a', 10);
+    moveTo(20);
+    advance(400);
+    expect(common.activeItemDimensions.value?.height).toBe(COLLAPSED);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    rerender(<Grid />);
+    expect(common.collapse).toBeUndefined();
+    expect(common.sortLocked.value).toBe(false);
+    startDrag('a', 10);
+    moveTo(20);
+    measureHeights(70);
+    expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(15);
+  });
+
+  it.each([
+    { shift: 0, snap: 18 },
+    { shift: 22.5, snap: '37.5%' as const }
+  ])(
+    'adjusts the layout by the change in snap offset ($snap)',
+    ({ shift, snap }) => {
+      renderGrid({ collapseSize: COLLAPSED });
+      act(() => {
+        common.snapOffsetY.value = snap;
+      });
+      startDrag('a', 10);
+      moveTo(20);
+      advance(400);
+      expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(shift);
+    }
+  );
+
   it('does not apply the parent offset to a nested grid', () => {
     render(
       <GestureHandlerRootView>

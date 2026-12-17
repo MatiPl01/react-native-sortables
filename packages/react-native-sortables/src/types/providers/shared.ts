@@ -95,9 +95,7 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
-      collapse?: ItemCollapse & {
-        measureBeforeExpansion: () => void;
-      };
+      collapse?: ItemCollapse;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;

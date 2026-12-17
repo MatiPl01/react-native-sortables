@@ -94,6 +94,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activeItemDropped,
     activeItemKey,
     activeItemPosition,
+    collapse,
     containerHeight,
     containerId,
     containerWidth,
@@ -119,7 +120,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { adjustOffset, grabAnimation, setDragAnchor } =
+  const { adjustOffset, setDragAnchor } =
     useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
@@ -177,7 +178,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       offsetY: snapOffsetY.value,
       pickup: context.value.pickup,
       progress: activeAnimationProgress.value,
-      resizeProgress: grabAnimation?.progress.value,
+      resizeProgress: collapse?.progress.value,
       scrollDiff: scrollOffsetDiff?.value,
       startTouch: context.value.touchStartTouch,
       touch: currentTouch.value
@@ -263,8 +264,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
       const size =
-        grabAnimation && resizeProgress !== 1
-          ? getGrabDimensions(grabAnimation, key, activeDimensions)
+        collapse && resizeProgress !== 1
+          ? getGrabDimensions(collapse, key, activeDimensions)
           : activeDimensions;
       let grabOffset =
         size === activeDimensions ? targetOffset : offsetFor(size);
