@@ -1,15 +1,6 @@
-import {
-  createContext,
-  type PropsWithChildren,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState
-} from 'react';
-import { runOnJS, useDerivedValue, withTiming } from 'react-native-reanimated';
+import { createContext, type PropsWithChildren, useMemo } from 'react';
+import { useDerivedValue, withTiming } from 'react-native-reanimated';
 
-import { isPaper } from '../../constants';
-import { setAnimatedTimeout } from '../../integrations/reanimated';
 import type {
   CommonValuesContextType,
   ItemSizes,
@@ -18,16 +9,16 @@ import type {
 import { error, getContextProvider } from '../../utils';
 import {
   CommonValuesContext,
-  useCommonValuesContext
-} from '../shared/CommonValuesProvider';
-import { useMeasurementsContext } from '../shared/MeasurementsProvider';
+  useCommonValuesContext,
+  useMeasurementsContext
+} from '../shared';
 
 export const CollapseMeasurementContext = createContext<
   MeasurementsContextType['handleItemMeasurement'] | null
 >(null);
 
 const MeasurementProvider = getContextProvider(CollapseMeasurementContext);
-const Provider = getContextProvider(CommonValuesContext);
+const CommonValues = getContextProvider(CommonValuesContext);
 
 function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   'worklet';
@@ -44,42 +35,23 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   return capped ?? sizes;
 }
 
-export default function CollapsibleItemsProvider({
+export default function CollapsibleItems({
   children,
+  measuring,
   size
-}: PropsWithChildren<{ size: number }>) {
+}: PropsWithChildren<{ measuring: boolean; size: number }>) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
   }
 
   const common = useCommonValuesContext();
   const {
-    activeAnimationProgress,
     activeItemBroughtToFront,
     activeItemDropped,
     controlledItemDimensions,
     sortLocked
   } = common;
   const { handleItemMeasurement } = useMeasurementsContext();
-  const [measuring, setMeasuring] = useState(false);
-
-  // Read the unconstrained sizes during drop, then restore the cap before paint.
-  useLayoutEffect(() => {
-    if (measuring) setMeasuring(false);
-  }, [measuring]);
-
-  const canMeasure = !isPaper();
-  const measureBeforeExpansion = useCallback(() => {
-    'worklet';
-    if (!canMeasure || !sortLocked.value) return;
-
-    // Give onDragEnd a chance to update the content while the item settles.
-    setAnimatedTimeout(() => {
-      if (sortLocked.value && activeAnimationProgress.value > 0) {
-        runOnJS(setMeasuring)(true);
-      }
-    });
-  }, [activeAnimationProgress, canMeasure, sortLocked]);
 
   const vertical = controlledItemDimensions.width;
   const dimension = vertical ? 'height' : 'width';
@@ -102,32 +74,17 @@ export default function CollapsibleItemsProvider({
   const value = useMemo<CommonValuesContextType>(
     () => ({
       ...common,
-      collapse: {
-        dimension,
-        expandedSizes,
-        measureBeforeExpansion,
-        progress,
-        size
-      },
+      collapse: { dimension, expandedSizes, progress, size },
       [sizeKey]: layoutSizes
     }),
-    [
-      common,
-      dimension,
-      expandedSizes,
-      layoutSizes,
-      measureBeforeExpansion,
-      progress,
-      size,
-      sizeKey
-    ]
+    [common, dimension, expandedSizes, layoutSizes, progress, size, sizeKey]
   );
 
   return (
-    <Provider value={value}>
+    <CommonValues value={value}>
       <MeasurementProvider value={measuring ? handleItemMeasurement : null}>
         {children}
       </MeasurementProvider>
-    </Provider>
+    </CommonValues>
   );
 }

@@ -9,7 +9,6 @@ import type {
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
 import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
-import CollapsibleItemsProvider from './CollapsibleItemsProvider';
 import type { GridLayoutProviderProps } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
 
@@ -37,13 +36,12 @@ export default function GridProvider({
   strategy,
   ...sharedProps
 }: GridProviderProps) {
-  const collapsible = collapseSize !== undefined;
   const layoutProviders = [
-    collapsible && <CollapsibleItemsProvider size={collapseSize} />,
-    (autoAdjustOffsetDuringDrag || collapsible) && (
+    (autoAdjustOffsetDuringDrag || collapseSize !== undefined) && (
       <AutoOffsetAdjustmentProvider
         autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+        collapseSize={collapseSize}
       />
     ),
     <GridLayoutProvider
