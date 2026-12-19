@@ -39,7 +39,6 @@ type KeepInViewData = {
 
 type StateContextType = {
   resetting: boolean;
-  resizing: boolean;
   anchor?: { size: Dimensions; ratio: Vector };
   resetTimeoutId: number;
   keepInViewData: KeepInViewData | null;
@@ -55,14 +54,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     guarded: false
   }
 )<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(
-  ({
-    autoAdjustOffsetScrollPadding,
-    children,
-    collapseAnimationDuration,
-    collapseSize
-  }) => {
+  ({ autoAdjustOffsetScrollPadding, children, collapseSize }) => {
     const {
-      activeAnimationProgress,
       activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
       activeItemDropped,
@@ -81,6 +74,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
+    const { grab, itemValues } = useItemCollapse(collapseSize);
+
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
 
@@ -95,15 +90,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const context = useMutableValue<StateContextType>({
       keepInViewData: null,
       resetTimeoutId: -1,
-      resetting: false,
-      resizing: false
+      resetting: false
     });
-
-    const { grab, itemValues, measureItems } = useItemCollapse(
-      collapseSize,
-      collapseAnimationDuration,
-      context
-    );
 
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector) => {
@@ -138,7 +126,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
       ctx.resetting = false;
-      ctx.resizing = true;
       sortLocked.value = false;
       additionalCrossOffset.value = null;
     }, [additionalCrossOffset, context, sortLocked]);
@@ -161,17 +148,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         clearAnimatedTimeout(ctx.resetTimeoutId);
         if (isActive) return;
         ctx.anchor = undefined;
-        if (!sortLocked.value || ctx.resetting) return;
-        if (!dropped) {
-          if (!measureItems) return;
-          // Let onDragEnd update the content before measuring it.
-          ctx.resetTimeoutId = setAnimatedTimeout(() => {
-            if (sortLocked.value && activeAnimationProgress.value > 0) {
-              measureItems();
-            }
-          });
-          return;
-        }
+        if (!dropped || !sortLocked.value || ctx.resetting) return;
 
         // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
@@ -252,7 +229,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ): GridLayoutProps => {
         'worklet';
         const ctx = context.value;
-        ctx.resizing = false;
         const released = activeItemKey.value === null;
         if (!hasDragged.value || (released && !sortLocked.value)) return props;
 
@@ -350,7 +326,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         );
 
         additionalCrossOffset.value = startCrossOffset;
-        ctx.resizing = !sortLocked.value;
         sortLocked.value = true;
 
         return {

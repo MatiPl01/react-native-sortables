@@ -6789,7 +6789,7 @@ __metadata:
     react-native: "npm:^0.89.1"
     react-native-gesture-handler: "npm:3.5.1"
     react-native-reanimated: "npm:4.8.1"
-    react-native-sortables: "link:../react-native-sortables/src"
+    react-native-sortables: "npm:latest"
     react-native-web: "npm:0.22.0"
     react-native-worklets: "npm:0.14.1"
     typescript: "npm:^5.8.3"
@@ -12545,6 +12545,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-native-haptic-feedback@npm:>=2.0.0":
+  version: 2.3.3
+  resolution: "react-native-haptic-feedback@npm:2.3.3"
+  peerDependencies:
+    react-native: ">=0.60.0"
+  checksum: 10c0/de65b6a0088cf8c14b6248eddb1275233c400a52f818eda640d1475ecaa38dc059b3c37fce7f0a0bd0c33c4e1fb7537bc31fed60e94d026638993dd5d916b35e
+  languageName: node
+  linkType: hard
+
 "react-native-is-edge-to-edge@npm:^1.3.1":
   version: 1.3.1
   resolution: "react-native-is-edge-to-edge@npm:1.3.1"
@@ -12569,11 +12578,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-sortables@link:../react-native-sortables/src::locator=docs%40workspace%3A.":
-  version: 0.0.0-use.local
-  resolution: "react-native-sortables@link:../react-native-sortables/src::locator=docs%40workspace%3A."
+"react-native-sortables@npm:latest":
+  version: 1.10.1
+  resolution: "react-native-sortables@npm:1.10.1"
+  dependencies:
+    react-native-haptic-feedback: "npm:>=2.0.0"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+    react-native-gesture-handler: ">=2.0.0"
+    react-native-reanimated: ">=3.0.0"
+  dependenciesMeta:
+    react-native-haptic-feedback:
+      optional: true
+  checksum: 10c0/e36963b493a395bf7f4e7adb4d8f36745032c2b0263516d8c81312d2a57f96b9de9a4ef5aa84b735c0fa4a305644439f54816f07a09de2979c7c99cb016f56af
   languageName: node
-  linkType: soft
+  linkType: hard
 
 "react-native-web@npm:0.22.0":
   version: 0.22.0
