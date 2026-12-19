@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { StyleSheet, type View } from 'react-native';
 import Animated, {
+  type AnimatableValue,
   type SharedValue,
   useAnimatedStyle,
   useDerivedValue,
@@ -16,7 +17,7 @@ import type {
   ItemSizes
 } from '../../types';
 import { error, resolveDimension } from '../../utils';
-import { useCommonValuesContext } from '../shared';
+import { useCommonValuesContext, useMeasurementsContext } from '../shared';
 
 type Collapse = {
   dimension: Dimension;
@@ -51,12 +52,22 @@ function CollapsibleItem({
   itemKey,
   onLayout,
   style,
+  views,
   ...props
 }: ItemContentProps & {
   collapse: Collapse;
   itemKey: string;
+  views?: Map<string, HTMLElement>;
 }) {
   const horizontal = collapse.dimension === 'width';
+  const register = useCallback(
+    (view: null | View) => {
+      if (view) views?.set(itemKey, view as unknown as HTMLElement);
+      else views?.delete(itemKey);
+    },
+    [itemKey, views]
+  );
+
   const { dimension, progress, resizingSizes, size } = collapse;
   const resize = useAnimatedStyle(() => {
     const expanded = resolveDimension(resizingSizes.value, itemKey);
@@ -74,7 +85,10 @@ function CollapsibleItem({
   }));
 
   return (
-    <Animated.View {...props} style={[horizontal && styles.row, style, resize]}>
+    <Animated.View
+      {...props}
+      ref={views && onLayout ? register : undefined}
+      style={[horizontal && styles.row, style, resize]}>
       {children}
       {onLayout && (
         <AnimatedOnLayoutView
@@ -91,9 +105,42 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
 });
 
-export default function useItemCollapse(size: number) {
+function useWebMeasurements(dimension: Dimension) {
+  const { handleItemMeasurement } = useMeasurementsContext();
+  return useMemo(() => {
+    if (!IS_WEB) return;
+    const views = new Map<string, HTMLElement>();
+    const measureItems = () => {
+      // Batch the writes so the browser only needs one layout before paint.
+      const lengths = new Map<HTMLElement, string>();
+      try {
+        for (const view of views.values()) {
+          lengths.set(view, view.style[dimension]);
+          view.style[dimension] = 'auto';
+        }
+        for (const [key, view] of views) {
+          const { offsetHeight: height, offsetWidth: width } = view;
+          if (height && width) handleItemMeasurement(key, { height, width });
+        }
+      } finally {
+        for (const [view, length] of lengths) view.style[dimension] = length;
+      }
+    };
+    return { measureItems, views };
+  }, [dimension, handleItemMeasurement]);
+}
+
+export default function useItemCollapse(
+  size: number,
+  duration: number,
+  context: Pick<SharedValue<{ resizing: boolean }>, 'value'>
+) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
+  }
+
+  if (!Number.isFinite(duration) || duration < 0) {
+    throw error('collapseAnimationDuration must be a non-negative number');
   }
 
   const common = useCommonValuesContext();
@@ -110,6 +157,7 @@ export default function useItemCollapse(size: number) {
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
+  const measurements = useWebMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
@@ -119,10 +167,19 @@ export default function useItemCollapse(size: number) {
       : sizes;
   });
 
-  // The offset is locked until the scroll position is restored after drop.
-  const progress = useDerivedValue<number>(() =>
-    withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
+  const resize = useCallback(
+    <T extends AnimatableValue>(target: T) => {
+      'worklet';
+      return duration === 0 ? target : withTiming(target, { duration });
+    },
+    [duration]
   );
+
+  // The offset is locked until the scroll position is restored after drop.
+  const progress = useDerivedValue<number>(() => {
+    const target = activeItemBroughtToFront.value && sortLocked.value ? 1 : 0;
+    return resize(target);
+  });
 
   const resizingSizes = useDerivedValue(() =>
     progress.value > 0 ? expandedSizes.value : null
@@ -160,11 +217,31 @@ export default function useItemCollapse(size: number) {
     return {
       ...common,
       renderItemContent: (itemKey, props) => (
-        <CollapsibleItem {...props} collapse={collapse} itemKey={itemKey} />
+        <CollapsibleItem
+          {...props}
+          collapse={collapse}
+          itemKey={itemKey}
+          views={measurements?.views}
+        />
       ),
-      [sizeKey]: layoutSizes
+      [sizeKey]: layoutSizes,
+      withLayoutAnimation(target) {
+        'worklet';
+        return context.value.resizing ? resize(target) : withTiming(target);
+      }
     };
-  }, [common, dimension, layoutSizes, progress, resizingSizes, size, sizeKey]);
+  }, [
+    common,
+    context,
+    dimension,
+    layoutSizes,
+    measurements,
+    progress,
+    resize,
+    resizingSizes,
+    size,
+    sizeKey
+  ]);
 
-  return { grab, itemValues };
+  return { grab, itemValues, measureItems: measurements?.measureItems };
 }

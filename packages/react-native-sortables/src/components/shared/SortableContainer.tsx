@@ -50,7 +50,8 @@ export default function SortableContainer({
     containerWidth,
     controlledContainerDimensions,
     shouldAnimateLayout,
-    usesAbsoluteLayout
+    usesAbsoluteLayout,
+    withLayoutAnimation = withTiming
   } = useCommonValuesContext();
 
   const animateWorklet = dimensionsAnimationType === 'worklet';
@@ -63,7 +64,7 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withTiming(value)
+        ? withLayoutAnimation(value)
         : value;
 
     return {
