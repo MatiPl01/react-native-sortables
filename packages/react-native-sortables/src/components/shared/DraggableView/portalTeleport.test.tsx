@@ -4,9 +4,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET } from '../../../constants';
-import Sortable from '../../../index';
+import Sortable, { useCommonValuesContext } from '../../../index';
+import { usePortalContext } from '../../../providers';
 import ActiveItemPortal from './ActiveItemPortal';
-import ItemCell from './ItemCell';
+import ItemCell, { type ItemCellProps } from './ItemCell';
 
 // The teleport calls reanimated measure(), a no-op that warns under jest - silence it.
 const originalWarn = console.warn.bind(console);
@@ -105,6 +106,57 @@ async function withFabric<T>(value: boolean, fn: () => Promise<T>): Promise<T> {
     (globalThis as FabricGlobal).nativeFabricUIManager = prev;
   }
 }
+
+it('resolves a teleported Flex item against the original container', async () => {
+  let common: ReturnType<typeof useCommonValuesContext>;
+  let portal: ReturnType<typeof usePortalContext>;
+  function Row() {
+    common = useCommonValuesContext();
+    portal = usePortalContext();
+    return <View />;
+  }
+
+  const { UNSAFE_root: root } = render(
+    <GestureHandlerRootView>
+      <Sortable.PortalProvider>
+        <Sortable.Flex
+          itemStyle={[{ width: '100%' }, { width: '50%' }]}
+          width='fill'>
+          <Row key='a' />
+        </Sortable.Flex>
+      </Sortable.PortalProvider>
+    </GestureHandlerRootView>
+  );
+
+  act(() => {
+    common.containerWidth.value = 320;
+    jest.runAllTimers();
+  });
+  await activateTeleport(root);
+
+  const copy = root
+    .findAllByType(ItemCell)
+    .find(cell => cell.props.hidden === undefined);
+  const { layoutStyleValue } = copy?.props as ItemCellProps;
+  act(() => {
+    portal!.portalOutletMeasurements.value = {
+      height: 800,
+      pageX: 0,
+      pageY: 0,
+      width: 640,
+      x: 0,
+      y: 0
+    };
+    portal!.activeItemAbsolutePosition.value = { x: 10, y: 50 };
+    jest.runAllTimers();
+  });
+  expect(layoutStyleValue.value.width).toBe(160);
+  act(() => {
+    common.containerWidth.value = 410;
+    jest.runAllTimers();
+  });
+  expect(layoutStyleValue.value.width).toBe(205);
+});
 
 it('teleports exactly one copy and hides the in-grid source', async () => {
   const tree = renderGridWithPortal();

@@ -17,6 +17,8 @@ const AnimatedOnLayoutView = componentWithRef<
     onLayout: ViewProps['onLayout'];
   }
 >(function AnimatedOnLayoutView({ onLayout, ...rest }, ref) {
+  if (!onLayout) return <Animated.View {...rest} ref={ref} />;
+
   return (
     <Animated.View
       {...rest}
@@ -26,7 +28,7 @@ const AnimatedOnLayoutView = componentWithRef<
         // We want to call onLayout only for displayed views to prevent
         // layout updates on navigation between screens
         if (el?.offsetParent) {
-          onLayout?.(e);
+          onLayout(e);
         }
       }}
     />

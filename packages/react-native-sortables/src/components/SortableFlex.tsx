@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import type { ViewStyle } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { runOnUI, useAnimatedStyle } from 'react-native-reanimated';
 
 import { DEFAULT_SORTABLE_FLEX_PROPS } from '../constants';
@@ -17,7 +17,7 @@ import {
   useStrategyKey
 } from '../providers';
 import type { DragEndCallback, SortableFlexProps } from '../types';
-import { orderItems, processChildren } from '../utils';
+import { haveEqualPropValues, orderItems, processChildren } from '../utils';
 import { SortableContainer } from './shared';
 
 function SortableFlex(props: SortableFlexProps) {
@@ -73,7 +73,15 @@ type SortableFlexInnerProps = PropsWithDefaults<
   onDragEnd: DragEndCallback;
 };
 
-const SortableFlexInner = memo(function SortableFlexInner({
+const SortableFlexInner = memo(
+  SortableFlexInnerComponent,
+  ({ itemStyle: prev, ...prevProps }, { itemStyle: next, ...nextProps }) =>
+    haveEqualPropValues(prevProps, nextProps) &&
+    (prev === next ||
+      haveEqualPropValues(StyleSheet.flatten(prev), StyleSheet.flatten(next)))
+);
+
+function SortableFlexInnerComponent({
   alignContent,
   alignItems,
   columnGap,
@@ -166,7 +174,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
       />
     </FlexProvider>
   );
-});
+}
 
 type SortableFlexComponentProps = Pick<
   SortableFlexInnerProps,
@@ -185,7 +193,6 @@ type SortableFlexComponentProps = Pick<
 };
 
 function SortableFlexComponent({
-  itemStyle,
   strategy,
   styleProps,
   ...rest
@@ -208,7 +215,7 @@ function SortableFlexComponent({
   const baseContainerStyle: ViewStyle = {
     ...styleProps,
     height: height === 'fill' ? undefined : height,
-    width: width === 'fill' ? '100%' : width
+    width: width === 'fill' ? undefined : width
   };
 
   const animatedContainerStyle = useAnimatedStyle(() =>
@@ -239,7 +246,6 @@ function SortableFlexComponent({
     <SortableContainer
       {...rest}
       containerStyle={[baseContainerStyle, animatedContainerStyle]}
-      itemStyle={itemStyle}
       onLayout={runOnUI(handleContainerMeasurement)}
     />
   );

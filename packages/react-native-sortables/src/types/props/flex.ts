@@ -90,7 +90,10 @@ export type SortableFlexProps = Simplify<
   PropsWithChildren<
     Omit<SharedProps, 'onDragEnd'> &
       SortableFlexStyle & {
-        /** Style applied to each sortable item wrapper. */
+        /** Style of the view that wraps each item, e.g. `{ width: '100%' }`
+         * for full-width rows. Percentages are resolved against the whole
+         * container, including its padding.
+         */
         itemStyle?: StyleProp<ViewStyle>;
         /** Strategy to use for reordering items.
          * @default 'insert'

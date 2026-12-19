@@ -66,7 +66,8 @@ function TeleportedItemCellContent({
   const teleportedItemLayoutValue = useTeleportedItemLayout(
     itemKey,
     isActive,
-    activationAnimationProgress
+    activationAnimationProgress,
+    baseStyle
   );
 
   return (

@@ -10,7 +10,7 @@ import type {
   SharedValue,
   TransformArrayItem
 } from 'react-native-reanimated';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useAnimatedStyle } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET, IS_WEB, isPaper } from '../../../constants';
 import type {
@@ -46,7 +46,14 @@ export default function ItemCell({
   layoutStyleValue,
   onLayout
 }: ItemCellProps) {
-  const { overriddenCellDimensions } = useCommonValuesContext();
+  const { controlledItemDimensions, overriddenCellDimensions } =
+    useCommonValuesContext();
+
+  // Include wrapper padding and borders when both dimensions come from layout.
+  const measureWrapper =
+    !!baseStyle &&
+    !controlledItemDimensions.width &&
+    !controlledItemDimensions.height;
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -61,7 +68,8 @@ export default function ItemCell({
       ...((layoutStyleValue.value.transform ?? []) as TransformsArray),
       ...((decorationStyleValue.value.transform ?? []) as TransformsArray)
     ],
-    ...(!IS_WEB && overriddenCellDimensions.value)
+    ...(!IS_WEB && overriddenCellDimensions.value),
+    ...(hidden && measureWrapper && { opacity: 0 })
   }));
 
   let innerAnimatedStyle: AnimatedStyle<ViewStyle> | undefined;
@@ -71,7 +79,9 @@ export default function ItemCell({
   }
 
   return (
-    <Animated.View style={[baseStyle, styles.decoration, animatedCellStyle]}>
+    <AnimatedOnLayoutView
+      style={[baseStyle, styles.decoration, animatedCellStyle]}
+      onLayout={measureWrapper ? onLayout : undefined}>
       <AnimatedOnLayoutView
         entering={entering}
         exiting={exiting}
@@ -83,10 +93,10 @@ export default function ItemCell({
             opacity: 0
           }
         ]}
-        onLayout={onLayout}>
+        onLayout={measureWrapper ? undefined : onLayout}>
         {children}
       </AnimatedOnLayoutView>
-    </Animated.View>
+    </AnimatedOnLayoutView>
   );
 }
 

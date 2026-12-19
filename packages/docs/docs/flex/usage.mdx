@@ -63,7 +63,7 @@ You can customize the flex appearance and behavior by using other props. See the
 
 ## Full-width items
 
-For a vertical list whose rows should follow the container width, use `width="fill"` and apply a percentage width to each sortable item wrapper with `itemStyle`. The percentage tracks the parent during window resizing or device rotation without waiting for a JavaScript width measurement.
+For a vertical list whose rows should follow the container width, use `width="fill"` and give each item wrapper a percentage width with [`itemStyle`](./props#itemstyle). Rows then follow the container during window resizing or device rotation without waiting for a width measurement. Percentages are resolved against the whole container, so don't combine them with the `padding` props.
 
 ```tsx
 <Sortable.Flex
