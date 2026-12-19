@@ -11,6 +11,18 @@ import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
 import useItemPanGesture from './useItemPanGesture';
 
+let mockIsWeb = false;
+jest.mock('../../../constants/platform', () => ({
+  ...jest.requireActual<object>('../../../constants/platform'),
+  get IS_WEB() {
+    return mockIsWeb;
+  }
+}));
+
+afterEach(() => {
+  mockIsWeb = false;
+});
+
 jest.mock('../../../integrations/gesture-handler', () => ({
   useDragGesture: jest.fn(() => ({ kind: 'manual' }))
 }));
@@ -47,7 +59,11 @@ const setup = (pickUpKey?: string) => {
     }
   );
 
-  mockedUseCommonValuesContext.mockReturnValue({ activeItemKey });
+  const activeItemBroughtToFront = makeMutable(false);
+  mockedUseCommonValuesContext.mockReturnValue({
+    activeItemBroughtToFront,
+    activeItemKey
+  });
   mockedUseDragContext.mockReturnValue({
     handleDragEnd: jest.fn(() => {
       activeItemKey.value = null;
@@ -62,8 +78,41 @@ const setup = (pickUpKey?: string) => {
     ManualGestureCallbacks
   ];
 
-  return { activeItemKey, callbacks, control, handleTouchStart };
+  return {
+    activeItemBroughtToFront,
+    activeItemKey,
+    callbacks,
+    control,
+    handleTouchStart
+  };
 };
+
+it('waits for the final web move before finishing a drag', () => {
+  mockIsWeb = true;
+  const { activeItemBroughtToFront, activeItemKey, callbacks, control } =
+    setup(KEY);
+  callbacks.onTouchesDown(EVENT, control);
+  activeItemBroughtToFront.value = true;
+  callbacks.onTouchesUp(EVENT, control);
+
+  expect(activeItemKey.value).toBe(KEY);
+  expect(control.end).not.toHaveBeenCalled();
+  jest.advanceTimersByTime(20);
+  expect(activeItemKey.value).toBeNull();
+  expect(control.end).toHaveBeenCalledTimes(1);
+});
+
+it('ignores a queued web release after cancellation', () => {
+  mockIsWeb = true;
+  const { activeItemBroughtToFront, callbacks, control } = setup(KEY);
+  callbacks.onTouchesDown(EVENT, control);
+  activeItemBroughtToFront.value = true;
+  callbacks.onTouchesUp(EVENT, control);
+  callbacks.onTouchesCancelled(EVENT, control);
+  jest.advanceTimersByTime(20);
+  expect(control.fail).toHaveBeenCalledTimes(1);
+  expect(control.end).not.toHaveBeenCalled();
+});
 
 it('fails the drag gesture on touch up when the item was never picked up', () => {
   // Regression: ending a Manual gesture marks it recognized, and on iOS that

@@ -1,5 +1,6 @@
 import type { SharedValue } from 'react-native-reanimated';
 
+import { IS_WEB } from '../../../constants';
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
@@ -8,7 +9,7 @@ export default function useItemPanGesture(
   key: string,
   activationAnimationProgress: SharedValue<number>
 ) {
-  const { activeItemKey } = useCommonValuesContext();
+  const { activeItemBroughtToFront, activeItemKey } = useCommonValuesContext();
   const { handleDragEnd, handleTouchesMove, handleTouchStart } =
     useDragContext();
 
@@ -35,8 +36,18 @@ export default function useItemPanGesture(
       },
       onTouchesUp: (_event, control) => {
         'worklet';
-        // handleDragEnd clears the active key, so read it before that.
         const wasPickedUp = activeItemKey.value === key;
+        // On web the last move can still be queued for the next frame.
+        // Ending the gesture also sends a cancellation, so defer both calls.
+        if (IS_WEB && wasPickedUp && activeItemBroughtToFront.value) {
+          requestAnimationFrame(() => {
+            if (activeItemKey.value !== key) return;
+            handleDragEnd(key, activationAnimationProgress);
+            control.end();
+          });
+          return;
+        }
+
         handleDragEnd(key, activationAnimationProgress);
 
         // Ending a Manual gesture marks it recognized, and on iOS a recognized
@@ -56,6 +67,7 @@ export default function useItemPanGesture(
       handleTouchesMove,
       key,
       activationAnimationProgress,
+      activeItemBroughtToFront,
       activeItemKey
     ]
   );

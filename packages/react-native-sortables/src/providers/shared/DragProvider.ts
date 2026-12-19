@@ -10,6 +10,7 @@ import {
   withTiming
 } from 'react-native-reanimated';
 
+import { IS_WEB } from '../../constants';
 import { useHaptics } from '../../integrations/haptics';
 import {
   clearAnimatedTimeout,
@@ -583,7 +584,13 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       }
 
       const fromIndex = ctx.dragStartIndex;
-      const toIndex = keyToIndex.value[key]!;
+      // A web drop can land in the same frame as the order change, before
+      // the derived reverse lookup has caught up.
+      const order = indexToKey.value;
+      const indices = keyToIndex.value;
+      const finalIndices =
+        IS_WEB && order[indices[key]!] !== key ? getKeyToIndex(order) : indices;
+      const toIndex = finalIndices[key]!;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -610,9 +617,9 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         haptics.medium();
         stableOnDragEnd({
           fromIndex,
-          indexToKey: indexToKey.value,
+          indexToKey: order,
           key,
-          keyToIndex: keyToIndex.value,
+          keyToIndex: finalIndices,
           toIndex
         });
       }
