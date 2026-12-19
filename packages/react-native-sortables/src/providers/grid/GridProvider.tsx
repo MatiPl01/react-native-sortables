@@ -2,7 +2,7 @@
 import type { PropsWithChildren } from 'react';
 
 import type {
-  AutoAdjustOffsetSettings,
+  GridCollapseSettings,
   ReorderTriggerOrigin,
   SortableGridStrategy
 } from '../../types';
@@ -13,7 +13,7 @@ import type { GridLayoutProviderProps } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
 
 export type GridProviderProps = PropsWithChildren<
-  AutoAdjustOffsetSettings &
+  GridCollapseSettings &
     GridLayoutProviderProps &
     SharedProviderProps & {
       strategy: SortableGridStrategy;
@@ -22,10 +22,9 @@ export type GridProviderProps = PropsWithChildren<
 >;
 
 export default function GridProvider({
-  autoAdjustOffsetDuringDrag,
-  autoAdjustOffsetResetTimeout,
   autoAdjustOffsetScrollPadding,
   children,
+  collapseSize,
   columnGap,
   isVertical,
   numGroups,
@@ -35,10 +34,10 @@ export default function GridProvider({
   ...sharedProps
 }: GridProviderProps) {
   const layoutProviders = [
-    autoAdjustOffsetDuringDrag && (
+    collapseSize !== undefined && (
       <AutoOffsetAdjustmentProvider
-        autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+        collapseSize={collapseSize}
       />
     ),
     <GridLayoutProvider

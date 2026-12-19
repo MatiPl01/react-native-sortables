@@ -9,24 +9,27 @@ import {
 import type {
   AutoOffsetAdjustmentContextType,
   Dimensions,
+  GridCollapseSettings,
   GridLayoutProps,
   Vector
 } from '../../types';
 import {
-  calculateSnapOffset,
-  getItemDimensions,
-  resolveDimension
+  getContextProvider,
+  getOffsetDistance,
+  resolveDimension,
+  toPair
 } from '../../utils';
-import { useAutoScrollContext, useCommonValuesContext } from '../shared';
+import {
+  CommonValuesContext,
+  useAutoScrollContext,
+  useCommonValuesContext
+} from '../shared';
 import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
+import useItemCollapse from './useItemCollapse';
 
-enum AutoOffsetAdjustmentState {
-  ENABLED,
-  DISABLED,
-  RESET
-}
+const CommonValues = getContextProvider(CommonValuesContext);
 
 type KeepInViewData = {
   itemCrossOffset: number;
@@ -35,16 +38,15 @@ type KeepInViewData = {
 };
 
 type StateContextType = {
-  state: AutoOffsetAdjustmentState;
+  resetting: boolean;
   anchor?: { size: Dimensions; ratio: Vector };
   resetTimeoutId: number;
   keepInViewData: KeepInViewData | null;
 };
 
-type AutoOffsetAdjustmentProviderProps = PropsWithChildren<{
-  autoAdjustOffsetResetTimeout: number;
-  autoAdjustOffsetScrollPadding: [number, number] | null | number;
-}>;
+type AutoOffsetAdjustmentProviderProps = PropsWithChildren<
+  Required<GridCollapseSettings>
+>;
 
 const { AutoOffsetAdjustmentProvider } = createProvider(
   'AutoOffsetAdjustment',
@@ -52,8 +54,10 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     guarded: false
   }
 )<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(
-  ({ autoAdjustOffsetResetTimeout, autoAdjustOffsetScrollPadding }) => {
+  ({ autoAdjustOffsetScrollPadding, children, collapseSize }) => {
     const {
+      activeAnimationProgress,
+      activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
       activeItemDropped,
       activeItemKey,
@@ -71,6 +75,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
+    const { grab, itemValues, measureItems } = useItemCollapse(collapseSize);
+
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
 
@@ -78,16 +84,14 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       () =>
         autoAdjustOffsetScrollPadding === null
           ? null
-          : Array.isArray(autoAdjustOffsetScrollPadding)
-            ? autoAdjustOffsetScrollPadding
-            : [autoAdjustOffsetScrollPadding, autoAdjustOffsetScrollPadding],
+          : toPair(autoAdjustOffsetScrollPadding),
       [autoAdjustOffsetScrollPadding]
     );
 
     const context = useMutableValue<StateContextType>({
       keepInViewData: null,
       resetTimeoutId: -1,
-      state: AutoOffsetAdjustmentState.DISABLED
+      resetting: false
     });
 
     const setDragAnchor = useCallback(
@@ -118,17 +122,16 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       [context]
     );
 
-    const disableAutoOffsetAdjustment = useCallback(() => {
+    const resetOffset = useCallback(() => {
       'worklet';
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
-      ctx.state = AutoOffsetAdjustmentState.DISABLED;
+      ctx.resetting = false;
       sortLocked.value = false;
       additionalCrossOffset.value = null;
     }, [additionalCrossOffset, context, sortLocked]);
 
-    // The lock is kept in the common values, which stay mounted when this
-    // provider is removed with the offset still applied
+    // The shared lock outlives this provider when collapseSize is removed.
     useEffect(
       () => () => {
         sortLocked.value = false;
@@ -144,20 +147,26 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ({ dropped, isActive }) => {
         const ctx = context.value;
         clearAnimatedTimeout(ctx.resetTimeoutId);
-        if (isActive) {
-          ctx.state = AutoOffsetAdjustmentState.ENABLED;
-          return;
-        }
+        if (isActive) return;
         ctx.anchor = undefined;
-        if (!dropped || ctx.state === AutoOffsetAdjustmentState.DISABLED) {
+        if (!sortLocked.value || ctx.resetting) return;
+        if (!dropped) {
+          if (!measureItems) return;
+          // Let onDragEnd update the content before measuring it.
+          ctx.resetTimeoutId = setAnimatedTimeout(() => {
+            if (sortLocked.value && activeAnimationProgress.value > 0) {
+              measureItems();
+            }
+          });
           return;
         }
 
+        // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
-          const hadOffset = additionalCrossOffset.value !== null;
-          disableAutoOffsetAdjustment();
-          if (hadOffset) layoutRequestId.value++;
-        }, autoAdjustOffsetResetTimeout);
+          if (ctx.resetting) return;
+          resetOffset();
+          layoutRequestId.value++;
+        });
       }
     );
 
@@ -211,45 +220,17 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     );
 
     const getAnchorShift = useCallback(
-      (key: string, previous: GridLayoutProps) => {
+      (isVertical: boolean, delta: number) => {
         'worklet';
-        const size = activeItemDimensions.value;
-        if (!size || customHandle) return 0;
-
-        const previousSize = getItemDimensions(
-          key,
-          previous.itemWidths,
-          previous.itemHeights
-        );
-        if (!previousSize) return 0;
-
-        const { isVertical } = previous;
+        if (customHandle || delta === 0) return 0;
         if (enableActiveItemSnap.value) {
-          const snap = (dimensions: Dimensions) =>
-            calculateSnapOffset(
-              snapOffsetX.value,
-              snapOffsetY.value,
-              dimensions
-            );
-          const before = snap(previousSize);
-          const after = snap(size);
-          return isVertical ? before.y - after.y : before.x - after.x;
+          const snap = isVertical ? snapOffsetY.value : snapOffsetX.value;
+          return typeof snap === 'number' ? 0 : getOffsetDistance(snap, delta);
         }
-
         const ratio = context.value.anchor?.ratio;
-        if (!ratio) return 0;
-        return isVertical
-          ? (previousSize.height - size.height) * ratio.y
-          : (previousSize.width - size.width) * ratio.x;
+        return ratio ? delta * (isVertical ? ratio.y : ratio.x) : 0;
       },
-      [
-        activeItemDimensions,
-        customHandle,
-        enableActiveItemSnap,
-        context,
-        snapOffsetX,
-        snapOffsetY
-      ]
+      [context, customHandle, enableActiveItemSnap, snapOffsetX, snapOffsetY]
     );
 
     const adaptLayoutProps = useCallback(
@@ -258,105 +239,91 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         prevProps: GridLayoutProps | null
       ): GridLayoutProps => {
         'worklet';
-        const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
-
         const ctx = context.value;
-        if (ctx.state === AutoOffsetAdjustmentState.DISABLED) {
-          return props;
-        }
-        if (ctx.state === AutoOffsetAdjustmentState.RESET || itemKey === null) {
-          // This auto adjustment must be delayed one frame after the scrollBy call
+        const released = activeItemKey.value === null;
+        if (!hasDragged.value || (released && !sortLocked.value)) return props;
+
+        const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
+        if (ctx.resetting || itemKey === null) {
+          // Wait for the scroll adjustment before checking the visible bounds.
           if (scrollPadding) {
             setAnimatedTimeout(() =>
               adjustScrollToKeepItemInView(scrollPadding)
             );
           }
-          disableAutoOffsetAdjustment();
+          resetOffset();
           return props;
         }
 
-        const {
-          gaps,
-          indexToKey,
-          isVertical,
-          itemHeights,
-          itemWidths,
-          numGroups
-        } = props;
-        const crossItemSizes = isVertical ? itemHeights : itemWidths;
-        const previousCrossSizes = isVertical
-          ? prevProps?.itemHeights
-          : prevProps?.itemWidths;
+        const { gaps, indexToKey, isVertical, numGroups } = props;
+        const sizeKey = isVertical ? 'itemHeights' : 'itemWidths';
+        const crossItemSizes = props[sizeKey];
+        const previousCrossSizes = prevProps?.[sizeKey] ?? null;
         const crossOffsetsChanged =
           crossItemSizes !== previousCrossSizes ||
           gaps.cross !== prevProps?.gaps.cross;
 
-        if (!crossOffsetsChanged) {
+        // A new measurement during drop must not start the scroll reset early.
+        const dropping = released && !activeItemDropped.value;
+        if (!crossOffsetsChanged || dropping) {
           return { ...props, startCrossOffset: additionalCrossOffset.value };
         }
 
+        const offset = additionalCrossOffset.value;
+        const resetting =
+          released && offset !== null && previousCrossSizes !== null;
+        if (resetting && !scrollableRef) {
+          resetOffset();
+          return props;
+        }
+
         const crossCoordinate = isVertical ? 'y' : 'x';
-        const autoOffsetAdjustmentCommonProps = {
+        const itemCrossOffset = calculateItemCrossOffset({
           crossGap: gaps.cross,
           crossItemSizes,
           indexToKey,
+          itemKey,
           numGroups
-        } as const;
+        });
+        const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
-        if (
-          activeItemKey.value === null &&
-          additionalCrossOffset.value !== null &&
-          previousCrossSizes !== null &&
-          previousCrossSizes !== undefined
-        ) {
-          if (!scrollableRef) {
-            disableAutoOffsetAdjustment();
-            return props;
-          }
-
-          const oldCrossOffset =
+        if (resetting) {
+          const oldOffset =
             itemLayoutPositions.value[itemKey]?.[crossCoordinate] ?? 0;
-          const newCrossOffset = calculateItemCrossOffset({
-            ...autoOffsetAdjustmentCommonProps,
-            itemKey
-          });
-
           // Only compensate for the distance we can actually scroll back.
           const available = Math.max(0, scrollOffset?.value ?? 0);
           const scrollDistance = Math.max(
-            newCrossOffset - oldCrossOffset,
+            itemCrossOffset - oldOffset,
             -available
           );
-          const startCrossOffset = additionalCrossOffset.value + scrollDistance;
-
-          const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
           ctx.keepInViewData =
             itemCrossSize === null
               ? null
-              : {
-                  isVertical,
-                  itemCrossOffset: newCrossOffset,
-                  itemCrossSize
-                };
-
-          ctx.state = AutoOffsetAdjustmentState.RESET;
-
+              : { isVertical, itemCrossOffset, itemCrossSize };
+          ctx.resetting = true;
           return {
             ...props,
             gaps: prevProps?.gaps ?? gaps,
-            [isVertical ? 'itemHeights' : 'itemWidths']: previousCrossSizes,
             scrollAdjustment: scrollDistance,
             shouldAnimateLayout: false,
-            startCrossOffset
+            [sizeKey]: previousCrossSizes,
+            startCrossOffset: offset + scrollDistance
           };
         }
 
-        const anchorShift = prevProps ? getAnchorShift(itemKey, prevProps) : 0;
-
-        const activeItemCrossOffset = calculateItemCrossOffset({
-          ...autoOffsetAdjustmentCommonProps,
-          itemKey
-        });
+        const active = activeItemDimensions.value;
+        let anchorShift = 0;
+        if (active) {
+          const dimension = isVertical ? 'height' : 'width';
+          const size = itemCrossSize ?? active[dimension];
+          if (size !== active[dimension]) {
+            activeItemDimensions.value = { ...active, [dimension]: size };
+          }
+          const previousSize = resolveDimension(previousCrossSizes, itemKey);
+          if (previousSize !== null) {
+            anchorShift = getAnchorShift(isVertical, previousSize - size);
+          }
+        }
 
         const activeItemIndex = keyToIndex.value[itemKey];
         const itemAtActiveIndexKey = indexToKey[activeItemIndex!];
@@ -366,7 +333,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
 
         const startCrossOffset = Math.max(
           0,
-          itemAtActiveIndexOffset - activeItemCrossOffset + anchorShift
+          itemAtActiveIndexOffset - itemCrossOffset + anchorShift
         );
 
         additionalCrossOffset.value = startCrossOffset;
@@ -378,11 +345,14 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         };
       },
       [
+        activeItemDimensions,
+        activeItemDropped,
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
-        disableAutoOffsetAdjustment,
+        resetOffset,
         getAnchorShift,
+        hasDragged,
         itemLayoutPositions,
         keyToIndex,
         prevActiveItemKey,
@@ -395,11 +365,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     );
 
     return {
+      children: <CommonValues value={itemValues}>{children}</CommonValues>,
       value: {
         adaptLayoutProps,
         additionalCrossOffset,
         adjustOffset,
         containerId,
+        grab,
         layoutRequestId,
         setDragAnchor
       }

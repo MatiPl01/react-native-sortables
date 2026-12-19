@@ -118,7 +118,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { adjustOffset, setDragAnchor } =
+  const { adjustOffset, grab, setDragAnchor } =
     useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
@@ -169,6 +169,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
+      grabDimensions: grab?.getDimensions(grab.progress.value),
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
@@ -185,6 +186,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH,
       containerW,
       enableSnap,
+      grabDimensions,
       handleOffset,
       handleSize,
       key,
@@ -247,20 +249,28 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const touchOffset = () =>
-        adjustOffset?.(activeDimensions, pickup.offset) ?? pickup.offset;
-      const targetOffset = enableSnap
-        ? calculateSnapOffset(
-            offsetX,
-            offsetY,
-            handleSize ?? activeDimensions,
-            handleOffset
-          )
-        : touchOffset();
-      const grabOffset =
-        enableSnap && progress !== 1
-          ? interpolateVector(progress, touchOffset(), targetOffset)
-          : targetOffset;
+      const offsetFor = (size: Dimensions, snap = enableSnap) =>
+        snap
+          ? calculateSnapOffset(
+              offsetX,
+              offsetY,
+              handleSize ?? size,
+              handleOffset
+            )
+          : (adjustOffset?.(size, pickup.offset) ?? pickup.offset);
+
+      // Sorting uses the target size while the grab point follows the animation.
+      const targetOffset = offsetFor(activeDimensions);
+      const size = grabDimensions ?? activeDimensions;
+      let grabOffset =
+        size === activeDimensions ? targetOffset : offsetFor(size);
+      if (enableSnap && progress !== 1) {
+        grabOffset = interpolateVector(
+          progress,
+          offsetFor(size, false),
+          grabOffset
+        );
+      }
       const position = positionFor(grabOffset);
       setActiveItemPosition(key, position);
 
