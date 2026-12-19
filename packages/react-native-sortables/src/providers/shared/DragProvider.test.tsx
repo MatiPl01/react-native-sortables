@@ -5,7 +5,9 @@ import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { makeMutable } from 'react-native-reanimated';
 
+import * as platform from '../../constants/platform';
 import Sortable from '../../index';
+import * as animatedTimeout from '../../integrations/reanimated/utils/animatedTimeout';
 import type {
   CommonValuesContextType,
   DragContextType,
@@ -58,6 +60,7 @@ const advance = (ms: number) =>
 
 type GridProps = Pick<
   SortableGridProps<string>,
+  | 'collapseAnimationDuration'
   | 'collapseSize'
   | 'dragActivationDistance'
   | 'dropAnimationDuration'
@@ -170,6 +173,47 @@ describe('DragProvider', () => {
       expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(target);
     }
   );
+
+  it('applies the cap immediately at zero duration and restores automatic sizing', () => {
+    const grid = renderGrid({ collapseAnimationDuration: 0, collapseSize: 60 });
+    const activation = activate('a');
+    advance(400);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+    moveTo(20);
+    advance(1);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 60 });
+    act(() => drag.handleDragEnd('a', activation));
+    advance(320);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+  });
+
+  it('only schedules position cleanup near the end of expansion', () => {
+    const fabric = jest.spyOn(platform, 'isFabric').mockReturnValue(true);
+    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
+    try {
+      const grid = renderGrid({
+        collapseAnimationDuration: 700,
+        collapseSize: 60,
+        horizontal: true
+      });
+      const activation = activate('a');
+      moveTo(20);
+      advance(800);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(470);
+      schedule.mockClear();
+      advance(300);
+      expect(
+        schedule.mock.calls.filter(([, delay]) => delay === 50)
+      ).toHaveLength(0);
+      advance(500);
+      expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+      expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
+    } finally {
+      schedule.mockRestore();
+      fabric.mockRestore();
+    }
+  });
 
   it('resizes the width of horizontal cards without changing their height', () => {
     const grid = renderGrid({ collapseSize: 60, horizontal: true });

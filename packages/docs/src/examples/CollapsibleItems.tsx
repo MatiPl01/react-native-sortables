@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
 
@@ -12,6 +12,7 @@ const CARDS: Array<Card> = [
 ];
 
 export default function CollapsibleItemsExample() {
+  const [animate, setAnimate] = useState(true);
   const renderItem = useCallback<SortableGridRenderItem<Card>>(
     ({ item }) => (
       <View style={[styles.card, { height: item.height }]}>
@@ -23,9 +24,19 @@ export default function CollapsibleItemsExample() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.controls}>
+        <Text style={styles.label}>Animate resize</Text>
+        <Switch
+          accessibilityLabel='Animate resize'
+          value={animate}
+          onValueChange={setAnimate}
+        />
+      </View>
       <Sortable.Grid
-        // highlight-next-line
+        // highlight-start
+        collapseAnimationDuration={animate ? 300 : 0}
         collapseSize={60}
+        // highlight-end
         data={CARDS}
         renderItem={renderItem}
         rowGap={10}
@@ -45,6 +56,15 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 10
+  },
+  controls: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12
+  },
+  label: {
+    color: 'var(--ifm-color-content)'
   },
   text: {
     color: 'white',

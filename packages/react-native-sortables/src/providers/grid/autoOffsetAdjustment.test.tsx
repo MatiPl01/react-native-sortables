@@ -87,6 +87,7 @@ function measureHeights(height: number) {
 type GridProps = {
   autoAdjustOffsetScrollPadding?: [number, number] | null | number;
   autoScrollMaxOverscroll?: [number, number] | number;
+  collapseAnimationDuration?: number;
   collapseSize?: number;
   columns?: number;
   handle?: CustomHandleProps;
@@ -98,6 +99,7 @@ type GridProps = {
 const Grid = ({
   autoAdjustOffsetScrollPadding,
   autoScrollMaxOverscroll,
+  collapseAnimationDuration,
   collapseSize,
   columns = 1,
   handle,
@@ -109,6 +111,7 @@ const Grid = ({
     <Sortable.Grid
       autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
       autoScrollMaxOverscroll={autoScrollMaxOverscroll}
+      collapseAnimationDuration={collapseAnimationDuration}
       collapseSize={collapseSize}
       columns={columns}
       customHandle={!!handle}
@@ -219,6 +222,63 @@ describe('Sortable.Grid collapseSize', () => {
     };
     checkDrag(COLLAPSED);
     checkDrag(65);
+  });
+
+  it.each([false, true])(
+    'skips the resize animation at zero duration (scrollable: %s)',
+    scrollable => {
+      renderGrid({ collapseAnimationDuration: 0, scrollable });
+      const activation = startDrag('a', 10);
+      advance(300);
+      moveTo(20);
+      const second = common.itemCurrentPositions.value.b!;
+      expect(adjustment!.grab.progress.value).toBe(1);
+      expect(second.value).toEqual(common.itemLayoutPositions.value.b);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(180);
+      expect(adjustment!.grab.progress.value).toBe(1);
+      advance(180);
+      expect(adjustment!.grab.progress.value).toBe(0);
+      expect(second.value?.y).toBe(EXPANDED);
+      expect(common.sortLocked.value).toBe(false);
+    }
+  );
+
+  it('keeps neighboring cards in sync with a longer resize in both directions', () => {
+    renderGrid({ collapseAnimationDuration: 700 });
+    const activation = startDrag('a', 10);
+    moveTo(20);
+    const second = common.itemCurrentPositions.value.b!;
+    const check = () => {
+      const fraction = adjustment!.grab.progress.value;
+      expect(fraction).toBeGreaterThan(0);
+      expect(fraction).toBeLessThan(1);
+      expect(second.value?.y).toBeCloseTo(EXPANDED - 30 * fraction, 0);
+    };
+    advance(300);
+    check();
+    advance(400);
+    expect(second.value?.y).toBe(70);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(670);
+    check();
+    advance(450);
+    expect(second.value?.y).toBe(EXPANDED);
+  });
+
+  it('still animates reorders after an instant collapse', () => {
+    renderGrid({ collapseAnimationDuration: 0 });
+    startDrag('a', 10);
+    moveTo(20);
+    const second = common.itemCurrentPositions.value.b!;
+    const start = second.value!.y;
+    moveTo(125);
+    const end = common.itemLayoutPositions.value.b!.y;
+    expect(end).toBeLessThan(start);
+    expect(second.value!.y).toBeLessThan(start);
+    expect(second.value!.y).toBeGreaterThan(end);
+    advance(350);
+    expect(second.value?.y).toBe(end);
   });
 
   it('does not apply the parent offset to a nested grid', () => {
