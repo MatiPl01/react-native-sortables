@@ -63,7 +63,7 @@ You can customize the grid appearance and behavior by using other props. See the
 
 :::important
 
-Remember to to wrap your `renderItem` function in a `useCallback` hook to avoid unnecessary re-renders.
+Remember to wrap your `renderItem` function in a `useCallback` hook to avoid unnecessary re-renders.
 
 :::
 
@@ -72,15 +72,20 @@ Remember to to wrap your `renderItem` function in a `useCallback` hook to avoid 
 Set [`collapseSize`](./props#collapsesize) on the grid and `flexShrink: 1` on the root view of each card. The grid handles the animation. No drag callbacks or layout transitions are required.
 
 ```tsx
-function renderItem({ item }) {
-  return (
-    <View style={{ height: item.height, flexShrink: 1, borderRadius: 8 }}>
-      <Text>{item.title}</Text>
-    </View>
-  );
-}
+const cards = [
+  { id: 'notes', title: 'Notes', height: 120 },
+  { id: 'tasks', title: 'Tasks', height: 40 }
+];
 
-<Sortable.Grid collapseSize={60} data={DATA} renderItem={renderItem} />;
+const renderCard: SortableGridRenderItem<(typeof cards)[number]> = ({
+  item
+}) => (
+  <View style={{ height: item.height, flexShrink: 1, borderRadius: 8 }}>
+    <Text>{item.title}</Text>
+  </View>
+);
+
+<Sortable.Grid collapseSize={60} data={cards} renderItem={renderCard} />;
 ```
 
 By default, a long press picks up a card. Once you move it, cards taller than 60 points shrink to 60. A 40-point card stays at 40. In a [horizontal grid](./props#rows), the same prop limits width. Children follow the usual flex layout, so fixed-size content can still overflow.

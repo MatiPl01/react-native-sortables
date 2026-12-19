@@ -205,6 +205,22 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
+  it('uses the new collapse size between drags without measuring the cards again', () => {
+    const { rerender } = renderGrid();
+    const checkDrag = (size: number) => {
+      rerender(<Grid collapseSize={size} />);
+      const progress = startDrag('a', 10);
+      moveTo(18);
+      advance(400);
+      expect(common.activeItemDimensions.value?.height).toBe(size);
+      act(() => drag.handleDragEnd('a', progress));
+      advance(900);
+      expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+    };
+    checkDrag(COLLAPSED);
+    checkDrag(65);
+  });
+
   it('does not apply the parent offset to a nested grid', () => {
     render(
       <GestureHandlerRootView>
