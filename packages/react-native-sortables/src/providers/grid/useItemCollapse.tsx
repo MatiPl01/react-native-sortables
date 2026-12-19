@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import {
+import { StyleSheet, type View } from 'react-native';
+import Animated, {
   type SharedValue,
   useAnimatedStyle,
   useDerivedValue,
@@ -20,7 +20,7 @@ import { useCommonValuesContext, useMeasurementsContext } from '../shared';
 
 type Collapse = {
   dimension: Dimension;
-  expandedSizes: SharedValue<ItemSizes>;
+  resizingSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
   size: number;
 };
@@ -40,9 +40,9 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   return capped ?? sizes;
 }
 
-function collapseAmount(expanded: number, size: number, progress: number) {
+function resizedLength(expanded: number, size: number, progress: number) {
   'worklet';
-  return Math.max(0, expanded - size) * progress;
+  return expanded - (expanded - size) * progress;
 }
 
 function CollapsibleItem({
@@ -67,69 +67,66 @@ function CollapsibleItem({
     [itemKey, views]
   );
 
+  const { dimension, progress, resizingSizes, size } = collapse;
   const resize = useAnimatedStyle(() => {
-    const expanded =
-      resolveDimension(collapse.expandedSizes.value, itemKey) ?? 0;
-    const delta = collapseAmount(
-      expanded,
-      collapse.size,
-      collapse.progress.value
-    );
-    const length: 'auto' | number = delta > 0 ? expanded : 'auto';
-    // Padding resizes the content while keeping the measured bounds stable.
-    return horizontal
-      ? { marginEnd: -delta, paddingEnd: delta, width: length }
-      : { height: length, marginBottom: -delta, paddingBottom: delta };
+    const expanded = resolveDimension(resizingSizes.value, itemKey);
+    return {
+      [dimension]:
+        expanded !== null && expanded > size
+          ? resizedLength(expanded, size, progress.value)
+          : 'auto'
+    };
   });
 
+  // Keep the layout listener at the natural size until expansion finishes.
+  const measurement = useAnimatedStyle(() => ({
+    [dimension]: resolveDimension(resizingSizes.value, itemKey) ?? 'auto'
+  }));
+
   return (
-    <AnimatedOnLayoutView
+    <Animated.View
       {...props}
-      style={[
-        horizontal && styles.row,
-        IS_WEB && horizontal && styles.fill,
-        style,
-        resize
-      ]}
-      onLayout={onLayout}>
-      {IS_WEB ? (
-        <View
-          ref={onLayout ? register : undefined}
-          style={[styles.shrink, horizontal && styles.row]}>
-          {children}
-        </View>
-      ) : (
-        children
+      ref={views && onLayout ? register : undefined}
+      style={[horizontal && styles.row, style, resize]}>
+      {children}
+      {onLayout && (
+        <AnimatedOnLayoutView
+          pointerEvents='none'
+          style={[StyleSheet.absoluteFill, measurement]}
+          onLayout={onLayout}
+        />
       )}
-    </AnimatedOnLayoutView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  row: { flexDirection: 'row' },
-  shrink: { flexShrink: 1 }
+  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
 });
 
-function useWebMeasurements() {
+function useWebMeasurements(dimension: Dimension) {
   const { handleItemMeasurement } = useMeasurementsContext();
   return useMemo(() => {
     if (!IS_WEB) return;
     const views = new Map<string, HTMLElement>();
     const measureItems = () => {
       // Batch the writes so the browser only needs one layout before paint.
+      const lengths = new Map<HTMLElement, string>();
       try {
-        for (const { style } of views.values()) style.flexShrink = '0';
+        for (const view of views.values()) {
+          lengths.set(view, view.style[dimension]);
+          view.style[dimension] = 'auto';
+        }
         for (const [key, view] of views) {
           const { offsetHeight: height, offsetWidth: width } = view;
           if (height && width) handleItemMeasurement(key, { height, width });
         }
       } finally {
-        for (const { style } of views.values()) style.flexShrink = '1';
+        for (const [view, length] of lengths) view.style[dimension] = length;
       }
     };
     return { measureItems, views };
-  }, [handleItemMeasurement]);
+  }, [dimension, handleItemMeasurement]);
 }
 
 export default function useItemCollapse(size: number) {
@@ -146,12 +143,12 @@ export default function useItemCollapse(size: number) {
     controlledItemDimensions,
     sortLocked
   } = common;
-  const measurements = useWebMeasurements();
 
   const vertical = controlledItemDimensions.width;
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
+  const measurements = useWebMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
@@ -166,6 +163,10 @@ export default function useItemCollapse(size: number) {
     withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
   );
 
+  const resizingSizes = useDerivedValue(() =>
+    progress.value > 0 ? expandedSizes.value : null
+  );
+
   const grab = useMemo(
     () => ({
       getDimensions(fraction: number) {
@@ -178,7 +179,7 @@ export default function useItemCollapse(size: number) {
         if (expanded === null || expanded <= size) return;
         return {
           ...target,
-          [dimension]: expanded - collapseAmount(expanded, size, fraction)
+          [dimension]: resizedLength(expanded, size, fraction)
         };
       },
       progress
@@ -194,7 +195,7 @@ export default function useItemCollapse(size: number) {
   );
 
   const itemValues = useMemo<CommonValuesContextType>(() => {
-    const collapse: Collapse = { dimension, expandedSizes, progress, size };
+    const collapse: Collapse = { dimension, progress, resizingSizes, size };
     return {
       ...common,
       renderItemContent: (itemKey, props) => (
@@ -210,10 +211,10 @@ export default function useItemCollapse(size: number) {
   }, [
     common,
     dimension,
-    expandedSizes,
     layoutSizes,
     measurements,
     progress,
+    resizingSizes,
     size,
     sizeKey
   ]);
