@@ -67,7 +67,8 @@ const config: Config = {
                 'react-native-gesture-handler/lib/module/specs/NativeRNGestureHandlerModule$':
                   RESOLVED.ghModuleWeb
               },
-              extensions: ['.web.js', '...']
+              extensions: ['.web.ts', '.web.tsx', '.web.js', '...'],
+              symlinks: false
             }
           };
         },

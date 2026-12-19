@@ -66,38 +66,3 @@ You can customize the grid appearance and behavior by using other props. See the
 Remember to wrap your `renderItem` function in a `useCallback` hook to avoid unnecessary re-renders.
 
 :::
-
-## Collapsible items
-
-Set [`collapseSize`](./props#collapsesize) on the grid and `flexShrink: 1` on the root view of each card. The grid handles the animation. No drag callbacks or layout transitions are required.
-
-```tsx
-const cards = [
-  { id: 'notes', title: 'Notes', height: 120 },
-  { id: 'tasks', title: 'Tasks', height: 40 }
-];
-
-const renderCard: SortableGridRenderItem<(typeof cards)[number]> = ({
-  item
-}) => (
-  <View style={{ height: item.height, flexShrink: 1, borderRadius: 8 }}>
-    <Text>{item.title}</Text>
-  </View>
-);
-
-<Sortable.Grid collapseSize={60} data={cards} renderItem={renderCard} />;
-```
-
-By default, a long press picks up a card. Once you move it, cards taller than 60 points shrink to 60. A 40-point card stays at 40. In a [horizontal grid](./props#rows), the same prop limits width. Children follow the usual flex layout, so fixed-size content can still overflow.
-
-After the drop, cards expand together and return to automatic sizing. On iOS and Android the animation uses the last measured size. If a card’s content changes while collapsed, it can adjust again when automatic sizing resumes. On web, the grid also checks for content changes once during an animated drop.
-
-Adding or removing `collapseSize` remounts item views. If cards store local state, keep the prop set and change its numeric value between drags.
-
-For [auto scroll](./examples/auto-scroll), also pass [`scrollableRef`](./props#scrollableref). Use [`autoAdjustOffsetScrollPadding`](./props#autoadjustoffsetscrollpadding) to control the space around the card after release.
-
-### Migrating from manual resizing
-
-The grid no longer accepts `autoAdjustOffsetDuringDrag` or `autoAdjustOffsetResetTimeout`. To collapse cards to a common maximum size, replace those props and the drag callbacks that changed card sizes with `collapseSize`. Keep the expanded layout on each card. The grid now handles the grab point and scroll position automatically.
-
-If your callbacks resize cards independently, `collapseSize` only works as a shared cap. The grid no longer provides separate offset adjustment for arbitrary size changes.

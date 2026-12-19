@@ -68,13 +68,13 @@ type GridProps = Pick<
   | 'onDragStart'
   | 'onOrderChange'
   | 'overDrag'
->;
+> & { horizontal?: boolean };
 
-function Grid(props: GridProps) {
+function Grid({ horizontal, ...props }: GridProps) {
   return (
     <GestureHandlerRootView>
       <Sortable.Grid
-        columns={3}
+        {...(horizontal ? { rowHeight: 100, rows: 1 } : { columns: 3 })}
         data={KEYS}
         renderItem={({ item }) => <View testID={item} />}
         strategy={useCapturingStrategy}
@@ -96,7 +96,7 @@ function renderGrid(props: GridProps = {}, onRender?: () => void) {
     )
   );
   act(() => {
-    common.containerWidth.value = 300;
+    measurements.handleContainerMeasurement(300, 100);
     KEYS.forEach(key =>
       measurements.handleItemMeasurement(key, { height: 100, width: 100 })
     );
@@ -139,7 +139,7 @@ describe('DragProvider', () => {
   ])(
     'collapses only after movement and keeps the sort target stable (snap: $snap)',
     ({ ratio, snap }) => {
-      renderGrid({
+      const grid = renderGrid({
         collapseSize: 40,
         enableActiveItemSnap: snap
       });
@@ -155,6 +155,7 @@ describe('DragProvider', () => {
       const progress = adjustment!.grab.progress.value;
       expect(progress).toBeGreaterThan(0);
       expect(progress).toBeLessThan(1);
+      expect(itemStyle(grid, 'a')).toEqual({ height: 100 - 60 * progress });
       expect(common.activeItemPosition.value?.y).toBeCloseTo(
         10 - (100 - 60 * progress) * ratio
       );
@@ -170,6 +171,22 @@ describe('DragProvider', () => {
     }
   );
 
+  it('resizes the width of horizontal cards without changing their height', () => {
+    const grid = renderGrid({ collapseSize: 60, horizontal: true });
+    const activation = activate('a');
+    moveTo(20);
+    advance(120);
+    const progress = adjustment!.grab.progress.value;
+    expect(progress).toBeGreaterThan(0);
+    expect(progress).toBeLessThan(1);
+    expect(itemStyle(grid, 'a')).toEqual({ width: 100 - 40 * progress });
+    advance(400);
+    expect(itemStyle(grid, 'a')).toEqual({ width: 60 });
+    act(() => drag.handleDragEnd('a', activation));
+    advance(1000);
+    expect(itemStyle(grid, 'a')).toEqual({ width: 'auto' });
+  });
+
   it('returns to automatic sizing and uses the new measurement on the next drag', () => {
     const grid = renderGrid({ collapseSize: 60 });
     const setHeights = (heights: Record<string, number>) => {
@@ -184,19 +201,12 @@ describe('DragProvider', () => {
     const card = () => itemStyle(grid, 'a');
     const activation = activate('a');
     moveTo(20);
-    expect(card()).toMatchObject({ height: 'auto', paddingBottom: 0 });
+    expect(card()).toEqual({ height: 'auto' });
     advance(400);
-    expect(itemStyle(grid, 'b')).toMatchObject({
-      height: 'auto',
-      paddingBottom: 0
-    });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
     expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 60 });
 
-    expect(card()).toMatchObject({
-      height: 120,
-      marginBottom: -60,
-      paddingBottom: 60
-    });
+    expect(card()).toEqual({ height: 60 });
     setHeights({ c: 50 });
     expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 50 });
     expect(common.activeItemDimensions.value?.height).toBe(60);
@@ -207,10 +217,7 @@ describe('DragProvider', () => {
     expect(adjustment!.grab.progress.value).toBeGreaterThan(0);
     expect(adjustment!.grab.progress.value).toBeLessThan(1);
     advance(400);
-    expect(card()).toMatchObject({
-      height: 'auto',
-      paddingBottom: 0
-    });
+    expect(card()).toEqual({ height: 'auto' });
 
     setHeights({ a: 150 });
     expect(common.itemHeights.value).toEqual({ a: 150, b: 36, c: 50 });
@@ -218,8 +225,12 @@ describe('DragProvider', () => {
 
     activate('a');
     moveTo(20);
+    advance(120);
+    expect(card()).toEqual({
+      height: 150 - 90 * adjustment!.grab.progress.value
+    });
     advance(400);
-    expect(card()).toMatchObject({ height: 150, paddingBottom: 90 });
+    expect(card()).toEqual({ height: 60 });
   });
 
   it.each([
@@ -231,17 +242,20 @@ describe('DragProvider', () => {
     async ({ duration, reads, web }) => {
       mockIsWeb = web;
       const commits = jest.fn();
-      const readHeight = jest.fn(() => 135);
+      const readHeight = jest.fn((height: string) =>
+        height === 'auto' ? 135 : 60
+      );
       try {
         const grid = renderGrid(
           { collapseSize: 60, dropAnimationDuration: duration },
           commits
         );
         for (const view of grid.UNSAFE_root.findAllByType(View)) {
+          const style = { height: '60px' };
           Object.defineProperties(view.instance, {
-            offsetHeight: { get: readHeight },
+            offsetHeight: { get: () => readHeight(style.height) },
             offsetWidth: { value: 100 },
-            style: { value: { flexShrink: '1' } }
+            style: { value: style }
           });
         }
         const activation = activate('a');
@@ -278,10 +292,7 @@ describe('DragProvider', () => {
 
     expect(common.activeItemDropped.value).toBe(false);
     expect(common.sortLocked.value).toBe(true);
-    expect(itemStyle(grid, 'a')).toMatchObject({
-      height: 75,
-      paddingBottom: 15
-    });
+    expect(itemStyle(grid, 'a')).toEqual({ height: 60 });
 
     advance(700);
     expect(common.itemHeights.value).toMatchObject({ a: 75 });
