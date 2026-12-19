@@ -165,6 +165,18 @@ Try the [Collapsible Items example](./examples/collapsible-items.mdx).
 
 ---
 
+### collapseAnimationDuration
+
+Duration in milliseconds of each resize when [`collapseSize`](#collapsesize) is set. Use a non-negative number. Set it to `0` to shrink and expand instantly, including the movement of neighboring cards into place.
+
+This leaves [pickup](#activationanimationduration), reordering and [drop](#dropanimationduration) animations unchanged. Expansion starts after the drop finishes.
+
+| type     | default | required |
+| -------- | ------- | -------- |
+| `number` | 300     | NO       |
+
+---
+
 ### dimensionsAnimationType
 
 Controls how the grid animates changes to its **container** dimensions. [Collapsible items](#collapsesize) animate even with the default `'none'`.

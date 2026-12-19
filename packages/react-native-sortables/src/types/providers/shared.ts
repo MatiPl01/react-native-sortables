@@ -2,6 +2,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import type { LayoutChangeEvent, ScrollView, View } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import type {
+  AnimatableValue,
   AnimatedRef,
   MeasuredDimensions,
   SharedValue
@@ -110,6 +111,7 @@ export type CommonValuesContextType =
       sortEnabled: SharedValue<boolean>;
       sortLocked: SharedValue<boolean>; // blocks new drags without touching sortEnabled
       usesAbsoluteLayout: SharedValue<boolean>;
+      withLayoutAnimation?: <T extends AnimatableValue>(target: T) => T;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
       customHandle: boolean;

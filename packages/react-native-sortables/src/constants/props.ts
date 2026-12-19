@@ -69,6 +69,7 @@ export const DEFAULT_SHARED_PROPS = {
 
 export const DEFAULT_SORTABLE_GRID_PROPS = {
   autoAdjustOffsetScrollPadding: 25,
+  collapseAnimationDuration: 300,
   columnGap: 0,
   columns: 1,
   keyExtractor: defaultKeyExtractor,

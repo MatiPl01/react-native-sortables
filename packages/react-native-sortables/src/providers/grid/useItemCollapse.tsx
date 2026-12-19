@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { StyleSheet, type View } from 'react-native';
 import Animated, {
+  type AnimatableValue,
   type SharedValue,
   useAnimatedStyle,
   useDerivedValue,
@@ -129,9 +130,17 @@ function useWebMeasurements(dimension: Dimension) {
   }, [dimension, handleItemMeasurement]);
 }
 
-export default function useItemCollapse(size: number) {
+export default function useItemCollapse(
+  size: number,
+  duration: number,
+  context: Pick<SharedValue<{ resizing: boolean }>, 'value'>
+) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
+  }
+
+  if (!Number.isFinite(duration) || duration < 0) {
+    throw error('collapseAnimationDuration must be a non-negative number');
   }
 
   const common = useCommonValuesContext();
@@ -158,10 +167,19 @@ export default function useItemCollapse(size: number) {
       : sizes;
   });
 
-  // The offset is locked until the scroll position is restored after drop.
-  const progress = useDerivedValue<number>(() =>
-    withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
+  const resize = useCallback(
+    <T extends AnimatableValue>(target: T) => {
+      'worklet';
+      return duration === 0 ? target : withTiming(target, { duration });
+    },
+    [duration]
   );
+
+  // The offset is locked until the scroll position is restored after drop.
+  const progress = useDerivedValue<number>(() => {
+    const target = activeItemBroughtToFront.value && sortLocked.value ? 1 : 0;
+    return resize(target);
+  });
 
   const resizingSizes = useDerivedValue(() =>
     progress.value > 0 ? expandedSizes.value : null
@@ -206,14 +224,20 @@ export default function useItemCollapse(size: number) {
           views={measurements?.views}
         />
       ),
-      [sizeKey]: layoutSizes
+      [sizeKey]: layoutSizes,
+      withLayoutAnimation(target) {
+        'worklet';
+        return context.value.resizing ? resize(target) : withTiming(target);
+      }
     };
   }, [
     common,
+    context,
     dimension,
     layoutSizes,
     measurements,
     progress,
+    resize,
     resizingSizes,
     size,
     sizeKey

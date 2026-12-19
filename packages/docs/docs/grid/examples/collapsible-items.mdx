@@ -11,6 +11,8 @@ Long press **Notes** and start dragging. Notes and Ideas shrink to 60 points. Ta
 
 Set [`collapseSize`](../props.mdx#collapsesize) on the grid and `flexShrink: 1` on each card's root view. The grid animates the height in a vertical grid or the width in a [horizontal grid](../props.mdx#rows). Flexible children resize with the card. Fixed-size children can overflow.
 
+Turn off **Animate resize** to try [`collapseAnimationDuration={0}`](../props.mdx#collapseanimationduration). The default is 300 ms in each direction. A shorter duration reduces the number of intermediate layouts. If your card has its own `onLayout` handler, it can still run as the card changes size.
+
 ## Example
 
 import InteractiveExample from '@site/src/components/InteractiveExample';

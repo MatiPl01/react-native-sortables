@@ -92,6 +92,7 @@ function useItemLayoutPaper(
  */
 function useItemLayoutFabric(
   position: SharedValue<null | Vector>,
+  layoutPosition: SharedValue<null | Vector>,
   zIndex: SharedValue<number>
 ): SharedValue<ViewStyle> {
   const {
@@ -107,11 +108,17 @@ function useItemLayoutFabric(
     () => ({ current: position.value, dropped: activeItemDropped.value }),
     ({ current, dropped }) => {
       transformStartPosition.value ??= current;
-      if (dropped) {
-        debounce.schedule(() => {
+      if (!dropped || !current) return;
+
+      // Wait for the item to settle before switching back to layout.
+      const target = layoutPosition.value;
+      if (target && areVectorsDifferent(current, target, 1)) return;
+
+      debounce.schedule(() => {
+        if (activeItemDropped.value && position.value === current) {
           transformStartPosition.value = null;
-        }, 50);
-      }
+        }
+      }, 50);
     }
   );
 
@@ -162,11 +169,12 @@ export default function useItemLayout(
     animateLayoutOnReorderOnly,
     itemCurrentPositions,
     itemLayoutPositions,
-    shouldAnimateLayout
+    shouldAnimateLayout,
+    withLayoutAnimation = withTiming
   } = useCommonValuesContext();
 
   const zIndex = useItemZIndex(key, activationAnimationProgress);
-  const layoutPosition = useDerivedValue(
+  const layoutPosition = useDerivedValue<null | Vector>(
     () => itemLayoutPositions.value[key] ?? null
   );
 
@@ -265,7 +273,7 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withTiming(layoutPos);
+        position.value = withLayoutAnimation(layoutPos);
       } else {
         position.value = layoutPos;
       }
@@ -274,7 +282,7 @@ export default function useItemLayout(
 
   return isFabric() || IS_WEB
     ? // eslint-disable-next-line react-hooks/rules-of-hooks
-      useItemLayoutFabric(position, zIndex)
+      useItemLayoutFabric(position, layoutPosition, zIndex)
     : // eslint-disable-next-line react-hooks/rules-of-hooks
       useItemLayoutPaper(position, zIndex);
 }
