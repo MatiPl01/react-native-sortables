@@ -1,29 +1,14 @@
 import { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
-import Animated, {
+import {
   type SharedValue,
-  useAnimatedStyle,
   useDerivedValue,
   withTiming
 } from 'react-native-reanimated';
 
-import AnimatedOnLayoutView from '../../../components/shared/AnimatedOnLayoutView';
-import { IS_WEB } from '../../../constants';
-import type {
-  CommonValuesContextType,
-  Dimension,
-  ItemContentProps,
-  ItemSizes
-} from '../../../types';
-import { error, resolveDimension } from '../../../utils';
+import CollapsibleItem from '../../../components/grid/CollapsibleItem';
+import type { CommonValuesContextType, ItemSizes } from '../../../types';
+import { error } from '../../../utils';
 import { useCommonValuesContext } from '../../shared';
-
-type Collapse = {
-  dimension: Dimension;
-  resizingSizes: SharedValue<ItemSizes>;
-  progress: SharedValue<number>;
-  size: number;
-};
 
 function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   'worklet';
@@ -40,57 +25,6 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   return capped ?? sizes;
 }
 
-function resizedLength(expanded: number, size: number, progress: number) {
-  'worklet';
-  return expanded - (expanded - size) * progress;
-}
-
-function CollapsibleItem({
-  children,
-  collapse,
-  itemKey,
-  onLayout,
-  style,
-  ...props
-}: ItemContentProps & {
-  collapse: Collapse;
-  itemKey: string;
-}) {
-  const horizontal = collapse.dimension === 'width';
-  const { dimension, progress, resizingSizes, size } = collapse;
-  const resize = useAnimatedStyle(() => {
-    const expanded = resolveDimension(resizingSizes.value, itemKey);
-    return {
-      [dimension]:
-        expanded !== null && expanded > size
-          ? resizedLength(expanded, size, progress.value)
-          : 'auto'
-    };
-  });
-
-  // Keep the layout listener at the natural size until expansion finishes.
-  const measurement = useAnimatedStyle(() => ({
-    [dimension]: resolveDimension(resizingSizes.value, itemKey) ?? 'auto'
-  }));
-
-  return (
-    <Animated.View {...props} style={[horizontal && styles.row, style, resize]}>
-      {children}
-      {onLayout && (
-        <AnimatedOnLayoutView
-          pointerEvents='none'
-          style={[StyleSheet.absoluteFill, measurement]}
-          onLayout={onLayout}
-        />
-      )}
-    </Animated.View>
-  );
-}
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
-});
-
 export default function useItemCollapse(
   size: number,
   pendingOffset: SharedValue<null | number>
@@ -102,9 +36,7 @@ export default function useItemCollapse(
   const common = useCommonValuesContext();
   const {
     activeItemBroughtToFront,
-    activeItemDimensions,
     activeItemDropped,
-    activeItemKey,
     controlledItemDimensions
   } = common;
 
@@ -130,28 +62,23 @@ export default function useItemCollapse(
     progress.value > 0 ? expandedSizes.value : null
   );
 
-  const grabDimensions = useDerivedValue(() => {
-    const key = activeItemKey.value;
-    const target = activeItemDimensions.value;
-    if (key === null || !target || progress.value === 1) return null;
-    const expanded = resolveDimension(expandedSizes.value, key);
-    if (expanded === null || expanded <= size) return null;
-    return {
-      ...target,
-      [dimension]: resizedLength(expanded, size, progress.value)
-    };
-  });
-
-  const itemValues = useMemo<CommonValuesContextType>(() => {
-    const collapse: Collapse = { dimension, progress, resizingSizes, size };
-    return {
+  const itemValues = useMemo<CommonValuesContextType>(
+    () => ({
       ...common,
       renderItemContent: (itemKey, props) => (
-        <CollapsibleItem {...props} collapse={collapse} itemKey={itemKey} />
+        <CollapsibleItem
+          {...props}
+          collapseSize={size}
+          dimension={dimension}
+          expandedSizes={resizingSizes}
+          itemKey={itemKey}
+          progress={progress}
+        />
       ),
       [sizeKey]: layoutSizes
-    };
-  }, [common, dimension, layoutSizes, progress, resizingSizes, size, sizeKey]);
+    }),
+    [common, dimension, layoutSizes, progress, resizingSizes, size, sizeKey]
+  );
 
-  return { grabDimensions, itemValues };
+  return { itemValues, resizeProgress: progress };
 }
