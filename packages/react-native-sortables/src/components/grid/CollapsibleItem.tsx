@@ -1,24 +1,29 @@
-import { type RefCallback, useMemo } from 'react';
-import { StyleSheet, type View } from 'react-native';
+import { useMemo } from 'react';
+import { StyleSheet } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { IS_WEB } from '../../constants';
-import type { Dimension, ItemContentProps, ItemSizes } from '../../types';
+import type {
+  CollapseMeasurements,
+  Dimension,
+  ItemContentProps,
+  ItemSizes
+} from '../../types';
 import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
 
 type CollapsibleItemProps = ItemContentProps & {
-  getItemRef?: (key: string) => RefCallback<View>;
+  getItemRef?: CollapseMeasurements['getItemRef'];
   dimension: Dimension;
+  collapsedSizes: SharedValue<ItemSizes>;
   expandedSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
-  collapseSize: number;
 };
 
 export default function CollapsibleItem({
   children,
-  collapseSize,
+  collapsedSizes,
   dimension,
   expandedSizes,
   getItemRef,
@@ -34,19 +39,18 @@ export default function CollapsibleItem({
   );
 
   const resizeStyle = useAnimatedStyle(() => {
-    const length = resolveDimension(expandedSizes.value, itemKey);
-    return {
-      [dimension]:
-        length !== null && length > collapseSize
-          ? length - (length - collapseSize) * progress.value
-          : 'auto'
-    };
+    const collapsed = resolveDimension(collapsedSizes.value, itemKey);
+    if (collapsed === null) return { [dimension]: 'auto' };
+    const expanded =
+      resolveDimension(expandedSizes.value, itemKey) ?? collapsed;
+    return { [dimension]: expanded - (expanded - collapsed) * progress.value };
   });
 
-  // The card changes size every frame. Keep onLayout at its natural size until expansion ends.
-  const measurementStyle = useAnimatedStyle(() => ({
-    [dimension]: resolveDimension(expandedSizes.value, itemKey) ?? 'auto'
-  }));
+  // Keep the measurement independent of the animated card until expansion ends.
+  const measurementStyle = useAnimatedStyle(() => {
+    const sizes = collapsedSizes.value === null ? null : expandedSizes.value;
+    return { [dimension]: resolveDimension(sizes, itemKey) ?? 'auto' };
+  });
 
   return (
     <Animated.View

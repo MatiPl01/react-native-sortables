@@ -64,6 +64,7 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
 
 type StateContextType = {
   phase: GridLayoutPhase;
+  dropSizes?: ItemSizes;
   anchor?: { length: number; offset: Vector; ratio: number };
   resetTimeoutId: number;
   droppedItem: null | { offset: number; size: number };
@@ -134,14 +135,15 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
     const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
     const expandedSizes = common[sizeKey];
-    const { getItemRef, measureItems } = useCollapseMeasurements(dimension);
+    const { getItemRef, measureItems, wrapContent } =
+      useCollapseMeasurements(dimension);
 
     // With pickup enabled, the first move must not invalidate the layout.
     const waitForDrag = collapseOnPickup ? undefined : hasDragged;
     const layoutSizes = useDerivedValue(() => {
       const sizes = expandedSizes.value;
       if (activeItemDropped.value || waitForDrag?.value === false) return sizes;
-      return limitSizes(sizes, collapseSize);
+      return context.value.dropSizes ?? limitSizes(sizes, collapseSize);
     });
 
     const resize = useCallback(
@@ -162,13 +164,16 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       resize(additionalCrossOffset.value === null ? 0 : 1)
     );
 
-    const frozenSizes = useDerivedValue(() =>
-      resizeProgress.value > 0 ? expandedSizes.value : null
+    const collapsedSizes = useDerivedValue(() =>
+      resizeProgress.value > 0
+        ? (context.value.dropSizes ?? layoutSizes.value)
+        : null
     );
 
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector, handleRatio = 0) => {
         'worklet';
+        context.value.dropSizes = undefined;
         const length = size[dimension];
         const touchRatio = length ? offset[axis] / length : 0;
         context.value.anchor = {
@@ -249,6 +254,8 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
           return;
         }
         if (!dropped) {
+          // Keep the original slots while measuring the expansion targets.
+          ctx.dropSizes = layoutSizes.value;
           if (!measureItems) return;
           // Let onDragEnd update the content before measuring it.
           ctx.resetTimeoutId = setAnimatedTimeout(() => {
@@ -428,12 +435,15 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
         renderItemContent: props => (
           <CollapsibleItem
             {...props}
-            collapseSize={collapseSize}
+            collapsedSizes={collapsedSizes}
             dimension={dimension}
-            expandedSizes={frozenSizes}
+            expandedSizes={expandedSizes}
             getItemRef={getItemRef}
-            progress={resizeProgress}
-          />
+            progress={resizeProgress}>
+            {props.onLayout && wrapContent
+              ? wrapContent(props.itemKey, props.children)
+              : props.children}
+          </CollapsibleItem>
         ),
         [sizeKey]: layoutSizes,
         withResizeTiming(target) {
@@ -451,8 +461,9 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
         layoutSizes,
         resizeProgress,
         resize,
-        frozenSizes,
-        collapseSize,
+        expandedSizes,
+        collapsedSizes,
+        wrapContent,
         sizeKey
       ]
     );
