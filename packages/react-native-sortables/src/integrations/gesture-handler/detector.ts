@@ -5,7 +5,7 @@ import type { SortableGesture } from './types';
 
 type SortableGestureDetectorViewProps = PropsWithChildren<{
   gesture: SortableGesture;
-  // Web-only layout hints, ignored on native (see `SortableGestureDetector.web`).
+  // Web-only layout hints, ignored on native.
   touchAction?: 'pan-x' | 'pan-y';
   userSelect?: 'none';
 }>;
