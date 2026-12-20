@@ -52,7 +52,7 @@ export default function SortableContainer({
     controlledContainerDimensions,
     shouldAnimateLayout,
     usesAbsoluteLayout,
-    withLayoutAnimation = withTiming
+    withResizeTiming = withTiming
   } = useCommonValuesContext();
 
   usePreventScrollDuringDrag(activeItemKey);
@@ -67,7 +67,7 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withLayoutAnimation(value)
+        ? withResizeTiming(value)
         : value;
 
     return {

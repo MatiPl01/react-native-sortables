@@ -225,7 +225,7 @@ export default function useItemCollapse(
         />
       ),
       [sizeKey]: layoutSizes,
-      withLayoutAnimation(target) {
+      withResizeTiming(target) {
         'worklet';
         return context.value.resizing ? resize(target) : withTiming(target);
       }

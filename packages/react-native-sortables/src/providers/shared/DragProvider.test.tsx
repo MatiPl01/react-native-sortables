@@ -17,6 +17,7 @@ import type {
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
+import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
 import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
@@ -40,6 +41,7 @@ jest.mock('../../constants/platform', () => ({
 }));
 
 afterEach(() => {
+  jest.restoreAllMocks();
   mockIsWeb = false;
 });
 
@@ -191,32 +193,72 @@ describe('DragProvider', () => {
     expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
   });
 
-  it('only schedules position cleanup near the end of expansion', () => {
-    const fabric = jest.spyOn(platform, 'isFabric').mockReturnValue(true);
-    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
-    try {
-      const grid = renderGrid({
-        collapseAnimationDuration: 700,
-        collapseSize: 60,
-        horizontal: true
-      });
+  it.each([0, 300, 700])(
+    'updates item positions without recalculating the grid each frame at %i ms',
+    duration => {
+      const layout = jest.spyOn(gridLayout, 'calculateLayout');
+      const metrics = jest.spyOn(gridLayout, 'calculateGridMetrics');
+      const commits = jest.fn();
+      const grid = renderGrid(
+        {
+          collapseAnimationDuration: duration,
+          collapseSize: 60,
+          horizontal: true
+        },
+        commits
+      );
       const activation = activate('a');
+      advance(400);
+      const position = common.itemCurrentPositions.value.b!;
+      let updates = 0;
+      position.addListener(1, () => updates++);
+      layout.mockClear();
+      metrics.mockClear();
+      commits.mockClear();
+
       moveTo(20);
-      advance(800);
+      advance(duration + 100);
+      expect(itemStyle(grid, 'b')).toEqual({ width: 60 });
+      expect(layout).toHaveBeenCalledTimes(1);
+
       act(() => drag.handleDragEnd('a', activation));
-      advance(470);
-      schedule.mockClear();
-      advance(300);
-      expect(
-        schedule.mock.calls.filter(([, delay]) => delay === 50)
-      ).toHaveLength(0);
-      advance(500);
-      expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+      advance(duration + 500);
+      position.removeListener(1);
       expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
-    } finally {
-      schedule.mockRestore();
-      fabric.mockRestore();
+      if (duration === 0) {
+        expect(updates).toBe(2);
+      } else {
+        expect(updates).toBeGreaterThan(2);
+      }
+      expect(layout).toHaveBeenCalledTimes(2);
+      // The insert strategy also measures the grid without the active item.
+      expect(metrics).toHaveBeenCalled();
+      expect(metrics.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(commits).not.toHaveBeenCalled();
     }
+  );
+
+  it('only schedules position cleanup near the end of expansion', () => {
+    jest.spyOn(platform, 'isFabric').mockReturnValue(true);
+    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
+    const grid = renderGrid({
+      collapseAnimationDuration: 700,
+      collapseSize: 60,
+      horizontal: true
+    });
+    const activation = activate('a');
+    moveTo(20);
+    advance(800);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(470);
+    schedule.mockClear();
+    advance(300);
+    expect(
+      schedule.mock.calls.filter(([, delay]) => delay === 50)
+    ).toHaveLength(0);
+    advance(500);
+    expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+    expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
   });
 
   it('resizes the width of horizontal cards without changing their height', () => {
@@ -293,36 +335,32 @@ describe('DragProvider', () => {
       const readHeight = jest.fn((height: string) =>
         height === 'auto' ? 135 : 60
       );
-      try {
-        const grid = renderGrid(
-          { collapseSize: 60, dropAnimationDuration: duration },
-          commits
-        );
-        for (const view of grid.UNSAFE_root.findAllByType(View)) {
-          const style = { height: '60px' };
-          Object.defineProperties(view.instance, {
-            offsetHeight: { get: () => readHeight(style.height) },
-            offsetWidth: { value: 100 },
-            style: { value: style }
-          });
-        }
-        const activation = activate('a');
-        moveTo(20);
-        advance(400);
-        expect(readHeight).not.toHaveBeenCalled();
-        commits.mockClear();
-        act(() => drag.handleDragEnd('a', activation));
-        await act(() => jest.advanceTimersByTimeAsync(100));
-        advance(900);
-        expect(commits).not.toHaveBeenCalled();
-        expect(readHeight).toHaveBeenCalledTimes(reads);
-        expect(common.itemHeights.value).toMatchObject({
-          a: reads ? 135 : 100
+      const grid = renderGrid(
+        { collapseSize: 60, dropAnimationDuration: duration },
+        commits
+      );
+      for (const view of grid.UNSAFE_root.findAllByType(View)) {
+        const style = { height: '60px' };
+        Object.defineProperties(view.instance, {
+          offsetHeight: { get: () => readHeight(style.height) },
+          offsetWidth: { value: 100 },
+          style: { value: style }
         });
-        expect(common.sortLocked.value).toBe(false);
-      } finally {
-        mockIsWeb = false;
       }
+      const activation = activate('a');
+      moveTo(20);
+      advance(400);
+      expect(readHeight).not.toHaveBeenCalled();
+      commits.mockClear();
+      act(() => drag.handleDragEnd('a', activation));
+      await act(() => jest.advanceTimersByTimeAsync(100));
+      advance(900);
+      expect(commits).not.toHaveBeenCalled();
+      expect(readHeight).toHaveBeenCalledTimes(reads);
+      expect(common.itemHeights.value).toMatchObject({
+        a: reads ? 135 : 100
+      });
+      expect(common.sortLocked.value).toBe(false);
     }
   );
 
