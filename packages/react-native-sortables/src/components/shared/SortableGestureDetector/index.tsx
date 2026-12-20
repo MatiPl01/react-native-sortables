@@ -1,9 +1,9 @@
 import { type PropsWithChildren, useCallback, useEffect, useRef } from 'react';
 import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 
-import type { SortableGesture } from '../../integrations/gesture-handler';
-import { SortableGestureDetectorView } from '../../integrations/gesture-handler';
-import { useCommonValuesContext, useItemContext } from '../../providers';
+import type { SortableGesture } from '../../../integrations/gesture-handler';
+import { SortableGestureDetectorView } from '../../../integrations/gesture-handler';
+import { useCommonValuesContext, useItemContext } from '../../../providers';
 
 // A single non-passive `touchmove` listener shared by all sortables, attached
 // only while at least one item is being dragged (ref counted).
