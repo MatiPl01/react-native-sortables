@@ -14,7 +14,7 @@ import type {
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
-import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
+import { useAutoOffsetAdjustmentContext } from '../shared';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';

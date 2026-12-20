@@ -7,16 +7,16 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated';
 
-import AnimatedOnLayoutView from '../../components/shared/AnimatedOnLayoutView';
-import { IS_WEB } from '../../constants';
+import AnimatedOnLayoutView from '../../../components/shared/AnimatedOnLayoutView';
+import { IS_WEB } from '../../../constants';
 import type {
   CommonValuesContextType,
   Dimension,
   ItemContentProps,
   ItemSizes
-} from '../../types';
-import { error, resolveDimension } from '../../utils';
-import { useCommonValuesContext } from '../shared';
+} from '../../../types';
+import { error, resolveDimension } from '../../../utils';
+import { useCommonValuesContext } from '../../shared';
 
 type Collapse = {
   dimension: Dimension;

@@ -27,7 +27,7 @@ import {
 import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
-import useItemCollapse from './useItemCollapse';
+import useItemCollapse from './hooks/useItemCollapse';
 
 const CommonValues = getContextProvider(CommonValuesContext);
 
