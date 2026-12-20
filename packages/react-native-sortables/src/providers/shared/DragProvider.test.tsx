@@ -556,27 +556,30 @@ describe('DragProvider', () => {
     ]);
   });
 
-  it('reports the final web order even if the reverse lookup is one frame behind', () => {
-    mockIsWeb = true;
-    const onDragEnd = jest.fn();
-    renderGrid({ dragActivationDistance: 1, onDragEnd });
-    const progress = activate('b');
-    moveTo(20);
-    act(() => {
-      drag.handleOrderChange('b', 1, 0, ['b', 'a', 'c']);
-      common.keyToIndex.value = { a: 0, b: 1, c: 2 };
-      drag.handleDragEnd('b', progress);
-    });
-    advance(900);
-    expect(onDragEnd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: ['b', 'a', 'c'],
-        indexToKey: ['b', 'a', 'c'],
-        keyToIndex: { a: 1, b: 0, c: 2 },
-        toIndex: 0
-      })
-    );
-  });
+  it.each(['native', 'web'])(
+    'reports the final %s order even if the reverse lookup is one frame behind',
+    platformName => {
+      mockIsWeb = platformName === 'web';
+      const onDragEnd = jest.fn();
+      renderGrid({ dragActivationDistance: 1, onDragEnd });
+      const progress = activate('b');
+      moveTo(20);
+      act(() => {
+        drag.handleOrderChange('b', 1, 0, ['b', 'a', 'c']);
+        common.keyToIndex.value = { a: 0, b: 1, c: 2 };
+        drag.handleDragEnd('b', progress);
+      });
+      advance(900);
+      expect(onDragEnd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: ['b', 'a', 'c'],
+          indexToKey: ['b', 'a', 'c'],
+          keyToIndex: { a: 1, b: 0, c: 2 },
+          toIndex: 0
+        })
+      );
+    }
+  );
 
   it('preserves start before end on an immediate release at zero distance', () => {
     const calls: Array<[string, number]> = [];
