@@ -153,6 +153,8 @@ function startDrag(key: string, absoluteY: number) {
 
 function dragAndDrop(key: string) {
   const progress = startDrag(key, 10);
+  moveTo(18);
+  expect(common.activeItemBroughtToFront.value).toBe(true);
   act(() => {
     drag.handleDragEnd(key, progress);
   });
@@ -395,7 +397,7 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it('keeps sorting enabled when items are resized after drags with no size change', () => {
-    renderGrid();
+    renderGrid({ collapseSize: 120 });
     dragAndDrop('a');
     dragAndDrop('a');
 
@@ -562,7 +564,7 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
   });
 
-  it('shrinks the container when an item is removed right after the release', () => {
+  it('shrinks the container when a card is removed after a stationary hold', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('d', 310);
     act(() => {
@@ -573,6 +575,24 @@ describe('Sortable.Grid collapseSize', () => {
     advance(50);
 
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
+  });
+
+  it('restores the grid without scrolling to a card removed on release', () => {
+    const { rerender } = renderGrid({ scrollable: true });
+    const progress = startDrag('d', 310);
+    moveTo(318);
+    expect(common.sortLocked.value).toBe(true);
+    act(() => drag.handleDragEnd('d', progress));
+    jest.mocked(scrollTo).mockClear();
+
+    rerender(
+      <Grid collapseSize={COLLAPSED} keys={KEYS.slice(0, 3)} scrollable />
+    );
+    advance(900);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(common.containerHeight.value).toBe(3 * EXPANDED);
+    expect(common.sortLocked.value).toBe(false);
   });
 
   it('shrinks the container when a reorder during the drag makes the grid shorter', () => {

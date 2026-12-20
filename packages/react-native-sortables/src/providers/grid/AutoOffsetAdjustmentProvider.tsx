@@ -274,6 +274,10 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           itemKey,
           numGroups
         });
+        if (itemCrossOffset === null) {
+          resetOffset();
+          return props;
+        }
         const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
         if (resetting) {

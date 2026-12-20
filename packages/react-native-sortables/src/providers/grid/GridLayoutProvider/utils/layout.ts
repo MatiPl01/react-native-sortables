@@ -91,7 +91,7 @@ export const calculateItemCrossOffset = ({
   indexToKey,
   itemKey,
   numGroups
-}: AutoOffsetAdjustmentProps): number => {
+}: AutoOffsetAdjustmentProps): null | number => {
   'worklet';
   let activeItemCrossOffset = 0;
   let currentGroupCrossSize = 0;
@@ -108,15 +108,13 @@ export const calculateItemCrossOffset = ({
     }
 
     const key = indexToKey[i]!;
+    if (key === itemKey) return activeItemCrossOffset;
+
     currentGroupCrossSize = Math.max(
       currentGroupCrossSize,
       resolveDimension(crossItemSizes, key) ?? 0
     );
-
-    if (key === itemKey) {
-      break;
-    }
   }
 
-  return activeItemCrossOffset;
+  return null;
 };
