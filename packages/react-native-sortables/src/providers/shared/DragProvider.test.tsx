@@ -25,6 +25,19 @@ let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
 
+let mockIsWeb = false;
+
+jest.mock('../../constants/platform', () => ({
+  ...jest.requireActual<object>('../../constants/platform'),
+  get IS_WEB() {
+    return mockIsWeb;
+  }
+}));
+
+afterEach(() => {
+  mockIsWeb = false;
+});
+
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
@@ -234,6 +247,28 @@ describe('DragProvider', () => {
       ['end', 1],
       ['drop', 1]
     ]);
+  });
+
+  it('reports the final web order even if the reverse lookup is one frame behind', () => {
+    mockIsWeb = true;
+    const onDragEnd = jest.fn();
+    renderGrid({ dragActivationDistance: 1, onDragEnd });
+    const progress = activate('b');
+    moveTo(20);
+    act(() => {
+      drag.handleOrderChange('b', 1, 0, ['b', 'a', 'c']);
+      common.keyToIndex.value = { a: 0, b: 1, c: 2 };
+      drag.handleDragEnd('b', progress);
+    });
+    advance(900);
+    expect(onDragEnd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: ['b', 'a', 'c'],
+        indexToKey: ['b', 'a', 'c'],
+        keyToIndex: { a: 1, b: 0, c: 2 },
+        toIndex: 0
+      })
+    );
   });
 
   it('preserves start before end on an immediate release at zero distance', () => {

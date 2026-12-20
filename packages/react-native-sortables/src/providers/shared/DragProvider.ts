@@ -10,6 +10,7 @@ import {
   withTiming
 } from 'react-native-reanimated';
 
+import { IS_WEB } from '../../constants';
 import { useHaptics } from '../../integrations/haptics';
 import {
   clearAnimatedTimeout,
@@ -21,6 +22,7 @@ import type {
   Dimensions,
   DragContextType,
   DragStartParams,
+  OrderChangeParams,
   OverDrag,
   ReorderTriggerOrigin,
   SortableCallbacks,
@@ -49,6 +51,7 @@ type StateContextType = {
     position: Vector;
   };
   dragStartIndex: number;
+  lastOrderChange?: OrderChangeParams;
   pendingDragStart: DragStartParams | null;
   dropTimeoutId: number;
   activationTimeoutId: number;
@@ -568,8 +571,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         multiZoneActiveItemDimensions.value = null;
       }
 
-      const fromIndex = ctx.dragStartIndex;
-      const toIndex = keyToIndex.value[key]!;
+      const { dragStartIndex: fromIndex, lastOrderChange } = ctx;
+      // On web the derived indices can still be one frame behind the last reorder.
+      const order = indexToKey.value;
+      const indices =
+        lastOrderChange?.indexToKey === order
+          ? lastOrderChange.keyToIndex
+          : keyToIndex.value;
+      const toIndex = indices[key]!;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -578,6 +587,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = null;
       activeItemKey.value = null;
       ctx.dragStartIndex = -1;
+      ctx.lastOrderChange = undefined;
 
       // This ensures that the drop duration is reduced if the item activation
       // animation didn't complete yet
@@ -596,9 +606,9 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         haptics.medium();
         stableOnDragEnd({
           fromIndex,
-          indexToKey: indexToKey.value,
+          indexToKey: order,
           key,
-          keyToIndex: keyToIndex.value,
+          keyToIndex: indices,
           toIndex
         });
       }
@@ -662,15 +672,17 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       indexToKey.value = newOrder;
       haptics.light();
 
-      onOrderChange({
+      const change = {
         fromIndex,
-        indexToKey: indexToKey.value,
+        indexToKey: newOrder,
         key,
         keyToIndex: getKeyToIndex(newOrder),
         toIndex
-      });
+      };
+      if (IS_WEB) context.value.lastOrderChange = change;
+      onOrderChange(change);
     },
-    [indexToKey, onOrderChange, haptics]
+    [context, indexToKey, onOrderChange, haptics]
   );
 
   return {
