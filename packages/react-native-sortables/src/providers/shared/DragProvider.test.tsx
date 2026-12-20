@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { makeMutable } from 'react-native-reanimated';
@@ -14,7 +14,6 @@ import type {
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
-import { useAutoOffsetAdjustmentContext } from '../shared';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';
@@ -24,7 +23,6 @@ const noop = jest.fn();
 
 let common: CommonValuesContextType;
 let drag: DragContextType;
-let adjustment: ReturnType<typeof useAutoOffsetAdjustmentContext>;
 let measurements: MeasurementsContextType;
 
 let mockIsWeb = false;
@@ -45,7 +43,6 @@ afterEach(() => {
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
-  adjustment = useAutoOffsetAdjustmentContext(common.containerId);
   measurements = useMeasurementsContext();
   return GRID_STRATEGIES.insert();
 };
@@ -101,7 +98,9 @@ function renderGrid(props: GridProps = {}) {
 function itemStyle(grid: ReturnType<typeof renderGrid>, key: string) {
   let view = grid.getByTestId(key).parent;
   while (view && !view.props.jestAnimatedStyle) view = view.parent;
-  const style = view?.props.jestAnimatedStyle as undefined | { value: unknown };
+  const style = view?.props.jestAnimatedStyle as
+    | undefined
+    | { value: ViewStyle };
   return style?.value;
 }
 
@@ -141,16 +140,15 @@ describe('DragProvider', () => {
       });
       activate('a');
       advance(400);
-      expect(adjustment?.grab.progress.value).toBe(0);
+      expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
       moveTo(20);
       advance(120);
       const target = 10 - 40 * ratio + 20;
-      const progress = adjustment!.grab.progress.value;
-      expect(progress).toBeGreaterThan(0);
-      expect(progress).toBeLessThan(1);
-      expect(itemStyle(grid, 'a')).toEqual({ height: 100 - 60 * progress });
+      const height = Number(itemStyle(grid, 'a')?.height);
+      expect(height).toBeGreaterThan(40);
+      expect(height).toBeLessThan(100);
       expect(common.activeItemPosition.value?.y).toBeCloseTo(
-        10 - (100 - 60 * progress) * ratio
+        10 - height * ratio
       );
       expect(common.itemCurrentPositions.value.a?.value).toEqual(
         common.activeItemPosition.value
@@ -169,10 +167,9 @@ describe('DragProvider', () => {
     const activation = activate('a');
     moveTo(20);
     advance(120);
-    const progress = adjustment!.grab.progress.value;
-    expect(progress).toBeGreaterThan(0);
-    expect(progress).toBeLessThan(1);
-    expect(itemStyle(grid, 'a')).toEqual({ width: 100 - 40 * progress });
+    const width = itemStyle(grid, 'a')?.width;
+    expect(width).toBeGreaterThan(60);
+    expect(width).toBeLessThan(100);
     advance(400);
     expect(itemStyle(grid, 'a')).toEqual({ width: 60 });
     act(() => drag.handleDragEnd('a', activation));
@@ -181,16 +178,17 @@ describe('DragProvider', () => {
   });
 
   it('leaves the layout unchanged when all items fit the cap', () => {
-    renderGrid({ collapseSize: 120 });
+    const grid = renderGrid({ collapseSize: 120 });
     const heights = common.itemHeights.value;
     const activation = activate('b');
     moveTo(20);
     advance(400);
     expect(common.itemHeights.value).toBe(heights);
-    expect(adjustment?.grab.progress.value).toBe(0);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
     act(() => drag.handleDragEnd('b', activation));
     advance(400);
-    expect(common.sortLocked.value).toBe(false);
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
   });
 
   it('keeps a smaller card at its natural size while its neighbours collapse', () => {

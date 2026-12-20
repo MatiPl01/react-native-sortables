@@ -1,4 +1,4 @@
-import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react';
+import { type PropsWithChildren, useCallback, useMemo } from 'react';
 import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
 import {
@@ -67,16 +67,17 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       itemLayoutPositions,
       prevActiveItemKey,
       snapOffsetX,
-      snapOffsetY,
-      sortLocked
+      snapOffsetY
     } = useCommonValuesContext();
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
-    const { grab, itemValues } = useItemCollapse(collapseSize);
-
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
+    const { grabDimensions, itemValues } = useItemCollapse(
+      collapseSize,
+      additionalCrossOffset
+    );
 
     const scrollPadding = useMemo<[number, number] | null>(
       () =>
@@ -125,17 +126,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
       ctx.resetting = false;
-      sortLocked.value = false;
       additionalCrossOffset.value = null;
-    }, [additionalCrossOffset, context, sortLocked]);
-
-    // The shared lock outlives this provider when collapseSize is removed.
-    useEffect(
-      () => () => {
-        sortLocked.value = false;
-      },
-      [sortLocked]
-    );
+    }, [additionalCrossOffset, context]);
 
     useAnimatedReaction(
       () => ({
@@ -147,7 +139,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         clearAnimatedTimeout(ctx.resetTimeoutId);
         if (isActive) return;
         ctx.anchor = undefined;
-        if (!dropped || !sortLocked.value || ctx.resetting) return;
+        if (!dropped || additionalCrossOffset.value === null || ctx.resetting) {
+          return;
+        }
 
         // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
@@ -228,8 +222,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ): GridLayoutProps => {
         'worklet';
         const ctx = context.value;
+        const offset = additionalCrossOffset.value;
         const released = activeItemKey.value === null;
-        if (!hasDragged.value || (released && !sortLocked.value)) return props;
+        if (!hasDragged.value || (released && offset === null)) return props;
 
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
         if (ctx.resetting || itemKey === null) {
@@ -254,10 +249,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         // A new measurement during drop must not start the scroll reset early.
         const dropping = released && !activeItemDropped.value;
         if (!crossOffsetsChanged || dropping) {
-          return { ...props, startCrossOffset: additionalCrossOffset.value };
+          return { ...props, startCrossOffset: offset };
         }
 
-        const offset = additionalCrossOffset.value;
         const resetting =
           released && offset !== null && previousCrossSizes !== null;
         if (resetting && !scrollableRef) {
@@ -322,7 +316,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         );
 
         additionalCrossOffset.value = startCrossOffset;
-        sortLocked.value = true;
 
         return {
           ...props,
@@ -343,7 +336,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         scrollPadding,
         scrollOffset,
         context,
-        sortLocked,
         scrollableRef
       ]
     );
@@ -355,7 +347,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         additionalCrossOffset,
         adjustOffset,
         containerId,
-        grab,
+        grabDimensions,
         layoutRequestId,
         setDragAnchor
       }

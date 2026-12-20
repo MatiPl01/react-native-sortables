@@ -91,7 +91,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
 });
 
-export default function useItemCollapse(size: number) {
+export default function useItemCollapse(
+  size: number,
+  pendingOffset: SharedValue<null | number>
+) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
   }
@@ -102,8 +105,7 @@ export default function useItemCollapse(size: number) {
     activeItemDimensions,
     activeItemDropped,
     activeItemKey,
-    controlledItemDimensions,
-    sortLocked
+    controlledItemDimensions
   } = common;
 
   const vertical = controlledItemDimensions.width;
@@ -119,41 +121,26 @@ export default function useItemCollapse(size: number) {
       : sizes;
   });
 
-  // The offset is locked until the scroll position is restored after drop.
+  // Zero still represents a pending adjustment. Expand once the offset is cleared.
   const progress = useDerivedValue<number>(() =>
-    withTiming(activeItemBroughtToFront.value && sortLocked.value ? 1 : 0)
+    withTiming(pendingOffset.value === null ? 0 : 1)
   );
 
   const resizingSizes = useDerivedValue(() =>
     progress.value > 0 ? expandedSizes.value : null
   );
 
-  const grab = useMemo(
-    () => ({
-      getDimensions(fraction: number) {
-        'worklet';
-        if (fraction === 1) return;
-        const key = activeItemKey.value;
-        const target = activeItemDimensions.value;
-        if (key === null || !target) return;
-        const expanded = resolveDimension(expandedSizes.value, key);
-        if (expanded === null || expanded <= size) return;
-        return {
-          ...target,
-          [dimension]: resizedLength(expanded, size, fraction)
-        };
-      },
-      progress
-    }),
-    [
-      activeItemDimensions,
-      activeItemKey,
-      dimension,
-      expandedSizes,
-      progress,
-      size
-    ]
-  );
+  const grabDimensions = useDerivedValue(() => {
+    const key = activeItemKey.value;
+    const target = activeItemDimensions.value;
+    if (key === null || !target || progress.value === 1) return null;
+    const expanded = resolveDimension(expandedSizes.value, key);
+    if (expanded === null || expanded <= size) return null;
+    return {
+      ...target,
+      [dimension]: resizedLength(expanded, size, progress.value)
+    };
+  });
 
   const itemValues = useMemo<CommonValuesContextType>(() => {
     const collapse: Collapse = { dimension, progress, resizingSizes, size };
@@ -166,5 +153,5 @@ export default function useItemCollapse(size: number) {
     };
   }, [common, dimension, layoutSizes, progress, resizingSizes, size, sizeKey]);
 
-  return { grab, itemValues };
+  return { grabDimensions, itemValues };
 }

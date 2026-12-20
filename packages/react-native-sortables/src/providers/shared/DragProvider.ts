@@ -117,12 +117,15 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     snapOffsetX,
     snapOffsetY,
     sortEnabled,
-    sortLocked,
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { adjustOffset, grab, setDragAnchor } =
-    useAutoOffsetAdjustmentContext(containerId) ?? {};
+  const {
+    additionalCrossOffset: pendingOffset,
+    adjustOffset,
+    grabDimensions,
+    setDragAnchor
+  } = useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
@@ -172,7 +175,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
-      grabDimensions: grab?.getDimensions(grab.progress.value),
+      grabSize: grabDimensions?.value,
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
@@ -189,7 +192,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH,
       containerW,
       enableSnap,
-      grabDimensions,
+      grabSize,
       handleOffset,
       handleSize,
       key,
@@ -264,13 +267,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
-      const size = grabDimensions ?? activeDimensions;
-      let grabOffset =
-        size === activeDimensions ? targetOffset : offsetFor(size);
+      let grabOffset = grabSize ? offsetFor(grabSize) : targetOffset;
       if (enableSnap && progress !== 1) {
         grabOffset = interpolateVector(
           progress,
-          offsetFor(size, false),
+          offsetFor(grabSize ?? activeDimensions, false),
           grabOffset
         );
       }
@@ -443,7 +444,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         // Sorting is disabled, or locked until the auto offset adjustment
         // is reset
         !sortEnabled.value ||
-        sortLocked.value ||
+        (pendingOffset && pendingOffset.value !== null) ||
         // Absolute layout is not applied yet
         !usesAbsoluteLayout.value ||
         // Another item is already being touched/activated
@@ -499,8 +500,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       itemHeights,
       itemWidths,
       itemLayoutPositions,
+      pendingOffset,
       sortEnabled,
-      sortLocked,
       usesAbsoluteLayout
     ]
   );

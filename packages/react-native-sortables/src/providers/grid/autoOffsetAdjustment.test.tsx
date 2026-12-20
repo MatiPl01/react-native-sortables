@@ -245,7 +245,7 @@ describe('Sortable.Grid collapseSize', () => {
     const progress = startDrag('a', 10);
     measureHeights(90);
     expect(getItemOffsets()).toEqual([0, 90, 180, 270]);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
     act(() => drag.handleDragEnd('a', progress));
     advance(500);
     expect(canStartDrag()).toBe(true);
@@ -266,7 +266,7 @@ describe('Sortable.Grid collapseSize', () => {
     act(() => drag.handleDragEnd('b', progress));
     advance(500);
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
   });
 
   it.each([
@@ -325,7 +325,7 @@ describe('Sortable.Grid collapseSize', () => {
           false
         );
       }
-      expect(common.sortLocked.value).toBe(false);
+      expect(adjustment!.additionalCrossOffset.value).toBeNull();
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     }
   );
@@ -363,7 +363,7 @@ describe('Sortable.Grid collapseSize', () => {
     );
     act(() => drag.handleDragEnd('a', progress));
     advance(900);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
   });
 
@@ -407,11 +407,31 @@ describe('Sortable.Grid collapseSize', () => {
     expect(canStartDrag()).toBe(true);
   });
 
+  it('blocks another pickup during a drop even when the offset is zero', () => {
+    renderGrid();
+    act(() => {
+      common.snapOffsetY.value = 20;
+    });
+    const activation = startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    expect(adjustment!.additionalCrossOffset.value).toBe(0);
+
+    const fail = jest.fn();
+    act(() => {
+      drag.handleTouchStart(touchEvent(110), 'b', makeMutable(0), noop, fail);
+    });
+    expect(fail).toHaveBeenCalledTimes(1);
+    advance(900);
+    expect(canStartDrag()).toBe(true);
+  });
+
   it('unlocks sorting when the adjustment is turned off with the offset applied', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('c', 210);
     moveTo(250);
-    expect(common.sortLocked.value).toBe(true);
+    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
     act(() => {
       drag.handleDragEnd('c', progress);
     });
@@ -581,7 +601,7 @@ describe('Sortable.Grid collapseSize', () => {
     const { rerender } = renderGrid({ scrollable: true });
     const progress = startDrag('d', 310);
     moveTo(318);
-    expect(common.sortLocked.value).toBe(true);
+    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
     act(() => drag.handleDragEnd('d', progress));
     jest.mocked(scrollTo).mockClear();
 
@@ -592,7 +612,7 @@ describe('Sortable.Grid collapseSize', () => {
 
     expect(scrollTo).not.toHaveBeenCalled();
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
   });
 
   it('shrinks the container when a reorder during the drag makes the grid shorter', () => {
