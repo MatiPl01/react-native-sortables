@@ -14,10 +14,10 @@ import type {
 } from '../../../../types';
 import {
   getAdditionalSwapOffset,
-  useAutoOffsetAdjustmentContext,
   useCommonValuesContext,
   useCustomHandleContext,
-  useDebugBoundingBox
+  useDebugBoundingBox,
+  useDragOffsetContext
 } from '../../../shared';
 import { useGridLayoutContext } from '../GridLayoutProvider';
 import { calculateGridMetrics, getCrossIndex, getMainIndex } from '../utils';
@@ -39,8 +39,7 @@ export const createGridStrategy =
     } = useCommonValuesContext();
     const { crossGap, isVertical, mainGap, mainGroupSize, numGroups } =
       useGridLayoutContext();
-    const { additionalCrossOffset } =
-      useAutoOffsetAdjustmentContext(containerId) ?? {};
+    const { additionalCrossOffset } = useDragOffsetContext(containerId) ?? {};
     const { fixedItemKeys } = useCustomHandleContext() ?? {};
 
     const othersIndexToKey = useInactiveIndexToKey();

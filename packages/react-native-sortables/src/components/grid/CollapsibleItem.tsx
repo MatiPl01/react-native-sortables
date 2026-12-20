@@ -8,7 +8,6 @@ import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
 
 type CollapsibleItemProps = ItemContentProps & {
-  itemKey: string;
   dimension: Dimension;
   expandedSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;

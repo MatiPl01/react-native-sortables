@@ -52,6 +52,7 @@ export type ItemsContextType = {
 // COMMON VALUES
 
 export type ItemContentProps = PropsWithChildren<{
+  itemKey: string;
   entering?: LayoutAnimation;
   exiting?: LayoutAnimation;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -95,7 +96,7 @@ export type CommonValuesContextType =
       itemHeights: SharedValue<ItemSizes>;
       overriddenCellDimensions: SharedValue<Partial<Dimensions>>;
       activeItemDimensions: SharedValue<Dimensions | null>;
-      renderItemContent?: (key: string, props: ItemContentProps) => ReactNode;
+      renderItemContent?: (props: ItemContentProps) => ReactNode;
 
       // DRAG STATE
       prevActiveItemKey: SharedValue<null | string>;

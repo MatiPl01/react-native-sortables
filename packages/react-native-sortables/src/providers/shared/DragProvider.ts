@@ -36,10 +36,10 @@ import {
   getKeyToIndex
 } from '../../utils';
 import { createProvider } from '../utils';
-import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
 import { useAutoScrollContext } from './AutoScrollProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useCustomHandleContext } from './CustomHandleProvider';
+import { useDragOffsetContext } from './DragOffsetContext';
 import { useLayerContext } from './LayerProvider';
 import { useMultiZoneContext } from './MultiZoneProvider';
 import { usePortalContext } from './PortalProvider';
@@ -121,7 +121,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     usesAbsoluteLayout
   } = useCommonValuesContext();
   const { dragOffsets, isDragBlocked, setDragAnchor } =
-    useAutoOffsetAdjustmentContext(containerId) ?? {};
+    useDragOffsetContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
