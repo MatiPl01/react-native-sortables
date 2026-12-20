@@ -1,7 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { makeMutable } from 'react-native-reanimated';
 
-import * as platform from '../../../constants/platform';
 import type {
   GestureTouchEvent,
   ManualGestureControl
@@ -10,7 +9,10 @@ import { useDragGesture } from '../../../integrations/gesture-handler';
 import type { ManualGestureCallbacks } from '../../../integrations/gesture-handler/types';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
+import * as reorder from './afterReorder';
 import useItemPanGesture from './useItemPanGesture';
+
+const web = jest.requireActual<typeof reorder>('./afterReorder.ts');
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -82,7 +84,7 @@ const setup = (pickUpKey?: string, dragged = false) => {
 };
 
 function releaseWebDrag() {
-  jest.replaceProperty(platform, 'IS_WEB', true);
+  jest.spyOn(reorder, 'default').mockImplementation(web.default);
   const gesture = setup(KEY, true);
   const { callbacks, control } = gesture;
   callbacks.onTouchesDown(EVENT, control);
@@ -129,7 +131,7 @@ it('fails the drag gesture on touch up when the item was never picked up', () =>
 });
 
 it('ends a stationary web pickup immediately', () => {
-  jest.replaceProperty(platform, 'IS_WEB', true);
+  jest.spyOn(reorder, 'default').mockImplementation(web.default);
   const { callbacks, control } = setup(KEY);
   callbacks.onTouchesDown(EVENT, control);
   callbacks.onTouchesUp(EVENT, control);

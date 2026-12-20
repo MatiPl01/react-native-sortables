@@ -1,9 +1,9 @@
 import type { SharedValue } from 'react-native-reanimated';
 
-import { IS_WEB } from '../../../constants';
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
+import afterReorder from './afterReorder';
 
 export default function useItemPanGesture(
   key: string,
@@ -40,34 +40,22 @@ export default function useItemPanGesture(
       },
       onTouchesUp: (_event, control) => {
         'worklet';
-        const wasPickedUp = activeItemKey.value === key;
-        if (IS_WEB && wasPickedUp && activeItemBroughtToFront.value) {
-          const origin = triggerOriginPosition.value;
-          const finish = () => {
-            if (activeItemKey.value !== key) return;
-            handleDragEnd(key, activationAnimationProgress);
-            control.end();
-          };
-
-          // On web, the final position and its reorder can land in successive frames.
-          requestAnimationFrame(() => {
-            if (origin === triggerOriginPosition.value) finish();
-            else requestAnimationFrame(finish);
-          });
+        // Recognizing an ordinary tap would cancel the button press on iOS (#617).
+        if (activeItemKey.value !== key) {
+          handleDragEnd(key, activationAnimationProgress);
+          control.fail();
           return;
         }
 
-        handleDragEnd(key, activationAnimationProgress);
-
-        // Ending a Manual gesture marks it recognized, and on iOS a recognized
-        // gesture cancels the touches already delivered to the views below it,
-        // swallowing a press on any button inside the item
-        // (https://github.com/MatiPl01/react-native-sortables/issues/617).
-        if (wasPickedUp) {
-          control.end();
-        } else {
-          control.fail();
-        }
+        afterReorder(
+          () => {
+            if (activeItemKey.value !== key) return;
+            handleDragEnd(key, activationAnimationProgress);
+            control.end();
+          },
+          activeItemBroughtToFront,
+          triggerOriginPosition
+        );
       }
     },
     [
