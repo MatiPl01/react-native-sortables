@@ -41,7 +41,8 @@ export default function useItemPanGesture(
       },
       onTouchesUp: (_event, control) => {
         'worklet';
-        // Recognizing an ordinary tap would cancel the button press on iOS (#617).
+        // Recognizing an ordinary tap would cancel the button press on iOS.
+        // https://github.com/MatiPl01/react-native-sortables/issues/617
         if (activeItemKey.value !== key) {
           handleDragEnd(key, activationAnimationProgress);
           control.fail();
