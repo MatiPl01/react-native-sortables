@@ -1,7 +1,11 @@
 import { useMemo } from 'react';
 import type { View } from 'react-native';
 
-import type { Dimension, MeasurementsContextType } from '../../../types';
+import type {
+  CollapseMeasurements,
+  Dimension,
+  MeasurementsContextType
+} from '../../../types';
 import { useMeasurementsContext } from '../../shared';
 
 type ItemViews = Map<string, HTMLElement>;
@@ -29,7 +33,7 @@ function measureItems(
 
 export default function useCollapseMeasurements(dimension: Dimension) {
   const { handleItemMeasurement } = useMeasurementsContext();
-  return useMemo(() => {
+  return useMemo<CollapseMeasurements>(() => {
     const views = new Map<string, HTMLElement>();
     return {
       getItemRef: (key: string) => (view: null | View) => {
