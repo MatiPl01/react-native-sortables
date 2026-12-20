@@ -22,6 +22,7 @@ import type {
   Dimensions,
   DragContextType,
   DragStartParams,
+  OrderChangeParams,
   OverDrag,
   ReorderTriggerOrigin,
   SortableCallbacks,
@@ -50,6 +51,7 @@ type StateContextType = {
     position: Vector;
   };
   dragStartIndex: number;
+  lastOrderChange?: OrderChangeParams;
   pendingDragStart: DragStartParams | null;
   dropTimeoutId: number;
   activationTimeoutId: number;
@@ -569,14 +571,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         multiZoneActiveItemDimensions.value = null;
       }
 
-      const fromIndex = ctx.dragStartIndex;
-      // A web drop can land in the same frame as the order change, before
-      // the derived reverse lookup has caught up.
+      const { dragStartIndex: fromIndex, lastOrderChange } = ctx;
+      // On web the derived indices can still be one frame behind the last reorder.
       const order = indexToKey.value;
-      const indices = keyToIndex.value;
-      const finalIndices =
-        IS_WEB && order[indices[key]!] !== key ? getKeyToIndex(order) : indices;
-      const toIndex = finalIndices[key]!;
+      const indices =
+        lastOrderChange?.indexToKey === order
+          ? lastOrderChange.keyToIndex
+          : keyToIndex.value;
+      const toIndex = indices[key]!;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -585,6 +587,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = null;
       activeItemKey.value = null;
       ctx.dragStartIndex = -1;
+      ctx.lastOrderChange = undefined;
 
       // This ensures that the drop duration is reduced if the item activation
       // animation didn't complete yet
@@ -605,7 +608,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           fromIndex,
           indexToKey: order,
           key,
-          keyToIndex: finalIndices,
+          keyToIndex: indices,
           toIndex
         });
       }
@@ -669,15 +672,17 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       indexToKey.value = newOrder;
       haptics.light();
 
-      onOrderChange({
+      const change = {
         fromIndex,
-        indexToKey: indexToKey.value,
+        indexToKey: newOrder,
         key,
         keyToIndex: getKeyToIndex(newOrder),
         toIndex
-      });
+      };
+      if (IS_WEB) context.value.lastOrderChange = change;
+      onOrderChange(change);
     },
-    [indexToKey, onOrderChange, haptics]
+    [context, indexToKey, onOrderChange, haptics]
   );
 
   return {
