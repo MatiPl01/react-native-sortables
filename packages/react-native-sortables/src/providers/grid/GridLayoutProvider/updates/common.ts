@@ -94,8 +94,7 @@ export const createGridStrategy =
 
     return ({ activeIndex, dimensions, position }) => {
       'worklet';
-      // Item sizes changed during the drag and the auto offset is not applied
-      // yet, so offsets may not match the items on screen
+      // Wait until the positions reflect the new sizes before reordering.
       if (
         additionalCrossOffset?.value === null &&
         dragStartCrossSizes.value !== crossSizes.value

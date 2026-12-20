@@ -173,12 +173,13 @@ describe('DragProvider', () => {
       expect(common.itemCurrentPositions.value.a?.value).toEqual(
         common.activeItemPosition.value
       );
-      expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(target);
+      const origin = drag.triggerOriginPosition.value;
+      expect(origin?.y).toBeCloseTo(target);
       expect(common.activeItemDimensions.value?.height).toBe(40);
       expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(60 * ratio);
       advance(400);
       expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - 40 * ratio);
-      expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(target);
+      expect(drag.triggerOriginPosition.value).toBe(origin);
     }
   );
 
