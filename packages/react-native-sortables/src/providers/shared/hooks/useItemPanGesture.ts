@@ -2,14 +2,15 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import { useCommonValuesContext } from '../CommonValuesProvider';
+import { scheduleDragEnd } from '../dragEnd';
 import { useDragContext } from '../DragProvider';
-import afterReorder from './afterReorder';
 
 export default function useItemPanGesture(
   key: string,
   activationAnimationProgress: SharedValue<number>
 ) {
-  const { activeItemBroughtToFront, activeItemKey } = useCommonValuesContext();
+  const { activeItemBroughtToFront: hasDragged, activeItemKey } =
+    useCommonValuesContext();
   const {
     handleDragEnd,
     handleTouchesMove,
@@ -47,15 +48,11 @@ export default function useItemPanGesture(
           return;
         }
 
-        afterReorder(
-          () => {
-            if (activeItemKey.value !== key) return;
-            handleDragEnd(key, activationAnimationProgress);
-            control.end();
-          },
-          activeItemBroughtToFront,
-          triggerOriginPosition
-        );
+        scheduleDragEnd(hasDragged, triggerOriginPosition, () => {
+          if (activeItemKey.value !== key) return;
+          handleDragEnd(key, activationAnimationProgress);
+          control.end();
+        });
       }
     },
     [
@@ -64,7 +61,7 @@ export default function useItemPanGesture(
       handleTouchesMove,
       key,
       activationAnimationProgress,
-      activeItemBroughtToFront,
+      hasDragged,
       activeItemKey,
       triggerOriginPosition
     ]

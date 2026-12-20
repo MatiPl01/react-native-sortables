@@ -7,6 +7,7 @@ import Animated, {
 
 import { EMPTY_OBJECT, IS_WEB } from '../../constants';
 import { DebugOutlet } from '../../debug';
+import { usePreventScrollDuringDrag } from '../../integrations/gesture-handler';
 import type { AnimatedStyleProp } from '../../integrations/reanimated';
 import { useCommonValuesContext, useItemsContext } from '../../providers';
 import type {
@@ -18,7 +19,6 @@ import AnimatedOnLayoutView from './AnimatedOnLayoutView';
 import type { DraggableViewProps } from './DraggableView';
 import { DraggableView } from './DraggableView';
 import DropIndicator from './DropIndicator';
-import { usePreventScrollDuringDrag } from './SortableGestureDetector';
 
 export type SortableContainerProps = DropIndicatorSettings &
   Pick<DraggableViewProps, 'itemEntering' | 'itemExiting'> & {

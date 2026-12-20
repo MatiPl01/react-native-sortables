@@ -8,11 +8,11 @@ import type {
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import type { ManualGestureCallbacks } from '../../../integrations/gesture-handler/types';
 import { useCommonValuesContext } from '../CommonValuesProvider';
+import * as dragEnd from '../dragEnd';
 import { useDragContext } from '../DragProvider';
-import * as reorder from './afterReorder';
 import useItemPanGesture from './useItemPanGesture';
 
-const web = jest.requireActual<typeof reorder>('./afterReorder.ts');
+const web = jest.requireActual<typeof dragEnd>('../dragEnd.ts');
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -84,7 +84,9 @@ const setup = (pickUpKey?: string, dragged = false) => {
 };
 
 function releaseWebItem(dragged = true) {
-  jest.spyOn(reorder, 'default').mockImplementation(web.default);
+  jest
+    .spyOn(dragEnd, 'scheduleDragEnd')
+    .mockImplementation(web.scheduleDragEnd);
   const gesture = setup(KEY, dragged);
   const { callbacks, control } = gesture;
   callbacks.onTouchesDown(EVENT, control);
