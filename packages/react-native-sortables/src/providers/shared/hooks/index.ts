@@ -1,3 +1,4 @@
+export { default as useAutoOffsetAdjustmentContext } from './useAutoOffsetAdjustmentContext';
 export { default as useDebugBoundingBox } from './useDebugBoundingBox';
 export { default as useItemDecoration } from './useItemDecoration';
 export { default as useItemDimensions } from './useItemDimensions';

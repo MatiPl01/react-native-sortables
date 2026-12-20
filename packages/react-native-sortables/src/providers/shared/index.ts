@@ -1,4 +1,3 @@
-export { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
 export { useAutoScrollContext } from './AutoScrollProvider';
 export {
   CommonValuesContext,
