@@ -16,6 +16,7 @@ import type {
   SortStrategyFactory
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
+import * as collapseItem from '../grid/collapseItem';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
 import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
@@ -331,6 +332,17 @@ describe('DragProvider', () => {
     'drops without extra React commits (web: $web, duration: $duration)',
     async ({ duration, reads, web }) => {
       mockIsWeb = web;
+      if (web) {
+        const browser = jest.requireActual<typeof collapseItem>(
+          '../grid/collapseItem.ts'
+        );
+        jest
+          .spyOn(collapseItem, 'useCollapseMeasurements')
+          .mockImplementation(browser.useCollapseMeasurements);
+        jest
+          .spyOn(collapseItem, 'useCollapseItemRef')
+          .mockImplementation(browser.useCollapseItemRef);
+      }
       const commits = jest.fn();
       const readHeight = jest.fn((height: string) =>
         height === 'auto' ? 135 : 60

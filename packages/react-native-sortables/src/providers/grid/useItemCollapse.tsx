@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { StyleSheet, type View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   type AnimatableValue,
   type SharedValue,
@@ -9,7 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import AnimatedOnLayoutView from '../../components/shared/AnimatedOnLayoutView';
-import { IS_WEB } from '../../constants';
 import type {
   CommonValuesContextType,
   Dimension,
@@ -18,10 +17,16 @@ import type {
 } from '../../types';
 import { GridLayoutPhase } from '../../types';
 import { error, resolveDimension } from '../../utils';
-import { useCommonValuesContext, useMeasurementsContext } from '../shared';
+import { useCommonValuesContext } from '../shared';
+import {
+  styles,
+  useCollapseItemRef,
+  useCollapseMeasurements
+} from './collapseItem';
 
 type Collapse = {
   dimension: Dimension;
+  measurements: ReturnType<typeof useCollapseMeasurements>;
   resizingSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
   size: number;
@@ -53,22 +58,13 @@ function CollapsibleItem({
   itemKey,
   onLayout,
   style,
-  views,
   ...props
 }: ItemContentProps & {
   collapse: Collapse;
   itemKey: string;
-  views?: Map<string, HTMLElement>;
 }) {
   const horizontal = collapse.dimension === 'width';
-  const register = useCallback(
-    (view: null | View) => {
-      if (view) views?.set(itemKey, view as unknown as HTMLElement);
-      else views?.delete(itemKey);
-    },
-    [itemKey, views]
-  );
-
+  const itemRef = useCollapseItemRef(collapse.measurements, itemKey);
   const { dimension, progress, resizingSizes, size } = collapse;
   const resize = useAnimatedStyle(() => {
     const expanded = resolveDimension(resizingSizes.value, itemKey);
@@ -88,7 +84,7 @@ function CollapsibleItem({
   return (
     <Animated.View
       {...props}
-      ref={views && onLayout ? register : undefined}
+      ref={onLayout ? itemRef : undefined}
       style={[horizontal && styles.row, style, resize]}>
       {children}
       {onLayout && (
@@ -100,35 +96,6 @@ function CollapsibleItem({
       )}
     </Animated.View>
   );
-}
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
-});
-
-function useWebMeasurements(dimension: Dimension) {
-  const { handleItemMeasurement } = useMeasurementsContext();
-  return useMemo(() => {
-    if (!IS_WEB) return;
-    const views = new Map<string, HTMLElement>();
-    const measureItems = () => {
-      // Batch the writes so the browser only needs one layout before paint.
-      const lengths = new Map<HTMLElement, string>();
-      try {
-        for (const view of views.values()) {
-          lengths.set(view, view.style[dimension]);
-          view.style[dimension] = 'auto';
-        }
-        for (const [key, view] of views) {
-          const { offsetHeight: height, offsetWidth: width } = view;
-          if (height && width) handleItemMeasurement(key, { height, width });
-        }
-      } finally {
-        for (const [view, length] of lengths) view.style[dimension] = length;
-      }
-    };
-    return { measureItems, views };
-  }, [dimension, handleItemMeasurement]);
 }
 
 export default function useItemCollapse(
@@ -158,7 +125,7 @@ export default function useItemCollapse(
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
-  const measurements = useWebMeasurements(dimension);
+  const measurements = useCollapseMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
@@ -214,16 +181,17 @@ export default function useItemCollapse(
   );
 
   const itemValues = useMemo<CommonValuesContextType>(() => {
-    const collapse: Collapse = { dimension, progress, resizingSizes, size };
+    const collapse: Collapse = {
+      dimension,
+      measurements,
+      progress,
+      resizingSizes,
+      size
+    };
     return {
       ...common,
       renderItemContent: (itemKey, props) => (
-        <CollapsibleItem
-          {...props}
-          collapse={collapse}
-          itemKey={itemKey}
-          views={measurements?.views}
-        />
+        <CollapsibleItem {...props} collapse={collapse} itemKey={itemKey} />
       ),
       [sizeKey]: layoutSizes,
       withResizeTiming(target) {
@@ -246,5 +214,5 @@ export default function useItemCollapse(
     sizeKey
   ]);
 
-  return { grab, itemValues, measureItems: measurements?.measureItems };
+  return { grab, itemValues, measureItems: measurements.measureItems };
 }
