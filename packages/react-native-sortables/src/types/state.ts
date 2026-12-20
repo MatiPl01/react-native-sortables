@@ -4,6 +4,12 @@ export enum DragActivationState {
   ACTIVE = 'ACTIVE'
 }
 
+export enum GridLayoutPhase {
+  NORMAL,
+  RESIZING,
+  RESETTING
+}
+
 export enum LayerState {
   IDLE = 0,
   INTERMEDIATE = 1,

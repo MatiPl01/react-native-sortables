@@ -249,27 +249,30 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
-  it('keeps neighboring cards in sync with a longer resize in both directions', () => {
-    renderGrid({ collapseAnimationDuration: 700 });
-    const activation = startDrag('a', 10);
-    moveTo(20);
-    const second = common.itemCurrentPositions.value.b!;
-    const check = () => {
-      const fraction = adjustment!.grab.progress.value;
-      expect(fraction).toBeGreaterThan(0);
-      expect(fraction).toBeLessThan(1);
-      expect(second.value?.y).toBeCloseTo(EXPANDED - 30 * fraction, 0);
-    };
-    advance(300);
-    check();
-    advance(400);
-    expect(second.value?.y).toBe(70);
-    act(() => drag.handleDragEnd('a', activation));
-    advance(670);
-    check();
-    advance(450);
-    expect(second.value?.y).toBe(EXPANDED);
-  });
+  it.each([false, true])(
+    'keeps neighboring cards in sync during collapse and expansion (scrollable: %s)',
+    scrollable => {
+      renderGrid({ collapseAnimationDuration: 700, scrollable });
+      const activation = startDrag('a', 10);
+      moveTo(20);
+      const second = common.itemCurrentPositions.value.b!;
+      const check = () => {
+        const fraction = adjustment!.grab.progress.value;
+        expect(fraction).toBeGreaterThan(0);
+        expect(fraction).toBeLessThan(1);
+        expect(second.value?.y).toBeCloseTo(EXPANDED - 30 * fraction, 0);
+      };
+      advance(300);
+      check();
+      advance(400);
+      expect(second.value?.y).toBe(70);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(670);
+      check();
+      advance(450);
+      expect(second.value?.y).toBe(EXPANDED);
+    }
+  );
 
   it('still animates reorders after an instant collapse', () => {
     renderGrid({ collapseAnimationDuration: 0 });

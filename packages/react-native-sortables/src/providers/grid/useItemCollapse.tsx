@@ -16,6 +16,7 @@ import type {
   ItemContentProps,
   ItemSizes
 } from '../../types';
+import { GridLayoutPhase } from '../../types';
 import { error, resolveDimension } from '../../utils';
 import { useCommonValuesContext, useMeasurementsContext } from '../shared';
 
@@ -133,7 +134,7 @@ function useWebMeasurements(dimension: Dimension) {
 export default function useItemCollapse(
   size: number,
   duration: number,
-  context: Pick<SharedValue<{ resizing: boolean }>, 'value'>
+  context: Pick<SharedValue<{ phase: GridLayoutPhase }>, 'value'>
 ) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
@@ -227,7 +228,9 @@ export default function useItemCollapse(
       [sizeKey]: layoutSizes,
       withResizeTiming(target) {
         'worklet';
-        return context.value.resizing ? resize(target) : withTiming(target);
+        return context.value.phase === GridLayoutPhase.RESIZING
+          ? resize(target)
+          : withTiming(target);
       }
     };
   }, [
