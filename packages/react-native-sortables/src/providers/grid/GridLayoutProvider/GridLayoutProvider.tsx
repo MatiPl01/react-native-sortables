@@ -2,7 +2,7 @@ import { type PropsWithChildren, useCallback, useRef } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAnimatedReaction } from 'react-native-reanimated';
 
-import { IS_ANDROID, IS_WEB } from '../../../constants';
+import { IS_WEB } from '../../../constants';
 import { useDebugContext } from '../../../debug';
 import {
   setAnimatedTimeout,
@@ -187,26 +187,17 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
       }
 
       const { scrollAdjustment } = adaptedProps;
-      const previous = itemLayoutPositions.value;
-      const positions = reconcilePositions(previous, layout.itemPositions);
+      itemLayoutPositions.value = reconcilePositions(
+        itemLayoutPositions.value,
+        layout.itemPositions
+      );
 
-      // Android applies the scroll before the next transform update. On iOS
-      // the new transforms are already visible when the next frame starts.
-      if (IS_ANDROID && scrollAdjustment !== undefined) {
-        scrollBy?.(scrollAdjustment, false);
-        requestAnimationFrame(() => {
-          if (itemLayoutPositions.value === previous) {
-            itemLayoutPositions.value = positions;
-          }
-        });
-      } else {
-        itemLayoutPositions.value = positions;
-        if (scrollAdjustment !== undefined) {
-          const scheduleScroll = IS_WEB
-            ? setAnimatedTimeout
-            : requestAnimationFrame;
-          scheduleScroll(() => scrollBy?.(scrollAdjustment, false));
-        }
+      if (scrollAdjustment !== undefined) {
+        // Scroll once the compensating item positions can appear on screen.
+        const scheduleScroll = IS_WEB
+          ? setAnimatedTimeout
+          : requestAnimationFrame;
+        scheduleScroll(() => scrollBy?.(scrollAdjustment, false));
       }
 
       // Update controlled container dimensions
