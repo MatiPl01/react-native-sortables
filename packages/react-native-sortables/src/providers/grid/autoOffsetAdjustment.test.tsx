@@ -455,7 +455,8 @@ describe('Sortable.Grid collapseSize', () => {
       expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(shift);
       if (!pickup) {
         advance(80);
-        const height = adjustment!.grabDimensions.value!.height;
+        const positions = common.itemCurrentPositions.value;
+        const height = positions.c!.value!.y - positions.b!.value!.y;
         const fraction = (EXPANDED - height) / (EXPANDED - COLLAPSED);
         expect(fraction).toBeGreaterThan(0);
         expect(fraction).toBeLessThan(1);
