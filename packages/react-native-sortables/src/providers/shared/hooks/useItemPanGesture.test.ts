@@ -7,12 +7,12 @@ import type {
 } from '../../../integrations/gesture-handler';
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import type { ManualGestureCallbacks } from '../../../integrations/gesture-handler/types';
+import * as dragEnd from '../../../utils/dragEnd';
 import { useCommonValuesContext } from '../CommonValuesProvider';
-import * as dragEnd from '../dragEnd';
 import { useDragContext } from '../DragProvider';
 import useItemPanGesture from './useItemPanGesture';
 
-const web = jest.requireActual<typeof dragEnd>('../dragEnd.ts');
+const web = jest.requireActual<typeof dragEnd>('../../../utils/dragEnd.ts');
 
 afterEach(() => {
   jest.restoreAllMocks();

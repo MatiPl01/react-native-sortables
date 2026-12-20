@@ -1,6 +1,6 @@
 import type { SharedValue } from 'react-native-reanimated';
 
-import type { Vector } from '../../types';
+import type { Vector } from '../types';
 
 export function scheduleDragEnd(
   _hasDragged: SharedValue<boolean>,

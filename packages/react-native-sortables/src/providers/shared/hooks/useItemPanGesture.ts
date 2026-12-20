@@ -1,8 +1,8 @@
 import type { SharedValue } from 'react-native-reanimated';
 
 import { useDragGesture } from '../../../integrations/gesture-handler';
+import { scheduleDragEnd } from '../../../utils';
 import { useCommonValuesContext } from '../CommonValuesProvider';
-import { scheduleDragEnd } from '../dragEnd';
 import { useDragContext } from '../DragProvider';
 
 export default function useItemPanGesture(
