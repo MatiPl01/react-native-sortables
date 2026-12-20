@@ -65,6 +65,20 @@ const useCapturingStrategy: SortStrategyFactory = () => {
 
 const noop = jest.fn();
 
+function mockViewport(height: number, gridStart: number) {
+  jest.mocked(measure).mockImplementation(ref => ({
+    height,
+    pageX: 0,
+    pageY:
+      (ref as unknown) === scrollableRef
+        ? 0
+        : gridStart - mockScrollOffset.value,
+    width: 300,
+    x: 0,
+    y: 0
+  }));
+}
+
 const touchEvent = (absoluteY: number, absoluteX = 10) =>
   ({
     allTouches: [{ absoluteX, absoluteY, id: 0, x: 10, y: 10 }]
@@ -142,6 +156,8 @@ function startDrag(key: string, absoluteY: number) {
 
 function dragAndDrop(key: string) {
   const progress = startDrag(key, 10);
+  moveTo(18);
+  expect(common.activeItemBroughtToFront.value).toBe(true);
   act(() => {
     drag.handleDragEnd(key, progress);
   });
@@ -327,14 +343,7 @@ describe('Sortable.Grid collapseSize', () => {
       act(() => drag.handleDragEnd('a', progress));
 
       // The expanded card ends exactly at the viewport edge.
-      jest.mocked(measure).mockImplementation(ref => ({
-        height: 180,
-        pageX: 0,
-        pageY: (ref as unknown) === scrollableRef ? 0 : 80,
-        width: 300,
-        x: 0,
-        y: 0
-      }));
+      mockViewport(180, 80);
       jest.mocked(scrollTo).mockClear();
       advance(900);
       if (expected) {
@@ -386,17 +395,7 @@ describe('Sortable.Grid collapseSize', () => {
     const gridStart = 70;
     const overscroll: [number, number] = [15, 25];
     mockScrollOffset.value = 100;
-    jest.mocked(measure).mockImplementation(ref => ({
-      height: viewport,
-      pageX: 0,
-      pageY:
-        (ref as unknown) === scrollableRef
-          ? 0
-          : gridStart - mockScrollOffset.value,
-      width: 300,
-      x: 0,
-      y: 0
-    }));
+    mockViewport(viewport, gridStart);
     renderGrid({
       autoScrollMaxOverscroll: overscroll,
       collapseSize: COLLAPSED,
@@ -458,7 +457,7 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it('keeps sorting enabled when items are resized after drags with no size change', () => {
-    renderGrid();
+    renderGrid({ collapseSize: 120 });
     dragAndDrop('a');
     dragAndDrop('a');
 
@@ -558,6 +557,22 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
+  it('keeps the active card in place if the reverse index lags during a resize', () => {
+    renderGrid();
+    startDrag('b', 110);
+    moveTo(120);
+    const before = common.itemLayoutPositions.value.b?.y;
+    act(() => {
+      common.keyToIndex.value = { a: 1, b: 0, c: 2, d: 3 };
+      measurements.handleItemMeasurement('a', {
+        height: COLLAPSED,
+        width: 300
+      });
+    });
+    advance(100);
+    expect(common.itemLayoutPositions.value.b?.y).toBe(before);
+  });
+
   it.each(['ios', 'android'])(
     'aligns the scroll with the first shifted frame on %s',
     platform => {
@@ -609,7 +624,7 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
   });
 
-  it('shrinks the container when an item is removed right after the release', () => {
+  it('shrinks the container when a card is removed after a stationary hold', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('d', 310);
     act(() => {
@@ -620,6 +635,24 @@ describe('Sortable.Grid collapseSize', () => {
     advance(50);
 
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
+  });
+
+  it('restores the grid without scrolling to a card removed on release', () => {
+    const { rerender } = renderGrid({ scrollable: true });
+    const progress = startDrag('d', 310);
+    moveTo(318);
+    expect(common.sortLocked.value).toBe(true);
+    act(() => drag.handleDragEnd('d', progress));
+    jest.mocked(scrollTo).mockClear();
+
+    rerender(
+      <Grid collapseSize={COLLAPSED} keys={KEYS.slice(0, 3)} scrollable />
+    );
+    advance(900);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(common.containerHeight.value).toBe(3 * EXPANDED);
+    expect(common.sortLocked.value).toBe(false);
   });
 
   it('shrinks the container when a reorder during the drag makes the grid shorter', () => {

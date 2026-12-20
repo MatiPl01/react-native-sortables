@@ -39,6 +39,10 @@ jest.mock('../../constants/platform', () => ({
   }
 }));
 
+afterEach(() => {
+  mockIsWeb = false;
+});
+
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
@@ -375,6 +379,23 @@ describe('DragProvider', () => {
     expect(common.sortLocked.value).toBe(false);
   });
 
+  it('keeps a smaller card at its natural size while its neighbours collapse', () => {
+    const grid = renderGrid({ collapseSize: 60 });
+    act(() =>
+      measurements.handleItemMeasurement('a', { height: 35, width: 100 })
+    );
+    advance(200);
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 60 });
+    expect(common.activeItemDimensions.value?.height).toBe(35);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(common.itemHeights.value).toEqual({ a: 35, b: 100, c: 100 });
+  });
+
   it('can remove and re-enable the cap between drags', () => {
     const { rerender } = renderGrid({ collapseSize: 60 });
     const checkDrag = (height: number) => {
@@ -514,9 +535,9 @@ describe('DragProvider', () => {
       drag.handleDragEnd('b', progress);
     });
     advance(900);
-    mockIsWeb = false;
     expect(onDragEnd).toHaveBeenCalledWith(
       expect.objectContaining({
+        data: ['b', 'a', 'c'],
         indexToKey: ['b', 'a', 'c'],
         keyToIndex: { a: 1, b: 0, c: 2 },
         toIndex: 0
