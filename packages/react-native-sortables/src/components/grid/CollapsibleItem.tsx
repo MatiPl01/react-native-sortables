@@ -36,44 +36,24 @@ export default function CollapsibleItem({
     };
   });
 
+  // The card changes size every frame. Keep onLayout at its natural size until expansion ends.
+  const measurementStyle = useAnimatedStyle(() => ({
+    [dimension]: resolveDimension(expandedSizes.value, itemKey) ?? 'auto'
+  }));
+
   return (
     <Animated.View
       {...props}
       style={[dimension === 'width' && styles.row, style, resizeStyle]}>
       {children}
       {onLayout && (
-        <ItemMeasurement
-          dimension={dimension}
-          expandedSizes={expandedSizes}
-          itemKey={itemKey}
+        <AnimatedOnLayoutView
+          pointerEvents='none'
+          style={[StyleSheet.absoluteFill, measurementStyle]}
           onLayout={onLayout}
         />
       )}
     </Animated.View>
-  );
-}
-
-// Follow the card at rest, but hold its natural size while it animates.
-// Listening on the resizing view would send every frame through onLayout.
-function ItemMeasurement({
-  dimension,
-  expandedSizes,
-  itemKey,
-  onLayout
-}: Pick<
-  CollapsibleItemProps,
-  'dimension' | 'expandedSizes' | 'itemKey' | 'onLayout'
->) {
-  const measurementStyle = useAnimatedStyle(() => ({
-    [dimension]: resolveDimension(expandedSizes.value, itemKey) ?? 'auto'
-  }));
-
-  return (
-    <AnimatedOnLayoutView
-      pointerEvents='none'
-      style={[StyleSheet.absoluteFill, measurementStyle]}
-      onLayout={onLayout}
-    />
   );
 }
 

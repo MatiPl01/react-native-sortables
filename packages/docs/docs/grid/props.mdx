@@ -147,60 +147,9 @@ Gap between columns in the grid.
 
 ---
 
-### collapseSize
-
-Set a positive number to cap each item's height in a vertical grid or width in a [horizontal grid](#rows) during a drag. Smaller items keep their size. Omit this prop to leave item sizes unchanged.
-
-Give your card's root view `flexShrink: 1` so its contents can reflow as the card shrinks. By default, items shrink when the [drag starts](#dragactivationdistance). Set [collapseOnPickup](#collapseonpickup) to shrink them earlier. They expand once the [drop animation](#dropanimationduration) finishes.
-
-| type     | default     | required |
-| -------- | ----------- | -------- |
-| `number` | `undefined` | NO       |
-
-With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item. The grid adjusts the scroll position on release when you provide a [scrollableRef](#scrollableref).
-
-A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
-
-To migrate from manual resizing, replace `autoAdjustOffsetDuringDrag`, `autoAdjustOffsetResetTimeout` and the callbacks that resize your cards with `collapseSize`. All cards share the same limit.
-
----
-
-### collapseAnimationDuration
-
-Duration in milliseconds of each resize when [`collapseSize`](#collapsesize) is set. Use a non-negative number. Set it to `0` to shrink and expand instantly, including the movement of neighboring cards into place.
-
-This leaves [pickup](#activationanimationduration), reordering and [drop](#dropanimationduration) animations unchanged. Expansion starts after the drop finishes.
-
-| type     | default | required |
-| -------- | ------- | -------- |
-| `number` | 300     | NO       |
-
----
-
-### collapseOnPickup
-
-With [collapseSize](#collapsesize) set, start shrinking items as soon as the [pickup delay](#dragactivationdelay) expires, even if the pointer stays still.
-
-```tsx
-<Sortable.Grid
-  data={data}
-  renderItem={renderItem}
-  collapseSize={60}
-  collapseOnPickup
-/>
-```
-
-[dragActivationDistance](#dragactivationdistance) still controls when dragging starts. With the default distance, releasing without moving restores the items without reordering or firing drag callbacks. Set the distance to `0` if you also want a stationary hold to start a drag.
-
-| type      | default | required |
-| --------- | ------- | -------- |
-| `boolean` | `false` | NO       |
-
----
-
 ### dimensionsAnimationType
 
-Controls how the grid animates changes to its **container** dimensions. [Collapsible items](#collapsesize) animate even with the default `'none'`.
+Whether and how to animate container dimensions changes.
 
 | type                              | default  | required |
 | --------------------------------- | -------- | -------- |
@@ -568,6 +517,32 @@ Use this prop to **disable** auto scroll instead of removing the `scrollableRef`
 
 ---
 
+### autoAdjustOffsetDuringDrag
+
+Enable this when your code resizes items during a drag. The grid follows the measured size and adjusts the scroll offset on release when you provide a [scrollableRef](#scrollableref).
+
+With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item.
+
+A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
+
+| type      | default | required |
+| --------- | ------- | -------- |
+| `boolean` | false   | NO       |
+
+---
+
+### autoAdjustOffsetResetTimeout
+
+Timeout in milliseconds to wait for layout updates after the active item is released.
+
+React state updates happen asynchronously after the drag end callback fires. During this period the released item must still be treated as active to prevent content jumps.
+
+| type     | default | required |
+| -------- | ------- | -------- |
+| `number` | 1000    | NO       |
+
+---
+
 ### autoAdjustOffsetScrollPadding
 
 Padding used when adjusting the scroll offset after the active item is released, keeping the released item visible with some distance from the container edges.
@@ -579,7 +554,7 @@ You can provide a **single number**, which will be used for both edges or an arr
 | `[number, number] \| null \| number` | 25      | NO       |
 
 :::info
-Requires [`scrollableRef`](#scrollableref) and [`collapseSize`](#collapsesize).
+Takes effect only when `autoAdjustOffsetDuringDrag` is `true` and the `scrollableRef` prop is provided.
 :::
 
 ---
