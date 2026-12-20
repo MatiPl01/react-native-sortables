@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { makeMutable } from 'react-native-reanimated';
 
+import * as platform from '../../../constants/platform';
 import type {
   GestureTouchEvent,
   ManualGestureControl
@@ -11,16 +12,8 @@ import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
 import useItemPanGesture from './useItemPanGesture';
 
-let mockIsWeb = false;
-jest.mock('../../../constants/platform', () => ({
-  ...jest.requireActual<object>('../../../constants/platform'),
-  get IS_WEB() {
-    return mockIsWeb;
-  }
-}));
-
 afterEach(() => {
-  mockIsWeb = false;
+  jest.restoreAllMocks();
 });
 
 jest.mock('../../../integrations/gesture-handler', () => ({
@@ -42,7 +35,7 @@ const EVENT = { allTouches: [] } as unknown as GestureTouchEvent;
 // Stands in for the DragProvider: `handleTouchStart` optionally picks the item
 // up the way the activation timeout does, and `handleDragEnd` clears the active
 // key the way the real one does.
-const setup = (pickUpKey?: string) => {
+const setup = (pickUpKey?: string, dragged = false) => {
   const activeItemKey = makeMutable<null | string>(null);
   const control: ManualGestureControl = {
     activate: jest.fn(),
@@ -59,9 +52,9 @@ const setup = (pickUpKey?: string) => {
     }
   );
 
-  const activeItemBroughtToFront = makeMutable(false);
+  const triggerOriginPosition = makeMutable({ x: 0, y: 0 });
   mockedUseCommonValuesContext.mockReturnValue({
-    activeItemBroughtToFront,
+    activeItemBroughtToFront: makeMutable(dragged),
     activeItemKey
   });
   mockedUseDragContext.mockReturnValue({
@@ -69,7 +62,8 @@ const setup = (pickUpKey?: string) => {
       activeItemKey.value = null;
     }),
     handleTouchesMove: jest.fn(),
-    handleTouchStart
+    handleTouchStart,
+    triggerOriginPosition
   });
 
   renderHook(() => useItemPanGesture(KEY, makeMutable(0)));
@@ -79,37 +73,43 @@ const setup = (pickUpKey?: string) => {
   ];
 
   return {
-    activeItemBroughtToFront,
     activeItemKey,
     callbacks,
     control,
-    handleTouchStart
+    handleTouchStart,
+    triggerOriginPosition
   };
 };
 
-it('waits for the final web move before finishing a drag', () => {
-  mockIsWeb = true;
-  const { activeItemBroughtToFront, activeItemKey, callbacks, control } =
-    setup(KEY);
+function releaseWebDrag() {
+  jest.replaceProperty(platform, 'IS_WEB', true);
+  const gesture = setup(KEY, true);
+  const { callbacks, control } = gesture;
   callbacks.onTouchesDown(EVENT, control);
-  activeItemBroughtToFront.value = true;
   callbacks.onTouchesUp(EVENT, control);
+  return gesture;
+}
 
-  expect(activeItemKey.value).toBe(KEY);
+it('ends a web drag on the next frame when the position has settled', () => {
+  const { control } = releaseWebDrag();
   expect(control.end).not.toHaveBeenCalled();
-  jest.advanceTimersByTime(20);
-  expect(activeItemKey.value).toBeNull();
+  jest.runOnlyPendingTimers();
+  expect(control.end).toHaveBeenCalledTimes(1);
+});
+
+it('lets sorting catch up when the last move lands in the release frame', () => {
+  const { control, triggerOriginPosition } = releaseWebDrag();
+  triggerOriginPosition.value = { x: 10, y: 20 };
+  jest.runOnlyPendingTimers();
+  expect(control.end).not.toHaveBeenCalled();
+  jest.runOnlyPendingTimers();
   expect(control.end).toHaveBeenCalledTimes(1);
 });
 
 it('ignores a queued web release after cancellation', () => {
-  mockIsWeb = true;
-  const { activeItemBroughtToFront, callbacks, control } = setup(KEY);
-  callbacks.onTouchesDown(EVENT, control);
-  activeItemBroughtToFront.value = true;
-  callbacks.onTouchesUp(EVENT, control);
+  const { callbacks, control } = releaseWebDrag();
   callbacks.onTouchesCancelled(EVENT, control);
-  jest.advanceTimersByTime(20);
+  jest.runAllTimers();
   expect(control.fail).toHaveBeenCalledTimes(1);
   expect(control.end).not.toHaveBeenCalled();
 });
@@ -128,8 +128,16 @@ it('fails the drag gesture on touch up when the item was never picked up', () =>
   expect(control.end).not.toHaveBeenCalled();
 });
 
-it('ends the drag gesture on touch up when the item was picked up', () => {
+it('ends a stationary web pickup immediately', () => {
+  jest.replaceProperty(platform, 'IS_WEB', true);
   const { callbacks, control } = setup(KEY);
+  callbacks.onTouchesDown(EVENT, control);
+  callbacks.onTouchesUp(EVENT, control);
+  expect(control.end).toHaveBeenCalledTimes(1);
+});
+
+it('ends a native drag immediately', () => {
+  const { callbacks, control } = setup(KEY, true);
 
   callbacks.onTouchesDown(EVENT, control);
   callbacks.onTouchesUp(EVENT, control);

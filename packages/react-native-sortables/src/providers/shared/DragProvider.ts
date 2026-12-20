@@ -22,6 +22,7 @@ import type {
   Dimensions,
   DragContextType,
   DragStartParams,
+  OrderChangeParams,
   OverDrag,
   ReorderTriggerOrigin,
   SortableCallbacks,
@@ -50,6 +51,7 @@ type StateContextType = {
     position: Vector;
   };
   dragStartIndex: number;
+  lastOrderChange?: OrderChangeParams;
   pendingDragStart: DragStartParams | null;
   dropTimeoutId: number;
   activationTimeoutId: number;
@@ -570,13 +572,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       }
 
       const fromIndex = ctx.dragStartIndex;
-      // A web drop can land in the same frame as the order change, before
-      // the derived reverse lookup has caught up.
+      // On web the derived indices can still be one frame behind the last reorder.
       const order = indexToKey.value;
-      const indices = keyToIndex.value;
-      const finalIndices =
-        IS_WEB && order[indices[key]!] !== key ? getKeyToIndex(order) : indices;
-      const toIndex = finalIndices[key]!;
+      const indices =
+        ctx.lastOrderChange?.indexToKey === order
+          ? ctx.lastOrderChange.keyToIndex
+          : keyToIndex.value;
+      const toIndex = indices[key]!;
+      ctx.lastOrderChange = undefined;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -605,7 +608,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           fromIndex,
           indexToKey: order,
           key,
-          keyToIndex: finalIndices,
+          keyToIndex: indices,
           toIndex
         });
       }
@@ -669,15 +672,17 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       indexToKey.value = newOrder;
       haptics.light();
 
-      onOrderChange({
+      const change = {
         fromIndex,
         indexToKey: indexToKey.value,
         key,
         keyToIndex: getKeyToIndex(newOrder),
         toIndex
-      });
+      };
+      if (IS_WEB) context.value.lastOrderChange = change;
+      onOrderChange(change);
     },
-    [indexToKey, onOrderChange, haptics]
+    [context, indexToKey, onOrderChange, haptics]
   );
 
   return {

@@ -10,8 +10,12 @@ export default function useItemPanGesture(
   activationAnimationProgress: SharedValue<number>
 ) {
   const { activeItemBroughtToFront, activeItemKey } = useCommonValuesContext();
-  const { handleDragEnd, handleTouchesMove, handleTouchStart } =
-    useDragContext();
+  const {
+    handleDragEnd,
+    handleTouchesMove,
+    handleTouchStart,
+    triggerOriginPosition
+  } = useDragContext();
 
   return useDragGesture(
     {
@@ -37,13 +41,18 @@ export default function useItemPanGesture(
       onTouchesUp: (_event, control) => {
         'worklet';
         const wasPickedUp = activeItemKey.value === key;
-        // On web the last move can still be queued for the next frame.
-        // Ending the gesture also sends a cancellation, so defer both calls.
         if (IS_WEB && wasPickedUp && activeItemBroughtToFront.value) {
-          requestAnimationFrame(() => {
+          const origin = triggerOriginPosition.value;
+          const finish = () => {
             if (activeItemKey.value !== key) return;
             handleDragEnd(key, activationAnimationProgress);
             control.end();
+          };
+
+          // On web, the final position and its reorder can land in successive frames.
+          requestAnimationFrame(() => {
+            if (origin === triggerOriginPosition.value) finish();
+            else requestAnimationFrame(finish);
           });
           return;
         }
@@ -68,7 +77,8 @@ export default function useItemPanGesture(
       key,
       activationAnimationProgress,
       activeItemBroughtToFront,
-      activeItemKey
+      activeItemKey,
+      triggerOriginPosition
     ]
   );
 }

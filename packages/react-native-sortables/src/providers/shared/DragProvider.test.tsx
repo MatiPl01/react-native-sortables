@@ -34,6 +34,10 @@ jest.mock('../../constants/platform', () => ({
   }
 }));
 
+afterEach(() => {
+  mockIsWeb = false;
+});
+
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
@@ -257,9 +261,9 @@ describe('DragProvider', () => {
       drag.handleDragEnd('b', progress);
     });
     advance(900);
-    mockIsWeb = false;
     expect(onDragEnd).toHaveBeenCalledWith(
       expect.objectContaining({
+        data: ['b', 'a', 'c'],
         indexToKey: ['b', 'a', 'c'],
         keyToIndex: { a: 1, b: 0, c: 2 },
         toIndex: 0
