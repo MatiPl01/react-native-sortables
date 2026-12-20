@@ -1,10 +1,10 @@
-export { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
 export { useAutoScrollContext } from './AutoScrollProvider';
 export {
   CommonValuesContext,
   useCommonValuesContext
 } from './CommonValuesProvider';
 export { useCustomHandleContext } from './CustomHandleProvider';
+export { useDragOffsetContext } from './DragOffsetContext';
 export { useDragContext } from './DragProvider';
 export * from './hooks';
 export { ItemContextProvider, useItemContext } from './ItemContextProvider';

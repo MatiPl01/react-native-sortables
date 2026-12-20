@@ -113,10 +113,14 @@ function renderGrid(props: GridProps = {}, onRender?: () => void) {
   return view;
 }
 
-function itemStyle(grid: ReturnType<typeof renderGrid>, key: string) {
+function itemContent(grid: ReturnType<typeof renderGrid>, key: string) {
   let view = grid.getByTestId(key).parent;
   while (view && !view.props.jestAnimatedStyle) view = view.parent;
-  const style = view?.props.jestAnimatedStyle as
+  return view!;
+}
+
+function itemStyle(grid: ReturnType<typeof renderGrid>, key: string) {
+  const style = itemContent(grid, key).props.jestAnimatedStyle as
     | undefined
     | { value: ViewStyle };
   return style?.value;
@@ -528,6 +532,29 @@ describe('DragProvider', () => {
     });
     expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height / 10);
     expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(26);
+  });
+
+  it('keeps the natural measurement separate from the animated content', () => {
+    const grid = renderGrid({ collapseSize: 40 });
+    const content = itemContent(grid, 'a');
+    const measurement = content.find(
+      view => typeof view.type === 'string' && !!view.props.onLayout
+    );
+    const measuredHeight = () =>
+      (measurement.props.jestAnimatedStyle as { value: ViewStyle }).value
+        .height;
+    expect(measurement.children).toHaveLength(0);
+    expect(measuredHeight()).toBe('auto');
+
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    expect(itemStyle(grid, 'a')?.height).toBe(40);
+    expect(measuredHeight()).toBe(100);
+
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(measuredHeight()).toBe('auto');
   });
 
   it('keeps the original grab offset when automatic adjustment is disabled', () => {
