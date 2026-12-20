@@ -4,7 +4,6 @@ import type { SharedValue } from 'react-native-reanimated';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { IS_WEB } from '../../constants';
-import { useIsInPortalOutlet } from '../../providers/shared/PortalOutletProvider';
 import type { Dimension, ItemContentProps, ItemSizes } from '../../types';
 import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
@@ -30,10 +29,9 @@ export default function CollapsibleItem({
   style,
   ...props
 }: CollapsibleItemProps) {
-  const isTeleported = useIsInPortalOutlet();
   const itemRef = useMemo(
-    () => (isTeleported ? undefined : getItemRef?.(itemKey)),
-    [getItemRef, isTeleported, itemKey]
+    () => (onLayout ? getItemRef?.(itemKey) : undefined),
+    [getItemRef, itemKey, onLayout]
   );
 
   const resizeStyle = useAnimatedStyle(() => {
@@ -46,6 +44,11 @@ export default function CollapsibleItem({
     };
   });
 
+  // The card changes size every frame. Keep onLayout at its natural size until expansion ends.
+  const measurementStyle = useAnimatedStyle(() => ({
+    [dimension]: resolveDimension(expandedSizes.value, itemKey) ?? 'auto'
+  }));
+
   return (
     <Animated.View
       {...props}
@@ -53,38 +56,13 @@ export default function CollapsibleItem({
       style={[dimension === 'width' && styles.row, style, resizeStyle]}>
       {children}
       {onLayout && (
-        <ItemMeasurement
-          dimension={dimension}
-          expandedSizes={expandedSizes}
-          itemKey={itemKey}
+        <AnimatedOnLayoutView
+          pointerEvents='none'
+          style={[StyleSheet.absoluteFill, measurementStyle]}
           onLayout={onLayout}
         />
       )}
     </Animated.View>
-  );
-}
-
-// Follow the card at rest, but hold its natural size while it animates.
-// Listening on the resizing view would send every frame through onLayout.
-function ItemMeasurement({
-  dimension,
-  expandedSizes,
-  itemKey,
-  onLayout
-}: Pick<
-  CollapsibleItemProps,
-  'dimension' | 'expandedSizes' | 'itemKey' | 'onLayout'
->) {
-  const measurementStyle = useAnimatedStyle(() => ({
-    [dimension]: resolveDimension(expandedSizes.value, itemKey) ?? 'auto'
-  }));
-
-  return (
-    <AnimatedOnLayoutView
-      pointerEvents='none'
-      style={[StyleSheet.absoluteFill, measurementStyle]}
-      onLayout={onLayout}
-    />
   );
 }
 
