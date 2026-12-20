@@ -18,7 +18,6 @@ import type {
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
-import * as itemRef from '../grid/hooks/useCollapseItemRef';
 import * as collapseMeasurements from '../grid/hooks/useCollapseMeasurements';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
@@ -262,6 +261,22 @@ describe('DragProvider', () => {
     expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
   });
 
+  it('keeps the sort target fixed while pickup and resize overlap', () => {
+    const grid = renderGrid({ collapseSize: 40 });
+    activate('a');
+    moveTo(20);
+    advance(120);
+
+    const height = Number(itemStyle(grid, 'a')?.height);
+    const progress = common.activeAnimationProgress.value;
+    expect(progress).toBeGreaterThan(0);
+    expect(progress).toBeLessThan(1);
+    // The press is 10% down the card and snaps to its center.
+    const ratio = 0.1 + 0.4 * progress;
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height * ratio);
+    expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(10);
+  });
+
   it('resizes the width of horizontal cards without changing their height', () => {
     const grid = renderGrid({ collapseSize: 60, horizontal: true });
     const activation = activate('a');
@@ -336,13 +351,9 @@ describe('DragProvider', () => {
         const webMeasurements = jest.requireActual<typeof collapseMeasurements>(
           '../grid/hooks/useCollapseMeasurements.ts'
         );
-        const webRef = jest.requireActual<typeof itemRef>(
-          '../grid/hooks/useCollapseItemRef.ts'
-        );
         jest
           .spyOn(collapseMeasurements, 'default')
           .mockImplementation(webMeasurements.default);
-        jest.spyOn(itemRef, 'default').mockImplementation(webRef.default);
       }
       const commits = jest.fn();
       const readHeight = jest.fn((height: string) =>

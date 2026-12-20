@@ -40,7 +40,7 @@ type KeepInViewData = {
 
 type StateContextType = {
   phase: GridLayoutPhase;
-  anchor?: { size: Dimensions; ratio: Vector };
+  anchor?: { length: number; ratio: number };
   resetTimeoutId: number;
   keepInViewData: KeepInViewData | null;
 };
@@ -70,6 +70,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       activeItemKey,
       containerId,
       containerRef,
+      controlledItemDimensions,
       customHandle,
       enableActiveItemSnap,
       itemLayoutPositions,
@@ -96,7 +97,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       resetTimeoutId: -1
     });
 
-    const { grabDimensions, itemValues, measureItems } = useItemCollapse({
+    const { itemValues, measureItems, resizeProgress } = useItemCollapse({
       context,
       duration: collapseAnimationDuration,
       pendingOffset: additionalCrossOffset,
@@ -104,32 +105,54 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       waitForDrag: collapseOnPickup ? undefined : hasDragged
     });
 
+    const vertical = controlledItemDimensions.width;
+    const dimension = vertical ? 'height' : 'width';
+    const axis = vertical ? 'y' : 'x';
+    const snapOffset = vertical ? snapOffsetY : snapOffsetX;
+
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector) => {
         'worklet';
         if (customHandle) return;
+        const length = size[dimension];
         context.value.anchor = {
-          ratio: {
-            x: size.width ? offset.x / size.width : 0,
-            y: size.height ? offset.y / size.height : 0
-          },
-          size
+          length,
+          ratio: length ? offset[axis] / length : 0
         };
       },
-      [context, customHandle]
+      [axis, context, customHandle, dimension]
+    );
+
+    const getAnchorShift = useCallback(
+      (delta: number, snap: boolean) => {
+        'worklet';
+        if (!delta || customHandle) return 0;
+        if (!snap) return delta * (context.value.anchor?.ratio ?? 0);
+        const offset = snapOffset.value;
+        return typeof offset === 'number'
+          ? 0
+          : getOffsetDistance(offset, delta);
+      },
+      [context, customHandle, snapOffset]
     );
 
     const adjustOffset = useCallback(
-      (size: Dimensions, offset: Vector) => {
+      (offset: Vector, snap: boolean, progress: number) => {
         'worklet';
+        if (snap && progress === 1) return offset;
         const anchor = context.value.anchor;
-        if (!anchor || anchor.size === size) return offset;
-        return {
-          x: offset.x + (size.width - anchor.size.width) * anchor.ratio.x,
-          y: offset.y + (size.height - anchor.size.height) * anchor.ratio.y
-        };
+        const target = activeItemDimensions.value;
+        if (!anchor || !target) return offset;
+
+        // Snap offsets start at the target size, touch offsets at the pickup size.
+        const delta = target[dimension] - anchor.length;
+        const shift = getAnchorShift(
+          delta * (snap ? progress - 1 : progress),
+          snap
+        );
+        return shift ? { ...offset, [axis]: offset[axis] + shift } : offset;
       },
-      [context]
+      [activeItemDimensions, axis, context, dimension, getAnchorShift]
     );
 
     const resetOffset = useCallback(() => {
@@ -228,20 +251,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       [containerRef, scrollableRef, context, scrollBy]
     );
 
-    const getAnchorShift = useCallback(
-      (isVertical: boolean, delta: number) => {
-        'worklet';
-        if (customHandle || delta === 0) return 0;
-        if (enableActiveItemSnap.value) {
-          const snap = isVertical ? snapOffsetY.value : snapOffsetX.value;
-          return typeof snap === 'number' ? 0 : getOffsetDistance(snap, delta);
-        }
-        const ratio = context.value.anchor?.ratio;
-        return ratio ? delta * (isVertical ? ratio.y : ratio.x) : 0;
-      },
-      [context, customHandle, enableActiveItemSnap, snapOffsetX, snapOffsetY]
-    );
-
     const adaptLayoutProps = useCallback(
       (
         props: GridLayoutProps,
@@ -331,14 +340,16 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         const active = activeItemDimensions.value;
         let anchorShift = 0;
         if (active) {
-          const dimension = isVertical ? 'height' : 'width';
           const size = itemCrossSize ?? active[dimension];
           if (size !== active[dimension]) {
             activeItemDimensions.value = { ...active, [dimension]: size };
           }
           const previousSize = resolveDimension(previousCrossSizes, itemKey);
           if (previousSize !== null) {
-            anchorShift = getAnchorShift(isVertical, previousSize - size);
+            anchorShift = getAnchorShift(
+              previousSize - size,
+              enableActiveItemSnap.value
+            );
           }
         }
 
@@ -362,6 +373,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
         collapseOnPickup,
+        dimension,
+        enableActiveItemSnap,
         resetOffset,
         getAnchorShift,
         hasDragged,
@@ -381,8 +394,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         additionalCrossOffset,
         adjustOffset,
         containerId,
-        grabDimensions,
         layoutRequestId,
+        resizeProgress,
         setDragAnchor
       }
     };
