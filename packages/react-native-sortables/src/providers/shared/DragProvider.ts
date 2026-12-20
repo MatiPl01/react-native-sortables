@@ -6,7 +6,6 @@ import type {
 import type { SharedValue } from 'react-native-reanimated';
 import { withTiming } from 'react-native-reanimated';
 
-import { IS_WEB } from '../../constants';
 import { useHaptics } from '../../integrations/haptics';
 import {
   clearAnimatedTimeout,
@@ -371,7 +370,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       }
 
       const { dragStartIndex: fromIndex, lastOrderChange } = ctx;
-      // On web the derived indices can still be one frame behind the last reorder.
+      // The derived indices can lag a reorder in the release frame.
       const order = indexToKey.value;
       const indices =
         lastOrderChange?.indexToKey === order
@@ -478,7 +477,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         keyToIndex: getKeyToIndex(newOrder),
         toIndex
       };
-      if (IS_WEB) context.value.lastOrderChange = change;
+      context.value.lastOrderChange = change;
       onOrderChange(change);
     },
     [context, indexToKey, onOrderChange, haptics]
@@ -486,6 +485,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
   return {
     value: {
+      currentTouch,
       handleDragEnd,
       handleOrderChange,
       handleTouchesMove,

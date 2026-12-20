@@ -1,6 +1,9 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import type { LayoutChangeEvent, ScrollView, View } from 'react-native';
-import type { GestureTouchEvent } from 'react-native-gesture-handler';
+import type {
+  GestureTouchEvent,
+  TouchData
+} from 'react-native-gesture-handler';
 import type {
   AnimatedRef,
   MeasuredDimensions,
@@ -141,6 +144,7 @@ export type AutoScrollContextType = {
 // DRAG
 
 export type DragContextType = {
+  currentTouch: SharedValue<null | TouchData>;
   triggerOriginPosition: SharedValue<null | Vector>;
   handleTouchStart: (
     e: GestureTouchEvent,
