@@ -50,10 +50,10 @@ export default function ItemCell({
     ...(!IS_WEB && overriddenCellDimensions.value)
   }));
 
-  let webDimensions;
+  let webDimensionsStyle;
   if (IS_WEB) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    webDimensions = useAnimatedStyle(() => overriddenCellDimensions.value);
+    webDimensionsStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
   }
 
   const contentProps = {
@@ -62,7 +62,7 @@ export default function ItemCell({
     exiting,
     onLayout,
     style: [
-      webDimensions,
+      webDimensionsStyle,
       hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
     ]
   };

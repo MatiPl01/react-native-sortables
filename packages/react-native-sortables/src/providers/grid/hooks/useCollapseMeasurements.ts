@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
+import type { View } from 'react-native';
 
 import type { Dimension, MeasurementsContextType } from '../../../types';
 import { useMeasurementsContext } from '../../shared';
 
-export type ItemViews = Map<string, HTMLElement>;
+type ItemViews = Map<string, HTMLElement>;
 
 function measureItems(
   views: ItemViews,
@@ -31,8 +32,11 @@ export default function useCollapseMeasurements(dimension: Dimension) {
   return useMemo(() => {
     const views = new Map<string, HTMLElement>();
     return {
-      measureItems: () => measureItems(views, dimension, handleItemMeasurement),
-      views
+      getItemRef: (key: string) => (view: null | View) => {
+        if (view) views.set(key, view as unknown as HTMLElement);
+        else views.delete(key);
+      },
+      measureItems: () => measureItems(views, dimension, handleItemMeasurement)
     };
   }, [dimension, handleItemMeasurement]);
 }
