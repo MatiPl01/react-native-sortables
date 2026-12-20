@@ -54,7 +54,12 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     guarded: false
   }
 )<AutoOffsetAdjustmentProviderProps, AutoOffsetAdjustmentContextType>(
-  ({ autoAdjustOffsetScrollPadding, children, collapseSize }) => {
+  ({
+    autoAdjustOffsetScrollPadding,
+    children,
+    collapseOnPickup,
+    collapseSize
+  }) => {
     const {
       activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
@@ -76,7 +81,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     const layoutRequestId = useMutableValue(0);
     const { grabDimensions, itemValues } = useItemCollapse(
       collapseSize,
-      additionalCrossOffset
+      additionalCrossOffset,
+      collapseOnPickup ? undefined : hasDragged
     );
 
     const scrollPadding = useMemo<[number, number] | null>(
@@ -224,7 +230,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         const ctx = context.value;
         const offset = additionalCrossOffset.value;
         const released = activeItemKey.value === null;
-        if (!hasDragged.value || (released && offset === null)) return props;
+        if (released && offset === null) return props;
+        if (!collapseOnPickup && !hasDragged.value) return props;
 
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
         if (ctx.resetting || itemKey === null) {
@@ -254,7 +261,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
 
         const resetting =
           released && offset !== null && previousCrossSizes !== null;
-        if (resetting && !scrollableRef) {
+        if (resetting && (!scrollableRef || !hasDragged.value)) {
           resetOffset();
           return props;
         }
@@ -328,6 +335,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
+        collapseOnPickup,
         resetOffset,
         getAnchorShift,
         hasDragged,

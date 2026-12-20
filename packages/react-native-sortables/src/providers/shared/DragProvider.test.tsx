@@ -58,6 +58,7 @@ const advance = (ms: number) =>
 
 type GridProps = Pick<
   SortableGridProps<string>,
+  | 'collapseOnPickup'
   | 'collapseSize'
   | 'dragActivationDistance'
   | 'enableActiveItemSnap'
@@ -283,6 +284,57 @@ describe('DragProvider', () => {
     });
     expect(common.activeItemPosition.value?.x).toBe(5);
     expect(drag.triggerOriginPosition.value?.x).toBe(55);
+  });
+
+  it('collapses on pickup without starting a drag or reordering on release', () => {
+    const callback = jest.fn();
+    const grid = renderGrid({
+      collapseOnPickup: true,
+      collapseSize: 40,
+      onActiveItemDropped: callback,
+      onDragEnd: callback,
+      onDragMove: callback,
+      onDragStart: callback,
+      onOrderChange: callback
+    });
+    const activation = makeMutable(0);
+    act(() => drag.handleTouchStart(touchEvent, 'b', activation, noop, noop));
+    advance(100);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    advance(500);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 40 });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 40 });
+    moveTo(14);
+    expect(drag.triggerOriginPosition.value).toBeNull();
+    act(() => drag.handleDragEnd('b', activation));
+    advance(900);
+    expect(callback).not.toHaveBeenCalled();
+    expect(common.indexToKey.value).toEqual(KEYS);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+  });
+
+  it('keeps the collapsed layout when movement starts after pickup', () => {
+    const onDragStart = jest.fn();
+    const grid = renderGrid({
+      collapseOnPickup: true,
+      collapseSize: 40,
+      horizontal: true,
+      onDragStart
+    });
+    const activation = activate('a');
+    advance(400);
+    const widths = common.itemWidths.value;
+    expect(itemStyle(grid, 'a')).toEqual({ width: 40 });
+    expect(onDragStart).not.toHaveBeenCalled();
+    moveTo(16);
+    advance(50);
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+    expect(common.itemWidths.value).toBe(widths);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(itemStyle(grid, 'a')).toEqual({ width: 'auto' });
   });
 
   it('ignores a stationary hold and finger jitter', () => {

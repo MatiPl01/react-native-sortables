@@ -151,7 +151,7 @@ Gap between columns in the grid.
 
 Set a positive number to cap each item's height in a vertical grid or width in a [horizontal grid](#rows) during a drag. Smaller items keep their size. Omit this prop to leave item sizes unchanged.
 
-Give your card's root view `flexShrink: 1` so its contents can reflow as the card shrinks. Items shrink when the [drag starts](#dragactivationdistance) and expand once the [drop animation](#dropanimationduration) finishes.
+Give your card's root view `flexShrink: 1` so its contents can reflow as the card shrinks. By default, items shrink when the [drag starts](#dragactivationdistance). Set [collapseOnPickup](#collapseonpickup) to shrink them earlier. They expand once the [drop animation](#dropanimationduration) finishes.
 
 | type     | default     | required |
 | -------- | ----------- | -------- |
@@ -162,6 +162,27 @@ With snapping enabled, the grab point follows the configured snap offset. With s
 A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
 
 To migrate from manual resizing, replace `autoAdjustOffsetDuringDrag`, `autoAdjustOffsetResetTimeout` and the callbacks that resize your cards with `collapseSize`. All cards share the same limit.
+
+---
+
+### collapseOnPickup
+
+With [collapseSize](#collapsesize) set, start shrinking items as soon as the [pickup delay](#dragactivationdelay) expires, even if the pointer stays still.
+
+```tsx
+<Sortable.Grid
+  data={data}
+  renderItem={renderItem}
+  collapseSize={60}
+  collapseOnPickup
+/>
+```
+
+[dragActivationDistance](#dragactivationdistance) still controls when dragging starts. With the default distance, releasing without moving restores the items without reordering or firing drag callbacks. Set the distance to `0` if you also want a stationary hold to start a drag.
+
+| type      | default | required |
+| --------- | ------- | -------- |
+| `boolean` | `false` | NO       |
 
 ---
 

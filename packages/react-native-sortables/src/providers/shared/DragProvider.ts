@@ -350,7 +350,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       'worklet';
       const ctx = context.value;
       activeAnimationProgress.value = 0;
-      activeItemDropped.value = false;
       prevActiveItemKey.value = null;
       activeItemKey.value = key;
       setActiveItemPosition(key, itemPosition);
@@ -375,6 +374,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = position;
       ctx.pickup = { offset, position };
       setDragAnchor?.(itemDimensions, offset);
+      activeItemDropped.value = false;
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;

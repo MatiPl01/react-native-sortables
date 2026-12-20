@@ -101,6 +101,7 @@ function measureHeights(height: number) {
 type GridProps = {
   autoAdjustOffsetScrollPadding?: [number, number] | null | number;
   autoScrollMaxOverscroll?: [number, number] | number;
+  collapseOnPickup?: boolean;
   collapseSize?: number;
   columns?: number;
   keys?: Array<string>;
@@ -111,6 +112,7 @@ type GridProps = {
 const Grid = ({
   autoAdjustOffsetScrollPadding,
   autoScrollMaxOverscroll,
+  collapseOnPickup,
   collapseSize,
   columns = 1,
   keys = KEYS,
@@ -121,6 +123,7 @@ const Grid = ({
     <Sortable.Grid
       autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
       autoScrollMaxOverscroll={autoScrollMaxOverscroll}
+      collapseOnPickup={collapseOnPickup}
       collapseSize={collapseSize}
       columns={columns}
       data={keys}
@@ -248,6 +251,21 @@ describe('Sortable.Grid collapseSize', () => {
     expect(adjustment!.additionalCrossOffset.value).toBeNull();
     act(() => drag.handleDragEnd('a', progress));
     advance(500);
+    expect(canStartDrag()).toBe(true);
+  });
+
+  it('restores a stationary pickup without scrolling the viewport', () => {
+    mockScrollOffset.value = 50;
+    renderGrid({ collapseOnPickup: true, scrollable: true });
+    const activation = startDrag('a', 10);
+    advance(400);
+    expect(common.activeItemDimensions.value?.height).toBe(COLLAPSED);
+    mockViewport(180, 130);
+    jest.mocked(scrollTo).mockClear();
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     expect(canStartDrag()).toBe(true);
   });
 

@@ -93,7 +93,8 @@ const styles = StyleSheet.create({
 
 export default function useItemCollapse(
   size: number,
-  pendingOffset: SharedValue<null | number>
+  pendingOffset: SharedValue<null | number>,
+  waitForDrag?: SharedValue<boolean>
 ) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
@@ -101,7 +102,6 @@ export default function useItemCollapse(
 
   const common = useCommonValuesContext();
   const {
-    activeItemBroughtToFront,
     activeItemDimensions,
     activeItemDropped,
     activeItemKey,
@@ -116,9 +116,8 @@ export default function useItemCollapse(
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
     const sizes = expandedSizes.value;
-    return activeItemBroughtToFront.value && !activeItemDropped.value
-      ? limitSizes(sizes, size)
-      : sizes;
+    if (activeItemDropped.value || waitForDrag?.value === false) return sizes;
+    return limitSizes(sizes, size);
   });
 
   // Zero still represents a pending adjustment. Expand once the offset is cleared.
