@@ -642,7 +642,7 @@ describe('Sortable.Grid collapseSize', () => {
   });
 
   it.each(['ios', 'android'])(
-    'aligns the scroll with the first shifted frame on %s',
+    'positions the cards before scrolling on %s',
     platform => {
       mockIsAndroid = platform === 'android';
       renderGrid({ scrollable: true });
@@ -658,10 +658,8 @@ describe('Sortable.Grid collapseSize', () => {
         common.activeItemDropped.value = true;
       });
       const shift = 3 * EXPANDED - before;
-      if (mockIsAndroid) {
-        expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
-        expect(common.itemLayoutPositions.value.a!.y).toBe(before);
-      }
+      expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
+      expect(scrollTo).not.toHaveBeenCalled();
 
       advance(0); // first requestAnimationFrame in the React Native preset
       expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
