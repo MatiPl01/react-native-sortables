@@ -16,9 +16,10 @@ import type {
   SortStrategyFactory
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
-import * as collapseItem from '../grid/collapseItem';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
+import * as itemRef from '../grid/hooks/useCollapseItemRef';
+import * as collapseMeasurements from '../grid/hooks/useCollapseMeasurements';
 import { useAutoOffsetAdjustmentContext } from '../shared';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
@@ -333,15 +334,16 @@ describe('DragProvider', () => {
     async ({ duration, reads, web }) => {
       mockIsWeb = web;
       if (web) {
-        const browser = jest.requireActual<typeof collapseItem>(
-          '../grid/collapseItem.ts'
+        const webMeasurements = jest.requireActual<typeof collapseMeasurements>(
+          '../grid/hooks/useCollapseMeasurements.ts'
+        );
+        const webRef = jest.requireActual<typeof itemRef>(
+          '../grid/hooks/useCollapseItemRef.ts'
         );
         jest
-          .spyOn(collapseItem, 'useCollapseMeasurements')
-          .mockImplementation(browser.useCollapseMeasurements);
-        jest
-          .spyOn(collapseItem, 'useCollapseItemRef')
-          .mockImplementation(browser.useCollapseItemRef);
+          .spyOn(collapseMeasurements, 'default')
+          .mockImplementation(webMeasurements.default);
+        jest.spyOn(itemRef, 'default').mockImplementation(webRef.default);
       }
       const commits = jest.fn();
       const readHeight = jest.fn((height: string) =>

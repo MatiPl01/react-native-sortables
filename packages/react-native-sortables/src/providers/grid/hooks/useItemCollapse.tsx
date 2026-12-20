@@ -18,18 +18,17 @@ import type {
 import { GridLayoutPhase } from '../../../types';
 import { error, resolveDimension } from '../../../utils';
 import { useCommonValuesContext } from '../../shared';
-import {
-  styles,
-  useCollapseItemRef,
-  useCollapseMeasurements
-} from '../collapseItem';
+import useCollapseItemRef, { styles } from './useCollapseItemRef';
+import useCollapseMeasurements, {
+  type ItemViews
+} from './useCollapseMeasurements';
 
 type Collapse = {
   dimension: Dimension;
-  measurements: ReturnType<typeof useCollapseMeasurements>;
   resizingSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
   size: number;
+  views: ItemViews;
 };
 
 function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
@@ -63,9 +62,9 @@ function CollapsibleItem({
   collapse: Collapse;
   itemKey: string;
 }) {
-  const horizontal = collapse.dimension === 'width';
-  const itemRef = useCollapseItemRef(collapse.measurements, itemKey);
-  const { dimension, progress, resizingSizes, size } = collapse;
+  const { dimension, progress, resizingSizes, size, views } = collapse;
+  const horizontal = dimension === 'width';
+  const itemRef = useCollapseItemRef(views, itemKey);
   const resize = useAnimatedStyle(() => {
     const expanded = resolveDimension(resizingSizes.value, itemKey);
     return {
@@ -84,7 +83,7 @@ function CollapsibleItem({
   return (
     <Animated.View
       {...props}
-      ref={onLayout ? itemRef : undefined}
+      ref={itemRef}
       style={[horizontal && styles.row, style, resize]}>
       {children}
       {onLayout && (
@@ -125,7 +124,7 @@ export default function useItemCollapse(
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
-  const measurements = useCollapseMeasurements(dimension);
+  const { measureItems, views } = useCollapseMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
@@ -183,10 +182,10 @@ export default function useItemCollapse(
   const itemValues = useMemo<CommonValuesContextType>(() => {
     const collapse: Collapse = {
       dimension,
-      measurements,
       progress,
       resizingSizes,
-      size
+      size,
+      views
     };
     return {
       ...common,
@@ -206,13 +205,13 @@ export default function useItemCollapse(
     context,
     dimension,
     layoutSizes,
-    measurements,
     progress,
     resize,
     resizingSizes,
     size,
-    sizeKey
+    sizeKey,
+    views
   ]);
 
-  return { grab, itemValues, measureItems: measurements.measureItems };
+  return { grab, itemValues, measureItems };
 }
