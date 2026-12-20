@@ -199,6 +199,18 @@ describe('Sortable.Grid collapseSize', () => {
     expect(adjustment).toBeNull();
   });
 
+  it('reuses the settled offsets as the pointer moves', () => {
+    renderGrid();
+    startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+    const offsets = adjustment!.dragOffsets.value;
+    expect(offsets).not.toBeNull();
+
+    moveTo(25);
+    expect(adjustment!.dragOffsets.value).toBe(offsets);
+  });
+
   it.each([
     { shift: 0, snap: 18 },
     { shift: 22.5, snap: '37.5%' as const }
