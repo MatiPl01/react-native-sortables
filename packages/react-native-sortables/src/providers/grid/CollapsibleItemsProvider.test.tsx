@@ -379,6 +379,21 @@ describe('Sortable.Grid collapseSize', () => {
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
   });
 
+  it('uses the final pointer position across a collapsed reorder boundary', () => {
+    renderGrid();
+    const progress = startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+
+    // The third slot starts at 110 and the swap threshold is 5 points later.
+    moveTo(114);
+    expect(common.indexToKey.value).toEqual(['b', 'a', 'c', 'd']);
+    moveTo(116);
+    act(() => drag.handleDragEnd('a', progress));
+    advance(900);
+    expect(common.indexToKey.value).toEqual(['b', 'c', 'a', 'd']);
+  });
+
   it('reorders when no item changes size during the drag', () => {
     renderGrid({ collapseSize: 120 });
     startDrag('a', 10);

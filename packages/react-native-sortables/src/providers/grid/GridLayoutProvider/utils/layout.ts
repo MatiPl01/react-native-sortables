@@ -1,7 +1,7 @@
 import type {
-  AutoOffsetAdjustmentProps,
   GridLayout,
   GridLayoutProps,
+  ItemCrossOffsetProps,
   Vector
 } from '../../../../types';
 import { resolveDimension } from '../../../../utils';
@@ -91,7 +91,7 @@ export const calculateItemCrossOffset = ({
   indexToKey,
   itemKey,
   numGroups
-}: AutoOffsetAdjustmentProps): null | number => {
+}: ItemCrossOffsetProps): null | number => {
   'worklet';
   let activeItemCrossOffset = 0;
   let currentGroupCrossSize = 0;

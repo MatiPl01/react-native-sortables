@@ -23,7 +23,7 @@ export type GridLayout = {
   contentBounds: [Vector, Vector];
 };
 
-export type AutoOffsetAdjustmentProps = {
+export type ItemCrossOffsetProps = {
   itemKey: string;
   crossGap: number;
   crossItemSizes: ItemSizes;

@@ -4,17 +4,12 @@ import type {
   TouchData
 } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
-import {
-  clamp,
-  useAnimatedReaction,
-  withTiming
-} from 'react-native-reanimated';
+import { withTiming } from 'react-native-reanimated';
 
 import { IS_WEB } from '../../constants';
 import { useHaptics } from '../../integrations/haptics';
 import {
   clearAnimatedTimeout,
-  interpolateVector,
   setAnimatedTimeout,
   useMutableValue
 } from '../../integrations/reanimated';
@@ -29,27 +24,16 @@ import type {
   Vector
 } from '../../types';
 import { DragActivationState, LayerState } from '../../types';
-import {
-  areVectorsDifferent,
-  calculateSnapOffset,
-  getItemDimensions,
-  getKeyToIndex
-} from '../../utils';
+import { getItemDimensions, getKeyToIndex } from '../../utils';
 import { createProvider } from '../utils';
-import { useAutoScrollContext } from './AutoScrollProvider';
 import { useCommonValuesContext } from './CommonValuesProvider';
-import { useCustomHandleContext } from './CustomHandleProvider';
-import { useDragOffsetContext } from './DragOffsetContext';
+import useDragPosition, {
+  type DragPositionState
+} from './hooks/useDragPosition';
 import { useLayerContext } from './LayerProvider';
 import { useMultiZoneContext } from './MultiZoneProvider';
-import { usePortalContext } from './PortalProvider';
 
-type StateContextType = {
-  touchStartTouch: null | TouchData;
-  pickup: null | {
-    offset: Vector;
-    position: Vector;
-  };
+type StateContextType = DragPositionState & {
   dragStartIndex: number;
   lastOrderChange?: OrderChangeParams;
   pendingDragStart: DragStartParams | null;
@@ -61,9 +45,9 @@ const INITIAL_STATE: StateContextType = {
   activationTimeoutId: -1,
   dragStartIndex: -1,
   dropTimeoutId: -1,
+  initialTouch: null,
   pendingDragStart: null,
-  pickup: null,
-  touchStartTouch: null
+  pickup: null
 };
 
 type DragProviderProps = PropsWithChildren<
@@ -96,40 +80,24 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     activeItemDropped,
     activeItemKey,
     activeItemPosition,
-    containerHeight,
     containerId,
-    containerWidth,
     dragActivationDelay,
     dragActivationDistance,
     dragActivationFailOffset,
     dropAnimationDuration,
-    enableActiveItemSnap,
     inactiveAnimationProgress,
     inactiveItemOpacity,
     inactiveItemScale,
     indexToKey,
-    itemCurrentPositions,
     itemHeights,
     itemLayoutPositions,
     itemWidths,
     keyToIndex,
     prevActiveItemKey,
-    snapOffsetX,
-    snapOffsetY,
-    sortEnabled,
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { dragOffsets, isDragBlocked, setDragAnchor } =
-    useDragOffsetContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
-  const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
-  const {
-    activeHandleMeasurements,
-    activeHandleOffset,
-    updateActiveHandleMeasurements
-  } = useCustomHandleContext() ?? {};
-  const { activeItemAbsolutePosition } = usePortalContext() ?? {};
   const {
     activeContainerId,
     activeItemDimensions: multiZoneActiveItemDimensions
@@ -137,177 +105,16 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
   const haptics = useHaptics(hapticsEnabled);
 
-  const hasHorizontalOverDrag =
-    overDrag === 'horizontal' || overDrag === 'both';
-  const hasVerticalOverDrag = overDrag === 'vertical' || overDrag === 'both';
-
   const context = useMutableValue<StateContextType>({ ...INITIAL_STATE });
 
   const currentTouch = useMutableValue<null | TouchData>(null);
-  // Used to trigger order change of items when the active item is dragged around
-  const triggerOriginPosition = useMutableValue<null | Vector>(null);
-
-  const setActiveItemPosition = useCallback(
-    (key: string, position: Vector) => {
-      'worklet';
-      activeItemPosition.value = position;
-
-      // Update the dragged cell in the same frame without waking the other cells.
-      const current = itemCurrentPositions.value[key];
-      if (
-        current &&
-        (!current.value || areVectorsDifferent(current.value, position))
-      ) {
-        current.value = position;
-      }
-    },
-    [activeItemPosition, itemCurrentPositions]
-  );
-
-  // ACTIVE ITEM POSITION UPDATER
-  useAnimatedReaction(
-    () => ({
-      activeDimensions: activeItemDimensions.value,
-      containerH: containerHeight.value,
-      containerW: containerWidth.value,
-      enableSnap: enableActiveItemSnap.value,
-      handleOffset: activeHandleOffset?.value,
-      handleSize: activeHandleMeasurements?.value,
-      key: activeItemKey.value,
-      offsets: dragOffsets?.value,
-      offsetX: snapOffsetX.value,
-      offsetY: snapOffsetY.value,
-      pickup: context.value.pickup,
-      progress: activeAnimationProgress.value,
-      scrollDiff: scrollOffsetDiff?.value,
-      startTouch: context.value.touchStartTouch,
-      touch: currentTouch.value
-    }),
-    ({
-      activeDimensions,
-      containerH,
-      containerW,
-      enableSnap,
-      handleOffset,
-      handleSize,
-      key,
-      offsets,
-      offsetX,
-      offsetY,
-      pickup,
-      progress,
-      scrollDiff,
-      startTouch,
-      touch
-    }) => {
-      if (
-        key === null ||
-        containerH === null ||
-        containerW === null ||
-        !activeDimensions ||
-        !pickup ||
-        !touch ||
-        !startTouch
-      ) {
-        touchPosition.value = null;
-        triggerOriginPosition.value = null;
-        return;
-      }
-
-      // Touch position
-
-      const newTouchPosition = {
-        x: pickup.position.x + (touch.absoluteX - startTouch.absoluteX),
-        y: pickup.position.y + (touch.absoluteY - startTouch.absoluteY)
-      };
-
-      if (scrollDiff) {
-        if (isVerticalScroll) {
-          newTouchPosition.y += scrollDiff;
-        } else {
-          newTouchPosition.x += scrollDiff;
-        }
-      }
-
-      if (
-        !touchPosition.value ||
-        areVectorsDifferent(newTouchPosition, touchPosition.value)
-      ) {
-        touchPosition.value = newTouchPosition;
-      }
-
-      // Active item position
-
-      const positionFor = (offset: Vector) => {
-        const x = newTouchPosition.x - offset.x;
-        const y = newTouchPosition.y - offset.y;
-        return {
-          x: hasHorizontalOverDrag
-            ? x
-            : clamp(x, 0, containerW - activeDimensions.width),
-          y: hasVerticalOverDrag
-            ? y
-            : clamp(y, 0, containerH - activeDimensions.height)
-        };
-      };
-
-      const targetOffset =
-        offsets?.target ??
-        (enableSnap
-          ? calculateSnapOffset(
-              offsetX,
-              offsetY,
-              handleSize ?? activeDimensions,
-              handleOffset
-            )
-          : pickup.offset);
-      const currentOffset = offsets?.current ?? targetOffset;
-      const grabOffset =
-        enableSnap && progress !== 1
-          ? interpolateVector(
-              progress,
-              offsets?.touch ?? pickup.offset,
-              currentOffset
-            )
-          : currentOffset;
-      const position = positionFor(grabOffset);
-      setActiveItemPosition(key, position);
-
-      // Trigger origin position
-
-      if (!hasDragged.value) {
-        triggerOriginPosition.value = null;
-      } else if (reorderTriggerOrigin === 'touch') {
-        triggerOriginPosition.value = touchPosition.value;
-      } else {
-        const target =
-          grabOffset === targetOffset ? position : positionFor(targetOffset);
-        const newTriggerOrigin = {
-          x: target.x + activeDimensions.width / 2,
-          y: target.y + activeDimensions.height / 2
-        };
-        if (
-          !triggerOriginPosition.value ||
-          areVectorsDifferent(newTriggerOrigin, triggerOriginPosition.value)
-        ) {
-          triggerOriginPosition.value = newTriggerOrigin;
-        }
-      }
-
-      // Portal-related values
-
-      if (activeItemAbsolutePosition) {
-        activeItemAbsolutePosition.value = {
-          x: touch.absoluteX + position.x - newTouchPosition.x,
-          y: touch.absoluteY + position.y - newTouchPosition.y
-        };
-      }
-    }
-  );
-
-  /**
-   * DRAG HANDLERS
-   */
+  const {
+    activeHandleMeasurements,
+    canStartDrag,
+    capturePickupOffset,
+    setActiveItemPosition,
+    triggerOriginPosition
+  } = useDragPosition(context, currentTouch, overDrag, reorderTriggerOrigin);
 
   const startDrag = useCallback(() => {
     'worklet';
@@ -354,14 +161,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       hasDragged.value = false;
       ctx.dragStartIndex = keyToIndex.value[key] ?? -1;
 
-      // We need to update the custom handle measurements if the custom handle
-      // is used (touch position is relative to the handle in this case)
-      updateActiveHandleMeasurements?.(key);
-
-      const offset = {
-        x: touch.x + (activeHandleOffset?.value?.x ?? 0),
-        y: touch.y + (activeHandleOffset?.value?.y ?? 0)
-      };
+      const offset = capturePickupOffset(key, touch, itemDimensions);
       // A second container measurement can be stale on Android Fabric.
       const position = {
         x: itemPosition.x + offset.x,
@@ -369,7 +169,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       };
       touchPosition.value = position;
       ctx.pickup = { offset, position };
-      setDragAnchor?.(itemDimensions, offset);
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -401,7 +200,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     [
       activationAnimationDuration,
       activeAnimationProgress,
-      activeHandleOffset,
       hasDragged,
       activeItemDimensions,
       activeItemDropped,
@@ -409,7 +207,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       activeItemKey,
       context,
       dragActivationDistance,
-      setDragAnchor,
+      capturePickupOffset,
       setActiveItemPosition,
       startDrag,
       haptics,
@@ -419,8 +217,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       indexToKey,
       keyToIndex,
       prevActiveItemKey,
-      touchPosition,
-      updateActiveHandleMeasurements
+      touchPosition
     ]
   );
 
@@ -436,8 +233,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       const touch = e.allTouches[0];
       if (
         !touch ||
-        !sortEnabled.value ||
-        isDragBlocked?.() ||
+        !canStartDrag() ||
         // Absolute layout is not applied yet
         !usesAbsoluteLayout.value ||
         // Another item is already being touched/activated
@@ -449,7 +245,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       }
 
       const ctx = context.value;
-      ctx.touchStartTouch = touch;
+      ctx.initialTouch = touch;
       currentTouch.value = touch;
       activationState.value = DragActivationState.TOUCHED;
 
@@ -493,8 +289,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       itemHeights,
       itemWidths,
       itemLayoutPositions,
-      isDragBlocked,
-      sortEnabled,
+      canStartDrag,
       usesAbsoluteLayout
     ]
   );
@@ -503,7 +298,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     (e: GestureTouchEvent, fail: () => void) => {
       'worklet';
       const touch = e.allTouches[0];
-      const start = context.value.touchStartTouch;
+      const start = context.value.initialTouch;
       if (!touch || !start) {
         fail();
         return;
@@ -552,7 +347,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       const ctx = context.value;
       clearAnimatedTimeout(ctx.activationTimeoutId);
 
-      ctx.touchStartTouch = null;
+      ctx.initialTouch = null;
       currentTouch.value = null;
       activationState.value = DragActivationState.INACTIVE;
 

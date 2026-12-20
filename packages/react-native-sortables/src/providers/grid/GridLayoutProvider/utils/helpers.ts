@@ -13,7 +13,7 @@ export const getCrossIndex = (index: number, numGroups: number): number => {
 export const shouldUpdateContainerDimensions = (
   currentContainerCrossSize: null | number,
   calculatedContainerCrossSize: number,
-  hasAutoOffsetAdjustment: boolean
+  hasStartCrossOffset: boolean
 ): boolean => {
   'worklet';
   return (
@@ -23,7 +23,7 @@ export const shouldUpdateContainerDimensions = (
       calculatedContainerCrossSize,
       1
     ) &&
-      (!hasAutoOffsetAdjustment ||
+      (!hasStartCrossOffset ||
         calculatedContainerCrossSize > currentContainerCrossSize))
   );
 };
