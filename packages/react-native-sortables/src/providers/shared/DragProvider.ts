@@ -571,15 +571,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         multiZoneActiveItemDimensions.value = null;
       }
 
-      const fromIndex = ctx.dragStartIndex;
+      const { dragStartIndex: fromIndex, lastOrderChange } = ctx;
       // On web the derived indices can still be one frame behind the last reorder.
       const order = indexToKey.value;
       const indices =
-        ctx.lastOrderChange?.indexToKey === order
-          ? ctx.lastOrderChange.keyToIndex
+        lastOrderChange?.indexToKey === order
+          ? lastOrderChange.keyToIndex
           : keyToIndex.value;
       const toIndex = indices[key]!;
-      ctx.lastOrderChange = undefined;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -588,6 +587,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = null;
       activeItemKey.value = null;
       ctx.dragStartIndex = -1;
+      ctx.lastOrderChange = undefined;
 
       // This ensures that the drop duration is reduced if the item activation
       // animation didn't complete yet
@@ -674,7 +674,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       const change = {
         fromIndex,
-        indexToKey: indexToKey.value,
+        indexToKey: newOrder,
         key,
         keyToIndex: getKeyToIndex(newOrder),
         toIndex

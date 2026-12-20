@@ -13,9 +13,9 @@ export default function afterReorder(
   }
 
   // Reanimated can process the last move and the resulting reorder in consecutive frames.
-  const origin = position.value;
+  const positionAtRelease = position.value;
   requestAnimationFrame(() => {
-    if (position.value === origin) finish();
+    if (position.value === positionAtRelease) finish();
     else requestAnimationFrame(finish);
   });
 }

@@ -83,9 +83,9 @@ const setup = (pickUpKey?: string, dragged = false) => {
   };
 };
 
-function releaseWebDrag() {
+function releaseWebItem(dragged = true) {
   jest.spyOn(reorder, 'default').mockImplementation(web.default);
-  const gesture = setup(KEY, true);
+  const gesture = setup(KEY, dragged);
   const { callbacks, control } = gesture;
   callbacks.onTouchesDown(EVENT, control);
   callbacks.onTouchesUp(EVENT, control);
@@ -93,14 +93,14 @@ function releaseWebDrag() {
 }
 
 it('ends a web drag on the next frame when the position has settled', () => {
-  const { control } = releaseWebDrag();
+  const { control } = releaseWebItem();
   expect(control.end).not.toHaveBeenCalled();
   jest.runOnlyPendingTimers();
   expect(control.end).toHaveBeenCalledTimes(1);
 });
 
 it('lets sorting catch up when the last move lands in the release frame', () => {
-  const { control, triggerOriginPosition } = releaseWebDrag();
+  const { control, triggerOriginPosition } = releaseWebItem();
   triggerOriginPosition.value = { x: 10, y: 20 };
   jest.runOnlyPendingTimers();
   expect(control.end).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ it('lets sorting catch up when the last move lands in the release frame', () => 
 });
 
 it('ignores a queued web release after cancellation', () => {
-  const { callbacks, control } = releaseWebDrag();
+  const { callbacks, control } = releaseWebItem();
   callbacks.onTouchesCancelled(EVENT, control);
   jest.runAllTimers();
   expect(control.fail).toHaveBeenCalledTimes(1);
@@ -131,10 +131,7 @@ it('fails the drag gesture on touch up when the item was never picked up', () =>
 });
 
 it('ends a stationary web pickup immediately', () => {
-  jest.spyOn(reorder, 'default').mockImplementation(web.default);
-  const { callbacks, control } = setup(KEY);
-  callbacks.onTouchesDown(EVENT, control);
-  callbacks.onTouchesUp(EVENT, control);
+  const { control } = releaseWebItem(false);
   expect(control.end).toHaveBeenCalledTimes(1);
 });
 

@@ -18,6 +18,7 @@ import AnimatedOnLayoutView from './AnimatedOnLayoutView';
 import type { DraggableViewProps } from './DraggableView';
 import { DraggableView } from './DraggableView';
 import DropIndicator from './DropIndicator';
+import { usePreventScrollDuringDrag } from './SortableGestureDetector';
 
 export type SortableContainerProps = DropIndicatorSettings &
   Pick<DraggableViewProps, 'itemEntering' | 'itemExiting'> & {
@@ -52,6 +53,8 @@ export default function SortableContainer({
     shouldAnimateLayout,
     usesAbsoluteLayout
   } = useCommonValuesContext();
+
+  usePreventScrollDuringDrag(activeItemKey);
 
   const animateWorklet = dimensionsAnimationType === 'worklet';
   const animateLayout = dimensionsAnimationType === 'layout';
