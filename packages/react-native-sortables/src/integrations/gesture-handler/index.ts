@@ -15,6 +15,7 @@ export const useDragGesture = adapter.useDragGesture;
 export const useTouchableGesture = adapter.useTouchableGesture;
 
 export { SortableGestureDetectorView } from './detector';
+export { default as usePreventScrollDuringDrag } from './hooks/usePreventScrollDuringDrag';
 export type {
   GestureTouchEvent,
   ManualGestureControl,

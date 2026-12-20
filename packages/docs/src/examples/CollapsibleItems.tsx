@@ -12,6 +12,7 @@ const CARDS: Array<Card> = [
 ];
 
 export default function CollapsibleItemsExample() {
+  const [collapseOnPickup, setCollapseOnPickup] = useState(false);
   const [animate, setAnimate] = useState(true);
   const renderItem = useCallback<SortableGridRenderItem<Card>>(
     ({ item }) => (
@@ -32,9 +33,18 @@ export default function CollapsibleItemsExample() {
           onValueChange={setAnimate}
         />
       </View>
+      <View style={styles.controls}>
+        <Text style={styles.label}>Collapse on pickup</Text>
+        <Switch
+          accessibilityLabel='Collapse on pickup'
+          value={collapseOnPickup}
+          onValueChange={setCollapseOnPickup}
+        />
+      </View>
       <Sortable.Grid
         // highlight-start
         collapseAnimationDuration={animate ? 300 : 0}
+        collapseOnPickup={collapseOnPickup}
         collapseSize={60}
         // highlight-end
         data={CARDS}

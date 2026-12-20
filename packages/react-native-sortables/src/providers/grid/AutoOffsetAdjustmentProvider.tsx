@@ -1,4 +1,4 @@
-import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react';
+import { type PropsWithChildren, useCallback, useMemo } from 'react';
 import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
 import {
@@ -13,6 +13,7 @@ import type {
   GridLayoutProps,
   Vector
 } from '../../types';
+import { GridLayoutPhase } from '../../types';
 import {
   getContextProvider,
   getOffsetDistance,
@@ -27,7 +28,7 @@ import {
 import { AutoOffsetAdjustmentContext } from '../shared/AutoOffsetAdjustmentContext';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
-import useItemCollapse from './useItemCollapse';
+import useItemCollapse from './hooks/useItemCollapse';
 
 const CommonValues = getContextProvider(CommonValuesContext);
 
@@ -38,8 +39,7 @@ type KeepInViewData = {
 };
 
 type StateContextType = {
-  resetting: boolean;
-  resizing: boolean;
+  phase: GridLayoutPhase;
   anchor?: { size: Dimensions; ratio: Vector };
   resetTimeoutId: number;
   keepInViewData: KeepInViewData | null;
@@ -59,6 +59,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     autoAdjustOffsetScrollPadding,
     children,
     collapseAnimationDuration,
+    collapseOnPickup,
     collapseSize
   }) => {
     const {
@@ -73,18 +74,15 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       customHandle,
       enableActiveItemSnap,
       itemLayoutPositions,
-      keyToIndex,
       prevActiveItemKey,
       snapOffsetX,
-      snapOffsetY,
-      sortLocked
+      snapOffsetY
     } = useCommonValuesContext();
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
-
     const scrollPadding = useMemo<[number, number] | null>(
       () =>
         autoAdjustOffsetScrollPadding === null
@@ -95,16 +93,17 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
 
     const context = useMutableValue<StateContextType>({
       keepInViewData: null,
-      resetTimeoutId: -1,
-      resetting: false,
-      resizing: false
+      phase: GridLayoutPhase.NORMAL,
+      resetTimeoutId: -1
     });
 
-    const { grab, itemValues, measureItems } = useItemCollapse(
-      collapseSize,
-      collapseAnimationDuration,
-      context
-    );
+    const { grabDimensions, itemValues, measureItems } = useItemCollapse({
+      context,
+      duration: collapseAnimationDuration,
+      pendingOffset: additionalCrossOffset,
+      size: collapseSize,
+      waitForDrag: collapseOnPickup ? undefined : hasDragged
+    });
 
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector, handleRatio = 0) => {
@@ -148,19 +147,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       'worklet';
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
-      ctx.resetting = false;
-      ctx.resizing = true;
-      sortLocked.value = false;
+      ctx.phase = GridLayoutPhase.RESIZING;
       additionalCrossOffset.value = null;
-    }, [additionalCrossOffset, context, sortLocked]);
-
-    // The shared lock outlives this provider when collapseSize is removed.
-    useEffect(
-      () => () => {
-        sortLocked.value = false;
-      },
-      [sortLocked]
-    );
+    }, [additionalCrossOffset, context]);
 
     useAnimatedReaction(
       () => ({
@@ -172,12 +161,20 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         clearAnimatedTimeout(ctx.resetTimeoutId);
         if (isActive) return;
         ctx.anchor = undefined;
-        if (!sortLocked.value || ctx.resetting) return;
+        if (
+          additionalCrossOffset.value === null ||
+          ctx.phase === GridLayoutPhase.RESETTING
+        ) {
+          return;
+        }
         if (!dropped) {
           if (!measureItems) return;
           // Let onDragEnd update the content before measuring it.
           ctx.resetTimeoutId = setAnimatedTimeout(() => {
-            if (sortLocked.value && activeAnimationProgress.value > 0) {
+            if (
+              additionalCrossOffset.value !== null &&
+              activeAnimationProgress.value > 0
+            ) {
               measureItems();
             }
           });
@@ -186,7 +183,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
 
         // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
-          if (ctx.resetting) return;
+          if (ctx.phase === GridLayoutPhase.RESETTING) return;
           resetOffset();
           layoutRequestId.value++;
         });
@@ -263,12 +260,17 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       ): GridLayoutProps => {
         'worklet';
         const ctx = context.value;
-        ctx.resizing = false;
+        if (ctx.phase === GridLayoutPhase.RESIZING) {
+          ctx.phase = GridLayoutPhase.NORMAL;
+        }
+
+        const offset = additionalCrossOffset.value;
         const released = activeItemKey.value === null;
-        if (!hasDragged.value || (released && !sortLocked.value)) return props;
+        if (released && offset === null) return props;
+        if (!collapseOnPickup && !hasDragged.value) return props;
 
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
-        if (ctx.resetting || itemKey === null) {
+        if (ctx.phase === GridLayoutPhase.RESETTING || itemKey === null) {
           // Wait for the scroll adjustment before checking the visible bounds.
           if (scrollPadding) {
             setAnimatedTimeout(() =>
@@ -290,18 +292,18 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         // A new measurement during drop must not start the scroll reset early.
         const dropping = released && !activeItemDropped.value;
         if (!crossOffsetsChanged || dropping) {
-          return { ...props, startCrossOffset: additionalCrossOffset.value };
+          return { ...props, startCrossOffset: offset };
         }
 
-        const offset = additionalCrossOffset.value;
         const resetting =
           released && offset !== null && previousCrossSizes !== null;
-        if (resetting && !scrollableRef) {
+        if (resetting && (!scrollableRef || !hasDragged.value)) {
           resetOffset();
           return props;
         }
 
-        const crossCoordinate = isVertical ? 'y' : 'x';
+        const oldOffset =
+          itemLayoutPositions.value[itemKey]?.[isVertical ? 'y' : 'x'] ?? 0;
         const itemCrossOffset = calculateItemCrossOffset({
           crossGap: gaps.cross,
           crossItemSizes,
@@ -309,11 +311,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           itemKey,
           numGroups
         });
+        if (itemCrossOffset === null) {
+          resetOffset();
+          return props;
+        }
         const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
         if (resetting) {
-          const oldOffset =
-            itemLayoutPositions.value[itemKey]?.[crossCoordinate] ?? 0;
           // Only compensate for the distance we can actually scroll back.
           const available = Math.max(0, scrollOffset?.value ?? 0);
           const scrollDistance = Math.max(
@@ -324,7 +328,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
             itemCrossSize === null
               ? null
               : { isVertical, itemCrossOffset, itemCrossSize };
-          ctx.resetting = true;
+          ctx.phase = GridLayoutPhase.RESETTING;
           return {
             ...props,
             gaps: prevProps?.gaps ?? gaps,
@@ -349,20 +353,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           }
         }
 
-        const activeItemIndex = keyToIndex.value[itemKey];
-        const itemAtActiveIndexKey = indexToKey[activeItemIndex!];
-        const itemAtActiveIndexOffset =
-          itemLayoutPositions.value[itemAtActiveIndexKey!]?.[crossCoordinate] ??
-          0;
-
         const startCrossOffset = Math.max(
           0,
-          itemAtActiveIndexOffset - itemCrossOffset + anchorShift
+          oldOffset - itemCrossOffset + anchorShift
         );
 
+        if (offset === null) ctx.phase = GridLayoutPhase.RESIZING;
         additionalCrossOffset.value = startCrossOffset;
-        ctx.resizing = !sortLocked.value;
-        sortLocked.value = true;
 
         return {
           ...props,
@@ -375,16 +372,15 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
+        collapseOnPickup,
         resetOffset,
         getAnchorShift,
         hasDragged,
         itemLayoutPositions,
-        keyToIndex,
         prevActiveItemKey,
         scrollPadding,
         scrollOffset,
         context,
-        sortLocked,
         scrollableRef
       ]
     );
@@ -396,7 +392,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         additionalCrossOffset,
         adjustOffset,
         containerId,
-        grab,
+        grabDimensions,
         layoutRequestId,
         setDragAnchor
       }

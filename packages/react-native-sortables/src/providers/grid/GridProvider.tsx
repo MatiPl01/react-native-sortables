@@ -25,6 +25,7 @@ export default function GridProvider({
   autoAdjustOffsetScrollPadding,
   children,
   collapseAnimationDuration,
+  collapseOnPickup,
   collapseSize,
   columnGap,
   isVertical,
@@ -39,6 +40,7 @@ export default function GridProvider({
       <AutoOffsetAdjustmentProvider
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
         collapseAnimationDuration={collapseAnimationDuration}
+        collapseOnPickup={collapseOnPickup}
         collapseSize={collapseSize}
       />
     ),

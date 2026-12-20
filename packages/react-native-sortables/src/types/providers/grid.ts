@@ -9,10 +9,7 @@ export type AutoOffsetAdjustmentContextType = {
     offset: Vector,
     handleRatio?: number
   ) => void;
-  grab: {
-    progress: SharedValue<number>;
-    getDimensions: (progress: number) => Dimensions | undefined;
-  };
+  grabDimensions: SharedValue<Dimensions | null>;
   adjustOffset: (size: Dimensions, offset: Vector) => Vector;
   additionalCrossOffset: SharedValue<null | number>;
   layoutRequestId: SharedValue<number>;

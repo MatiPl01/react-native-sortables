@@ -170,7 +170,7 @@ export default function useItemLayout(
     itemCurrentPositions,
     itemLayoutPositions,
     shouldAnimateLayout,
-    withLayoutAnimation = withTiming
+    withResizeTiming = withTiming
   } = useCommonValuesContext();
 
   const zIndex = useItemZIndex(key, activationAnimationProgress);
@@ -273,7 +273,7 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withLayoutAnimation(layoutPos);
+        position.value = withResizeTiming(layoutPos);
       } else {
         position.value = layoutPos;
       }
