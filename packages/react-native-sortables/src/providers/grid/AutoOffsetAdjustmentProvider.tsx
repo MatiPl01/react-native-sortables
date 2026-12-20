@@ -58,7 +58,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       customHandle,
       enableActiveItemSnap,
       itemLayoutPositions,
-      keyToIndex,
       prevActiveItemKey,
       snapOffsetX,
       snapOffsetY,
@@ -262,7 +261,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           return props;
         }
 
-        const crossCoordinate = isVertical ? 'y' : 'x';
+        const oldOffset =
+          itemLayoutPositions.value[itemKey]?.[isVertical ? 'y' : 'x'] ?? 0;
         const itemCrossOffset = calculateItemCrossOffset({
           crossGap: gaps.cross,
           crossItemSizes,
@@ -273,8 +273,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
         if (resetting) {
-          const oldOffset =
-            itemLayoutPositions.value[itemKey]?.[crossCoordinate] ?? 0;
           // Only compensate for the distance we can actually scroll back.
           const available = Math.max(0, scrollOffset?.value ?? 0);
           const scrollDistance = Math.max(
@@ -307,15 +305,9 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           }
         }
 
-        const activeItemIndex = keyToIndex.value[itemKey];
-        const itemAtActiveIndexKey = indexToKey[activeItemIndex!];
-        const itemAtActiveIndexOffset =
-          itemLayoutPositions.value[itemAtActiveIndexKey!]?.[crossCoordinate] ??
-          0;
-
         const startCrossOffset = Math.max(
           0,
-          itemAtActiveIndexOffset - itemCrossOffset + anchorShift
+          oldOffset - itemCrossOffset + anchorShift
         );
 
         additionalCrossOffset.value = startCrossOffset;
@@ -334,7 +326,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         resetOffset,
         getAnchorShift,
         itemLayoutPositions,
-        keyToIndex,
         prevActiveItemKey,
         scrollPadding,
         scrollOffset,
