@@ -211,22 +211,26 @@ describe('DragProvider', () => {
     expect(common.activeItemKey.value).toBe('a');
   });
 
-  it('keeps a smaller card at its natural size while its neighbours collapse', () => {
-    const grid = renderGrid({ collapseSize: 60 });
-    act(() =>
-      measurements.handleItemMeasurement('a', { height: 35, width: 100 })
-    );
-    advance(200);
-    const activation = activate('a');
-    moveTo(20);
-    advance(400);
-    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
-    expect(itemStyle(grid, 'b')).toEqual({ height: 60 });
-    expect(common.activeItemDimensions.value?.height).toBe(35);
-    act(() => drag.handleDragEnd('a', activation));
-    advance(900);
-    expect(common.itemHeights.value).toEqual({ a: 35, b: 100, c: 100 });
-  });
+  it.each([35, 60])(
+    'reserves the measured height of a %i point card until expansion ends',
+    height => {
+      const grid = renderGrid({ collapseSize: 60 });
+      act(() =>
+        measurements.handleItemMeasurement('a', { height, width: 100 })
+      );
+      advance(200);
+      const activation = activate('a');
+      moveTo(20);
+      advance(400);
+      expect(itemStyle(grid, 'a')).toEqual({ height });
+      expect(itemStyle(grid, 'b')).toEqual({ height: 60 });
+      expect(common.activeItemDimensions.value?.height).toBe(height);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(900);
+      expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+      expect(common.itemHeights.value).toEqual({ a: height, b: 100, c: 100 });
+    }
+  );
 
   it('can remove and re-enable the cap between drags', () => {
     const { rerender } = renderGrid({ collapseSize: 60 });
