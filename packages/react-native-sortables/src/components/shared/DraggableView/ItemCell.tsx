@@ -11,13 +11,24 @@ import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
 type TransformsArray = Array<TransformArrayItem>;
 
 export type ItemCellProps = ItemContentProps & {
-  itemKey: string;
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
   baseStyle: AnimatedStyleProp;
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
 };
+
+function renderDefaultItemContent(props: ItemContentProps) {
+  return (
+    <AnimatedOnLayoutView
+      entering={props.entering}
+      exiting={props.exiting}
+      style={[styles.inner, props.style]}
+      onLayout={props.onLayout}>
+      {props.children}
+    </AnimatedOnLayoutView>
+  );
+}
 
 export default function ItemCell({
   activationAnimationProgress,
@@ -31,8 +42,10 @@ export default function ItemCell({
   layoutStyleValue,
   onLayout
 }: ItemCellProps) {
-  const { overriddenCellDimensions, renderItemContent } =
-    useCommonValuesContext();
+  const {
+    overriddenCellDimensions,
+    renderItemContent = renderDefaultItemContent
+  } = useCommonValuesContext();
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -60,6 +73,7 @@ export default function ItemCell({
     children,
     entering,
     exiting,
+    itemKey,
     onLayout,
     style: [
       webDimensionsStyle,
@@ -69,14 +83,7 @@ export default function ItemCell({
 
   return (
     <Animated.View style={[baseStyle, styles.decoration, animatedCellStyle]}>
-      {renderItemContent ? (
-        renderItemContent(itemKey, contentProps)
-      ) : (
-        <AnimatedOnLayoutView
-          {...contentProps}
-          style={[styles.inner, contentProps.style]}
-        />
-      )}
+      {renderItemContent(contentProps)}
     </Animated.View>
   );
 }

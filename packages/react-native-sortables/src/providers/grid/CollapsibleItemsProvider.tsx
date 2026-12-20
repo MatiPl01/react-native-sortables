@@ -38,9 +38,9 @@ import {
   useCustomHandleContext
 } from '../shared';
 import {
-  AutoOffsetAdjustmentContext,
-  type AutoOffsetAdjustmentContextType
-} from '../shared/AutoOffsetAdjustmentContext';
+  DragOffsetContext,
+  type DragOffsetContextType
+} from '../shared/DragOffsetContext';
 import { createProvider } from '../utils';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 import useCollapseMeasurements from './hooks/useCollapseMeasurements';
@@ -75,7 +75,7 @@ type CollapsibleItemsProviderProps = PropsWithChildren<
 
 const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
   guarded: false
-})<CollapsibleItemsProviderProps, AutoOffsetAdjustmentContextType>(
+})<CollapsibleItemsProviderProps, DragOffsetContextType>(
   ({
     autoAdjustOffsetScrollPadding: padding,
     children,
@@ -425,14 +425,13 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     const itemValues = useMemo<CommonValuesContextType>(
       () => ({
         ...common,
-        renderItemContent: (itemKey, props) => (
+        renderItemContent: props => (
           <CollapsibleItem
             {...props}
             collapseSize={collapseSize}
             dimension={dimension}
             expandedSizes={frozenSizes}
             getItemRef={getItemRef}
-            itemKey={itemKey}
             progress={resizeProgress}
           />
         ),
@@ -471,7 +470,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       }
     };
   },
-  AutoOffsetAdjustmentContext
+  DragOffsetContext
 );
 
 export { CollapsibleItemsProvider };

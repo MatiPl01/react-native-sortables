@@ -17,9 +17,9 @@ import type {
   SortStrategyFactory
 } from '../../types';
 import {
-  useAutoOffsetAdjustmentContext,
   useCommonValuesContext,
   useDragContext,
+  useDragOffsetContext,
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES } from './GridLayoutProvider';
@@ -51,7 +51,7 @@ jest.mock('react-native-reanimated', () => ({
 let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
-let adjustment: ReturnType<typeof useAutoOffsetAdjustmentContext>;
+let adjustment: ReturnType<typeof useDragOffsetContext>;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
@@ -59,7 +59,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
-  adjustment = useAutoOffsetAdjustmentContext(common.containerId);
+  adjustment = useDragOffsetContext(common.containerId);
   return GRID_STRATEGIES.insert();
 };
 

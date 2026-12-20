@@ -15,9 +15,9 @@ import type {
 } from '../../../types';
 import { areValuesDifferent, reconcilePositions } from '../../../utils';
 import {
-  useAutoOffsetAdjustmentContext,
   useAutoScrollContext,
   useCommonValuesContext,
+  useDragOffsetContext,
   useItemsCount,
   useMeasurementsContext
 } from '../../shared';
@@ -64,7 +64,7 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   } = useCommonValuesContext();
   const { applyControlledContainerDimensions } = useMeasurementsContext();
   const { adaptLayoutProps, layoutRequestId } =
-    useAutoOffsetAdjustmentContext(containerId) ?? {};
+    useDragOffsetContext(containerId) ?? {};
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
 

@@ -9,7 +9,6 @@ import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
 
 type CollapsibleItemProps = ItemContentProps & {
-  itemKey: string;
   getItemRef?: (key: string) => RefCallback<View>;
   dimension: Dimension;
   expandedSizes: SharedValue<ItemSizes>;

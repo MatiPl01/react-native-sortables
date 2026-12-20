@@ -3,7 +3,7 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import type { Dimensions, GridLayoutProps, Vector } from '../../types';
 
-export type AutoOffsetAdjustmentContextType = {
+export type DragOffsetContextType = {
   containerId: number;
   isDragBlocked: () => boolean;
   setDragAnchor: (
@@ -24,10 +24,11 @@ export type AutoOffsetAdjustmentContextType = {
   ) => GridLayoutProps;
 };
 
-export const AutoOffsetAdjustmentContext =
-  createContext<AutoOffsetAdjustmentContextType | null>(null);
+export const DragOffsetContext = createContext<DragOffsetContextType | null>(
+  null
+);
 
-export function useAutoOffsetAdjustmentContext(containerId: number) {
-  const adjustment = useContext(AutoOffsetAdjustmentContext);
+export function useDragOffsetContext(containerId: number) {
+  const adjustment = useContext(DragOffsetContext);
   return adjustment?.containerId === containerId ? adjustment : null;
 }
