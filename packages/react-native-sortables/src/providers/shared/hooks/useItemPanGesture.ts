@@ -50,16 +50,18 @@ export default function useItemPanGesture(
           return;
         }
 
+        const finishDrag = () => {
+          if (activeItemKey.value !== key) return;
+          handleDragEnd(key, activationAnimationProgress);
+          control.end();
+        };
+
         scheduleDragEnd(
+          finishDrag,
           hasDragged,
           triggerOriginPosition,
           currentTouch,
-          event.changedTouches?.[0],
-          () => {
-            if (activeItemKey.value !== key) return;
-            handleDragEnd(key, activationAnimationProgress);
-            control.end();
-          }
+          event
         );
       }
     },
