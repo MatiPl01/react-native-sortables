@@ -63,6 +63,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     collapseSize
   }) => {
     const {
+      activeAnimationProgress,
       activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
       activeItemDropped,
@@ -95,7 +96,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       resetTimeoutId: -1
     });
 
-    const { grabDimensions, itemValues } = useItemCollapse({
+    const { grabDimensions, itemValues, measureItems } = useItemCollapse({
       context,
       duration: collapseAnimationDuration,
       pendingOffset: additionalCrossOffset,
@@ -150,10 +151,22 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         if (isActive) return;
         ctx.anchor = undefined;
         if (
-          !dropped ||
           additionalCrossOffset.value === null ||
           ctx.phase === GridLayoutPhase.RESETTING
         ) {
+          return;
+        }
+        if (!dropped) {
+          if (!measureItems) return;
+          // Let onDragEnd update the content before measuring it.
+          ctx.resetTimeoutId = setAnimatedTimeout(() => {
+            if (
+              additionalCrossOffset.value !== null &&
+              activeAnimationProgress.value > 0
+            ) {
+              measureItems();
+            }
+          });
           return;
         }
 

@@ -18,6 +18,8 @@ import type {
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
+import * as itemRef from '../grid/hooks/useCollapseItemRef';
+import * as collapseMeasurements from '../grid/hooks/useCollapseMeasurements';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';
@@ -67,6 +69,7 @@ type GridProps = Pick<
   | 'collapseOnPickup'
   | 'collapseSize'
   | 'dragActivationDistance'
+  | 'dropAnimationDuration'
   | 'enableActiveItemSnap'
   | 'onActiveItemDropped'
   | 'onDragEnd'
@@ -272,6 +275,147 @@ describe('DragProvider', () => {
     act(() => drag.handleDragEnd('a', activation));
     advance(1000);
     expect(itemStyle(grid, 'a')).toEqual({ width: 'auto' });
+  });
+
+  it('returns to automatic sizing and uses the new measurement on the next drag', () => {
+    const grid = renderGrid({ collapseSize: 60 });
+    const setHeights = (heights: Record<string, number>) => {
+      act(() => {
+        for (const [key, height] of Object.entries(heights)) {
+          measurements.handleItemMeasurement(key, { height, width: 100 });
+        }
+      });
+      advance(100);
+    };
+    setHeights({ a: 120, b: 36, c: 85 });
+    const card = () => itemStyle(grid, 'a');
+    const activation = activate('a');
+    moveTo(20);
+    expect(card()).toEqual({ height: 'auto' });
+    advance(400);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 60 });
+
+    expect(card()).toEqual({ height: 60 });
+    setHeights({ c: 50 });
+    expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 50 });
+    expect(common.activeItemDimensions.value?.height).toBe(60);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(200);
+    expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 50 });
+    advance(240);
+    expect(card()?.height).toBeGreaterThan(60);
+    expect(card()?.height).toBeLessThan(120);
+    advance(400);
+    expect(card()).toEqual({ height: 'auto' });
+
+    setHeights({ a: 150 });
+    expect(common.itemHeights.value).toEqual({ a: 150, b: 36, c: 50 });
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+    advance(400);
+    moveTo(20);
+    advance(120);
+    const height = Number(card()?.height);
+    expect(height).toBeGreaterThan(60);
+    expect(height).toBeLessThan(150);
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height / 2);
+    advance(400);
+    expect(card()).toEqual({ height: 60 });
+  });
+
+  it.each([
+    { duration: 300, reads: 0, web: false },
+    { duration: 0, reads: 0, web: true },
+    { duration: 300, reads: KEYS.length, web: true }
+  ])(
+    'drops without extra React commits (web: $web, duration: $duration)',
+    async ({ duration, reads, web }) => {
+      mockIsWeb = web;
+      if (web) {
+        const webMeasurements = jest.requireActual<typeof collapseMeasurements>(
+          '../grid/hooks/useCollapseMeasurements.ts'
+        );
+        const webRef = jest.requireActual<typeof itemRef>(
+          '../grid/hooks/useCollapseItemRef.ts'
+        );
+        jest
+          .spyOn(collapseMeasurements, 'default')
+          .mockImplementation(webMeasurements.default);
+        jest.spyOn(itemRef, 'default').mockImplementation(webRef.default);
+      }
+      const commits = jest.fn();
+      const readHeight = jest.fn((height: string) =>
+        height === 'auto' ? 135 : 60
+      );
+      const grid = renderGrid(
+        { collapseSize: 60, dropAnimationDuration: duration },
+        commits
+      );
+      for (const view of grid.UNSAFE_root.findAllByType(View)) {
+        const style = { height: '60px' };
+        Object.defineProperties(view.instance, {
+          offsetHeight: { get: () => readHeight(style.height) },
+          offsetWidth: { value: 100 },
+          style: { value: style }
+        });
+      }
+      const activation = activate('a');
+      moveTo(20);
+      advance(400);
+      expect(readHeight).not.toHaveBeenCalled();
+      commits.mockClear();
+      act(() => drag.handleDragEnd('a', activation));
+      await act(() => jest.advanceTimersByTimeAsync(100));
+      advance(900);
+      expect(commits).not.toHaveBeenCalled();
+      expect(readHeight).toHaveBeenCalledTimes(reads);
+      expect(common.itemHeights.value).toMatchObject({
+        a: reads ? 135 : 100
+      });
+      expect(common.activeItemDropped.value).toBe(true);
+    }
+  );
+
+  it('uses the size measured during drop without starting expansion early', () => {
+    const grid = renderGrid({ collapseSize: 60 });
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(50);
+    act(() => {
+      measurements.handleItemMeasurement('a', { height: 75, width: 100 });
+    });
+    advance(120);
+
+    expect(common.activeItemDropped.value).toBe(false);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 60 });
+
+    advance(700);
+    expect(common.itemHeights.value).toMatchObject({ a: 75 });
+    activate('b');
+    expect(common.activeItemKey.value).toBe('b');
+  });
+
+  it('unlocks on drop when every item shrank below the cap', () => {
+    renderGrid({ collapseSize: 60 });
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(50);
+    act(() => {
+      KEYS.forEach(key =>
+        measurements.handleItemMeasurement(key, { height: 45, width: 100 })
+      );
+    });
+    advance(100);
+    expect(common.activeItemDropped.value).toBe(false);
+    advance(300);
+    expect(common.itemHeights.value).toEqual({ a: 45, b: 45, c: 45 });
+    activate('b');
+    expect(common.activeItemKey.value).toBe('b');
   });
 
   it('leaves the layout unchanged when all items fit the cap', () => {

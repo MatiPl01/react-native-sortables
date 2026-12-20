@@ -9,7 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import AnimatedOnLayoutView from '../../../components/shared/AnimatedOnLayoutView';
-import { IS_WEB } from '../../../constants';
 import type {
   CommonValuesContextType,
   Dimension,
@@ -19,12 +18,17 @@ import type {
 import { GridLayoutPhase } from '../../../types';
 import { error, resolveDimension } from '../../../utils';
 import { useCommonValuesContext } from '../../shared';
+import useCollapseItemRef, { styles } from './useCollapseItemRef';
+import useCollapseMeasurements, {
+  type ItemViews
+} from './useCollapseMeasurements';
 
 type Collapse = {
   dimension: Dimension;
   resizingSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
   size: number;
+  views: ItemViews;
 };
 
 function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
@@ -58,8 +62,9 @@ function CollapsibleItem({
   collapse: Collapse;
   itemKey: string;
 }) {
-  const horizontal = collapse.dimension === 'width';
-  const { dimension, progress, resizingSizes, size } = collapse;
+  const { dimension, progress, resizingSizes, size, views } = collapse;
+  const horizontal = dimension === 'width';
+  const itemRef = useCollapseItemRef(views, itemKey);
   const resize = useAnimatedStyle(() => {
     const expanded = resolveDimension(resizingSizes.value, itemKey);
     return {
@@ -76,7 +81,10 @@ function CollapsibleItem({
   }));
 
   return (
-    <Animated.View {...props} style={[horizontal && styles.row, style, resize]}>
+    <Animated.View
+      {...props}
+      ref={itemRef}
+      style={[horizontal && styles.row, style, resize]}>
       {children}
       {onLayout && (
         <AnimatedOnLayoutView
@@ -88,10 +96,6 @@ function CollapsibleItem({
     </Animated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
-});
 
 export default function useItemCollapse({
   context,
@@ -126,6 +130,7 @@ export default function useItemCollapse({
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
+  const { measureItems, views } = useCollapseMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
@@ -168,7 +173,8 @@ export default function useItemCollapse({
       dimension,
       progress,
       resizingSizes,
-      size
+      size,
+      views
     };
     return {
       ...common,
@@ -192,8 +198,9 @@ export default function useItemCollapse({
     resize,
     resizingSizes,
     size,
-    sizeKey
+    sizeKey,
+    views
   ]);
 
-  return { grabDimensions, itemValues };
+  return { grabDimensions, itemValues, measureItems };
 }
