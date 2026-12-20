@@ -120,12 +120,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const {
-    additionalCrossOffset: pendingOffset,
-    adjustOffset,
-    resizeProgress,
-    setDragAnchor
-  } = useAutoOffsetAdjustmentContext(containerId) ?? {};
+  const { dragOffsets, isDragBlocked, setDragAnchor } =
+    useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
@@ -178,11 +174,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
+      offsets: dragOffsets?.value,
       offsetX: snapOffsetX.value,
       offsetY: snapOffsetY.value,
       pickup: context.value.pickup,
       progress: activeAnimationProgress.value,
-      resizeProgress: resizeProgress?.value ?? 1,
       scrollDiff: scrollOffsetDiff?.value,
       startTouch: context.value.touchStartTouch,
       touch: currentTouch.value
@@ -195,11 +191,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       handleOffset,
       handleSize,
       key,
+      offsets,
       offsetX,
       offsetY,
       pickup,
       progress,
-      resizeProgress: resize,
       scrollDiff,
       startTouch,
       touch
@@ -255,26 +251,25 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         };
       };
 
-      const offset = enableSnap
-        ? calculateSnapOffset(
-            offsetX,
-            offsetY,
-            handleSize ?? activeDimensions,
-            handleOffset
-          )
-        : pickup.offset;
-
-      // Sorting uses the final offset even while the item is resizing.
-      const targetOffset = adjustOffset?.(offset, enableSnap, 1) ?? offset;
-      let grabOffset = targetOffset;
-      if (adjustOffset && resize < 1) {
-        grabOffset = adjustOffset(offset, enableSnap, resize);
-      }
-      if (enableSnap && progress !== 1) {
-        const start =
-          adjustOffset?.(pickup.offset, false, resize) ?? pickup.offset;
-        grabOffset = interpolateVector(progress, start, grabOffset);
-      }
+      const targetOffset =
+        offsets?.target ??
+        (enableSnap
+          ? calculateSnapOffset(
+              offsetX,
+              offsetY,
+              handleSize ?? activeDimensions,
+              handleOffset
+            )
+          : pickup.offset);
+      const currentOffset = offsets?.current ?? targetOffset;
+      const grabOffset =
+        enableSnap && progress !== 1
+          ? interpolateVector(
+              progress,
+              offsets?.touch ?? pickup.offset,
+              currentOffset
+            )
+          : currentOffset;
       const position = positionFor(grabOffset);
       setActiveItemPosition(key, position);
 
@@ -441,10 +436,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       const touch = e.allTouches[0];
       if (
         !touch ||
-        // Sorting is disabled, or locked until the auto offset adjustment
-        // is reset
         !sortEnabled.value ||
-        (pendingOffset && pendingOffset.value !== null) ||
+        isDragBlocked?.() ||
         // Absolute layout is not applied yet
         !usesAbsoluteLayout.value ||
         // Another item is already being touched/activated
@@ -500,7 +493,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       itemHeights,
       itemWidths,
       itemLayoutPositions,
-      pendingOffset,
+      isDragBlocked,
       sortEnabled,
       usesAbsoluteLayout
     ]
