@@ -1,15 +1,10 @@
-import type { TouchData } from 'react-native-gesture-handler';
-import type { SharedValue } from 'react-native-reanimated';
+import type { ScheduleDragEnd } from '../types';
 
-import type { Vector } from '../types';
-
-export function scheduleDragEnd(
-  hasDragged: SharedValue<boolean>,
-  position: SharedValue<null | Vector>,
-  _currentTouch: SharedValue<null | TouchData>,
-  _release: TouchData | undefined,
-  finishDrag: () => void
-) {
+export const scheduleDragEnd: ScheduleDragEnd = (
+  finishDrag,
+  hasDragged,
+  position
+) => {
   if (!hasDragged.value) {
     finishDrag();
     return;
@@ -24,4 +19,4 @@ export function scheduleDragEnd(
       finishDrag();
     }
   });
-}
+};
