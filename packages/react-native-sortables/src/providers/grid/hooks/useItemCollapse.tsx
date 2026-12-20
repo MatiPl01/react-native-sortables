@@ -8,21 +8,21 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated';
 
-import AnimatedOnLayoutView from '../../components/shared/AnimatedOnLayoutView';
+import AnimatedOnLayoutView from '../../../components/shared/AnimatedOnLayoutView';
 import type {
   CommonValuesContextType,
   Dimension,
   ItemContentProps,
   ItemSizes
-} from '../../types';
-import { GridLayoutPhase } from '../../types';
-import { error, resolveDimension } from '../../utils';
-import { useCommonValuesContext } from '../shared';
+} from '../../../types';
+import { GridLayoutPhase } from '../../../types';
+import { error, resolveDimension } from '../../../utils';
+import { useCommonValuesContext } from '../../shared';
 import {
   styles,
   useCollapseItemRef,
   useCollapseMeasurements
-} from './collapseItem';
+} from '../collapseItem';
 
 type Collapse = {
   dimension: Dimension;

@@ -19,7 +19,7 @@ import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import * as collapseItem from '../grid/collapseItem';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
 import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
-import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
+import { useAutoOffsetAdjustmentContext } from '../shared';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';
