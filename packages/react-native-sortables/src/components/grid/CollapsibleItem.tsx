@@ -31,7 +31,7 @@ export default function CollapsibleItem({
       [dimension]:
         length !== null && length > collapseSize
           ? length - (length - collapseSize) * progress.value
-          : 'auto'
+          : (length ?? 'auto')
     };
   });
 
