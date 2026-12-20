@@ -3,7 +3,7 @@ import type { Dimensions, Offset, Vector } from '../types';
 import { areVectorsDifferent, gt, lt } from './equality';
 import { error } from './logs';
 
-const getOffsetDistance = (
+export const getOffsetDistance = (
   providedOffset: Offset,
   distance: number
 ): number => {

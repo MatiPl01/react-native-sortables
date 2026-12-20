@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   type AnimatedRef,
   makeMutable,
+  measure,
   scrollTo
 } from 'react-native-reanimated';
 
@@ -42,7 +43,7 @@ const scrollableRef = { current: null } as unknown as AnimatedRef<View>;
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<object>('react-native-reanimated'),
   __esModule: true,
-  measure: () => null,
+  measure: jest.fn(() => null),
   scrollTo: jest.fn(),
   useScrollViewOffset: () => mockScrollOffset
 }));
@@ -63,6 +64,20 @@ const useCapturingStrategy: SortStrategyFactory = () => {
 };
 
 const noop = jest.fn();
+
+function mockViewport(height: number, gridStart: number) {
+  jest.mocked(measure).mockImplementation(ref => ({
+    height,
+    pageX: 0,
+    pageY:
+      (ref as unknown) === scrollableRef
+        ? 0
+        : gridStart - mockScrollOffset.value,
+    width: 300,
+    x: 0,
+    y: 0
+  }));
+}
 
 const touchEvent = (absoluteY: number, absoluteX = 10) =>
   ({
@@ -92,6 +107,8 @@ function measureHeights(height: number) {
 
 type GridProps = {
   autoAdjustOffsetDuringDrag?: boolean;
+  autoAdjustOffsetScrollPadding?: [number, number] | null | number;
+  autoScrollMaxOverscroll?: [number, number] | number;
   columns?: number;
   keys?: Array<string>;
   scrollable?: boolean;
@@ -100,6 +117,8 @@ type GridProps = {
 
 const Grid = ({
   autoAdjustOffsetDuringDrag = true,
+  autoAdjustOffsetScrollPadding,
+  autoScrollMaxOverscroll,
   columns = 1,
   keys = KEYS,
   scrollable,
@@ -108,6 +127,8 @@ const Grid = ({
   <GestureHandlerRootView>
     <Sortable.Grid
       autoAdjustOffsetDuringDrag={autoAdjustOffsetDuringDrag}
+      autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+      autoScrollMaxOverscroll={autoScrollMaxOverscroll}
       columns={columns}
       data={keys}
       renderItem={() => <View />}
@@ -165,6 +186,7 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   afterEach(() => {
     mockIsAndroid = false;
     mockScrollOffset.value = 0;
+    jest.mocked(measure).mockReturnValue(null);
   });
 
   it('mounts the adjustment provider only when requested', () => {
@@ -175,6 +197,24 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
     rerender(<Grid autoAdjustOffsetDuringDrag={false} />);
     expect(adjustment).toBeNull();
   });
+
+  it.each([
+    { shift: 0, snap: 18 },
+    { shift: 22.5, snap: '37.5%' as const }
+  ])(
+    'adjusts the layout by the change in snap offset ($snap)',
+    ({ shift, snap }) => {
+      renderGrid();
+      act(() => {
+        common.snapOffsetY.value = snap;
+      });
+      startDrag('a', 10);
+      moveTo(20);
+      measureHeights(COLLAPSED);
+      advance(400);
+      expect(common.itemLayoutPositions.value.a?.y).toBeCloseTo(shift);
+    }
+  );
 
   it('does not apply the parent offset to a nested grid', () => {
     render(
@@ -211,6 +251,33 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
   });
 
   it.each([
+    { expected: 25, padding: undefined },
+    { expected: 32, padding: [12, 32] as [number, number] },
+    { expected: 0, padding: null }
+  ])(
+    'applies scroll padding $padding after expansion',
+    ({ expected, padding }) => {
+      renderGrid({ autoAdjustOffsetScrollPadding: padding, scrollable: true });
+      const progress = startDrag('a', 10);
+      moveTo(18);
+      measureHeights(COLLAPSED);
+      advance(400);
+      act(() => drag.handleDragEnd('a', progress));
+
+      // The expanded card ends exactly at the viewport edge.
+      mockViewport(180, 80);
+      jest.mocked(scrollTo).mockClear();
+      setHeights(EXPANDED);
+      advance(900);
+      if (expected) {
+        expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, expected, true);
+      } else {
+        expect(scrollTo).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it.each([
     { distance: 0, scroll: -12 },
     { distance: 0, scroll: 0 },
     { distance: 12, scroll: 12 },
@@ -244,6 +311,45 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     }
   );
+
+  it('uses the collapsed bounds for asymmetric overscroll and restores the layout on drop', async () => {
+    const viewport = 120;
+    const gridStart = 70;
+    const overscroll: [number, number] = [15, 25];
+    mockScrollOffset.value = 100;
+    mockViewport(viewport, gridStart);
+    renderGrid({
+      autoScrollMaxOverscroll: overscroll,
+      scrollable: true
+    });
+    expect(adjustment).not.toBeNull();
+    const progress = startDrag('a', 10);
+    moveTo(18);
+    measureHeights(COLLAPSED);
+    moveTo(170);
+    await act(() => jest.advanceTimersByTimeAsync(800));
+    const start = gridStart + (EXPANDED - COLLAPSED) / 2;
+    const end = start + KEYS.length * COLLAPSED;
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      scrollableRef,
+      0,
+      end - viewport + overscroll[1],
+      false
+    );
+    moveTo(0);
+    await act(() => jest.advanceTimersByTimeAsync(800));
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      scrollableRef,
+      0,
+      start - overscroll[0],
+      false
+    );
+    act(() => drag.handleDragEnd('a', progress));
+    setHeights(EXPANDED);
+    advance(900);
+    expect(common.sortLocked.value).toBe(false);
+    expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+  });
 
   it('reorders when no item changes size during the drag', () => {
     renderGrid();
@@ -377,6 +483,22 @@ describe('Sortable.Grid autoAdjustOffsetDuringDrag', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     }
   );
+
+  it('keeps the active card in place if the reverse index lags during a resize', () => {
+    renderGrid();
+    startDrag('b', 110);
+    moveTo(120);
+    const before = common.itemLayoutPositions.value.b?.y;
+    act(() => {
+      common.keyToIndex.value = { a: 1, b: 0, c: 2, d: 3 };
+      measurements.handleItemMeasurement('a', {
+        height: COLLAPSED,
+        width: 300
+      });
+    });
+    advance(100);
+    expect(common.itemLayoutPositions.value.b?.y).toBe(before);
+  });
 
   it.each(['ios', 'android'])(
     'aligns the scroll with the first shifted frame on %s',
