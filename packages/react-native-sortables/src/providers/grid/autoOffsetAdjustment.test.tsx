@@ -65,6 +65,20 @@ const useCapturingStrategy: SortStrategyFactory = () => {
 
 const noop = jest.fn();
 
+function mockViewport(height: number, gridStart: number) {
+  jest.mocked(measure).mockImplementation(ref => ({
+    height,
+    pageX: 0,
+    pageY:
+      (ref as unknown) === scrollableRef
+        ? 0
+        : gridStart - mockScrollOffset.value,
+    width: 300,
+    x: 0,
+    y: 0
+  }));
+}
+
 const touchEvent = (absoluteY: number, absoluteX = 10) =>
   ({
     allTouches: [{ absoluteX, absoluteY, id: 0, x: 10, y: 10 }]
@@ -88,6 +102,7 @@ type GridProps = {
   autoAdjustOffsetScrollPadding?: [number, number] | null | number;
   autoScrollMaxOverscroll?: [number, number] | number;
   collapseAnimationDuration?: number;
+  collapseOnPickup?: boolean;
   collapseSize?: number;
   columns?: number;
   keys?: Array<string>;
@@ -99,6 +114,7 @@ const Grid = ({
   autoAdjustOffsetScrollPadding,
   autoScrollMaxOverscroll,
   collapseAnimationDuration,
+  collapseOnPickup,
   collapseSize,
   columns = 1,
   keys = KEYS,
@@ -110,6 +126,7 @@ const Grid = ({
       autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
       autoScrollMaxOverscroll={autoScrollMaxOverscroll}
       collapseAnimationDuration={collapseAnimationDuration}
+      collapseOnPickup={collapseOnPickup}
       collapseSize={collapseSize}
       columns={columns}
       data={keys}
@@ -142,6 +159,8 @@ function startDrag(key: string, absoluteY: number) {
 
 function dragAndDrop(key: string) {
   const progress = startDrag(key, 10);
+  moveTo(18);
+  expect(common.activeItemBroughtToFront.value).toBe(true);
   act(() => {
     drag.handleDragEnd(key, progress);
   });
@@ -221,39 +240,42 @@ describe('Sortable.Grid collapseSize', () => {
       advance(300);
       moveTo(20);
       const second = common.itemCurrentPositions.value.b!;
-      expect(adjustment!.grab.progress.value).toBe(1);
+      expect(second.value?.y).toBe(70);
       expect(second.value).toEqual(common.itemLayoutPositions.value.b);
       act(() => drag.handleDragEnd('a', activation));
       advance(180);
-      expect(adjustment!.grab.progress.value).toBe(1);
+      expect(second.value?.y).toBe(70);
       advance(180);
-      expect(adjustment!.grab.progress.value).toBe(0);
       expect(second.value?.y).toBe(EXPANDED);
-      expect(common.sortLocked.value).toBe(false);
+      expect(adjustment!.additionalCrossOffset.value).toBeNull();
     }
   );
 
-  it('keeps neighboring cards in sync with a longer resize in both directions', () => {
-    renderGrid({ collapseAnimationDuration: 700 });
-    const activation = startDrag('a', 10);
-    moveTo(20);
-    const second = common.itemCurrentPositions.value.b!;
-    const check = () => {
-      const fraction = adjustment!.grab.progress.value;
-      expect(fraction).toBeGreaterThan(0);
-      expect(fraction).toBeLessThan(1);
-      expect(second.value?.y).toBeCloseTo(EXPANDED - 30 * fraction, 0);
-    };
-    advance(300);
-    check();
-    advance(400);
-    expect(second.value?.y).toBe(70);
-    act(() => drag.handleDragEnd('a', activation));
-    advance(670);
-    check();
-    advance(450);
-    expect(second.value?.y).toBe(EXPANDED);
-  });
+  it.each([false, true])(
+    'keeps neighboring cards in sync during collapse and expansion (scrollable: %s)',
+    scrollable => {
+      renderGrid({ collapseAnimationDuration: 700, scrollable });
+      const activation = startDrag('a', 10);
+      moveTo(20);
+      const second = common.itemCurrentPositions.value.b!;
+      const check = () => {
+        const top = second.value!.y;
+        const height = common.itemCurrentPositions.value.c!.value!.y - top;
+        expect(height).toBeGreaterThan(COLLAPSED);
+        expect(height).toBeLessThan(EXPANDED);
+        expect(top).toBeCloseTo((EXPANDED + height) / 2, 0);
+      };
+      advance(300);
+      check();
+      advance(400);
+      expect(second.value?.y).toBe(70);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(670);
+      check();
+      advance(450);
+      expect(second.value?.y).toBe(EXPANDED);
+    }
+  );
 
   it('still animates reorders after an instant collapse', () => {
     renderGrid({ collapseAnimationDuration: 0 });
@@ -289,9 +311,24 @@ describe('Sortable.Grid collapseSize', () => {
     const progress = startDrag('a', 10);
     measureHeights(90);
     expect(getItemOffsets()).toEqual([0, 90, 180, 270]);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
     act(() => drag.handleDragEnd('a', progress));
     advance(500);
+    expect(canStartDrag()).toBe(true);
+  });
+
+  it('restores a stationary pickup without scrolling the viewport', () => {
+    mockScrollOffset.value = 50;
+    renderGrid({ collapseOnPickup: true, scrollable: true });
+    const activation = startDrag('a', 10);
+    advance(400);
+    expect(common.activeItemDimensions.value?.height).toBe(COLLAPSED);
+    mockViewport(180, 130);
+    jest.mocked(scrollTo).mockClear();
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     expect(canStartDrag()).toBe(true);
   });
 
@@ -310,7 +347,7 @@ describe('Sortable.Grid collapseSize', () => {
     act(() => drag.handleDragEnd('b', progress));
     advance(500);
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
   });
 
   it.each([
@@ -327,14 +364,7 @@ describe('Sortable.Grid collapseSize', () => {
       act(() => drag.handleDragEnd('a', progress));
 
       // The expanded card ends exactly at the viewport edge.
-      jest.mocked(measure).mockImplementation(ref => ({
-        height: 180,
-        pageX: 0,
-        pageY: (ref as unknown) === scrollableRef ? 0 : 80,
-        width: 300,
-        x: 0,
-        y: 0
-      }));
+      mockViewport(180, 80);
       jest.mocked(scrollTo).mockClear();
       advance(900);
       if (expected) {
@@ -376,7 +406,7 @@ describe('Sortable.Grid collapseSize', () => {
           false
         );
       }
-      expect(common.sortLocked.value).toBe(false);
+      expect(adjustment!.additionalCrossOffset.value).toBeNull();
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     }
   );
@@ -386,17 +416,7 @@ describe('Sortable.Grid collapseSize', () => {
     const gridStart = 70;
     const overscroll: [number, number] = [15, 25];
     mockScrollOffset.value = 100;
-    jest.mocked(measure).mockImplementation(ref => ({
-      height: viewport,
-      pageX: 0,
-      pageY:
-        (ref as unknown) === scrollableRef
-          ? 0
-          : gridStart - mockScrollOffset.value,
-      width: 300,
-      x: 0,
-      y: 0
-    }));
+    mockViewport(viewport, gridStart);
     renderGrid({
       autoScrollMaxOverscroll: overscroll,
       collapseSize: COLLAPSED,
@@ -424,7 +444,7 @@ describe('Sortable.Grid collapseSize', () => {
     );
     act(() => drag.handleDragEnd('a', progress));
     advance(900);
-    expect(common.sortLocked.value).toBe(false);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
   });
 
@@ -458,7 +478,7 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it('keeps sorting enabled when items are resized after drags with no size change', () => {
-    renderGrid();
+    renderGrid({ collapseSize: 120 });
     dragAndDrop('a');
     dragAndDrop('a');
 
@@ -468,11 +488,31 @@ describe('Sortable.Grid collapseSize', () => {
     expect(canStartDrag()).toBe(true);
   });
 
+  it('blocks another pickup during a drop even when the offset is zero', () => {
+    renderGrid();
+    act(() => {
+      common.snapOffsetY.value = 20;
+    });
+    const activation = startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    expect(adjustment!.additionalCrossOffset.value).toBe(0);
+
+    const fail = jest.fn();
+    act(() => {
+      drag.handleTouchStart(touchEvent(110), 'b', makeMutable(0), noop, fail);
+    });
+    expect(fail).toHaveBeenCalledTimes(1);
+    advance(900);
+    expect(canStartDrag()).toBe(true);
+  });
+
   it('unlocks sorting when the adjustment is turned off with the offset applied', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('c', 210);
     moveTo(250);
-    expect(common.sortLocked.value).toBe(true);
+    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
     act(() => {
       drag.handleDragEnd('c', progress);
     });
@@ -558,6 +598,22 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
+  it('keeps the active card in place if the reverse index lags during a resize', () => {
+    renderGrid();
+    startDrag('b', 110);
+    moveTo(120);
+    const before = common.itemLayoutPositions.value.b?.y;
+    act(() => {
+      common.keyToIndex.value = { a: 1, b: 0, c: 2, d: 3 };
+      measurements.handleItemMeasurement('a', {
+        height: COLLAPSED,
+        width: 300
+      });
+    });
+    advance(100);
+    expect(common.itemLayoutPositions.value.b?.y).toBe(before);
+  });
+
   it.each(['ios', 'android'])(
     'aligns the scroll with the first shifted frame on %s',
     platform => {
@@ -609,7 +665,7 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
   });
 
-  it('shrinks the container when an item is removed right after the release', () => {
+  it('shrinks the container when a card is removed after a stationary hold', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('d', 310);
     act(() => {
@@ -620,6 +676,24 @@ describe('Sortable.Grid collapseSize', () => {
     advance(50);
 
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
+  });
+
+  it('restores the grid without scrolling to a card removed on release', () => {
+    const { rerender } = renderGrid({ scrollable: true });
+    const progress = startDrag('d', 310);
+    moveTo(318);
+    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
+    act(() => drag.handleDragEnd('d', progress));
+    jest.mocked(scrollTo).mockClear();
+
+    rerender(
+      <Grid collapseSize={COLLAPSED} keys={KEYS.slice(0, 3)} scrollable />
+    );
+    advance(900);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(common.containerHeight.value).toBe(3 * EXPANDED);
+    expect(adjustment!.additionalCrossOffset.value).toBeNull();
   });
 
   it('shrinks the container when a reorder during the drag makes the grid shorter', () => {

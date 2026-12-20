@@ -109,9 +109,8 @@ export type CommonValuesContextType =
       // OTHER
       containerRef: AnimatedRef<View>;
       sortEnabled: SharedValue<boolean>;
-      sortLocked: SharedValue<boolean>; // blocks new drags without touching sortEnabled
       usesAbsoluteLayout: SharedValue<boolean>;
-      withLayoutAnimation?: <T extends AnimatableValue>(target: T) => T;
+      withResizeTiming?: <T extends AnimatableValue>(target: T) => T;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
       customHandle: boolean;

@@ -5,10 +5,7 @@ import type { Dimensions, GridLayoutProps, Vector } from '../layout';
 export type AutoOffsetAdjustmentContextType = {
   containerId: number;
   setDragAnchor: (size: Dimensions, offset: Vector) => void;
-  grab: {
-    progress: SharedValue<number>;
-    getDimensions: (progress: number) => Dimensions | undefined;
-  };
+  grabDimensions: SharedValue<Dimensions | null>;
   adjustOffset: (size: Dimensions, offset: Vector) => Vector;
   additionalCrossOffset: SharedValue<null | number>;
   layoutRequestId: SharedValue<number>;

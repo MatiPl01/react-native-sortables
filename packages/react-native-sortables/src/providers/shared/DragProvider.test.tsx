@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react-native';
 import { Profiler } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { makeMutable } from 'react-native-reanimated';
@@ -17,7 +17,9 @@ import type {
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
-import { useAutoOffsetAdjustmentContext } from './AutoOffsetAdjustmentContext';
+import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
+import * as itemRef from '../grid/hooks/useCollapseItemRef';
+import * as collapseMeasurements from '../grid/hooks/useCollapseMeasurements';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';
@@ -27,7 +29,6 @@ const noop = jest.fn();
 
 let common: CommonValuesContextType;
 let drag: DragContextType;
-let adjustment: ReturnType<typeof useAutoOffsetAdjustmentContext>;
 let measurements: MeasurementsContextType;
 
 let mockIsWeb = false;
@@ -39,12 +40,16 @@ jest.mock('../../constants/platform', () => ({
   }
 }));
 
+afterEach(() => {
+  jest.restoreAllMocks();
+  mockIsWeb = false;
+});
+
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
-  adjustment = useAutoOffsetAdjustmentContext(common.containerId);
   measurements = useMeasurementsContext();
   return GRID_STRATEGIES.insert();
 };
@@ -61,6 +66,7 @@ const advance = (ms: number) =>
 type GridProps = Pick<
   SortableGridProps<string>,
   | 'collapseAnimationDuration'
+  | 'collapseOnPickup'
   | 'collapseSize'
   | 'dragActivationDistance'
   | 'dropAnimationDuration'
@@ -111,7 +117,9 @@ function renderGrid(props: GridProps = {}, onRender?: () => void) {
 function itemStyle(grid: ReturnType<typeof renderGrid>, key: string) {
   let view = grid.getByTestId(key).parent;
   while (view && !view.props.jestAnimatedStyle) view = view.parent;
-  const style = view?.props.jestAnimatedStyle as undefined | { value: unknown };
+  const style = view?.props.jestAnimatedStyle as
+    | undefined
+    | { value: ViewStyle };
   return style?.value;
 }
 
@@ -151,16 +159,15 @@ describe('DragProvider', () => {
       });
       activate('a');
       advance(400);
-      expect(adjustment?.grab.progress.value).toBe(0);
+      expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
       moveTo(20);
       advance(120);
       const target = 10 - 40 * ratio + 20;
-      const progress = adjustment!.grab.progress.value;
-      expect(progress).toBeGreaterThan(0);
-      expect(progress).toBeLessThan(1);
-      expect(itemStyle(grid, 'a')).toEqual({ height: 100 - 60 * progress });
+      const height = Number(itemStyle(grid, 'a')?.height);
+      expect(height).toBeGreaterThan(40);
+      expect(height).toBeLessThan(100);
       expect(common.activeItemPosition.value?.y).toBeCloseTo(
-        10 - (100 - 60 * progress) * ratio
+        10 - height * ratio
       );
       expect(common.itemCurrentPositions.value.a?.value).toEqual(
         common.activeItemPosition.value
@@ -187,32 +194,72 @@ describe('DragProvider', () => {
     expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
   });
 
-  it('only schedules position cleanup near the end of expansion', () => {
-    const fabric = jest.spyOn(platform, 'isFabric').mockReturnValue(true);
-    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
-    try {
-      const grid = renderGrid({
-        collapseAnimationDuration: 700,
-        collapseSize: 60,
-        horizontal: true
-      });
+  it.each([0, 300, 700])(
+    'updates item positions without recalculating the grid each frame at %i ms',
+    duration => {
+      const layout = jest.spyOn(gridLayout, 'calculateLayout');
+      const metrics = jest.spyOn(gridLayout, 'calculateGridMetrics');
+      const commits = jest.fn();
+      const grid = renderGrid(
+        {
+          collapseAnimationDuration: duration,
+          collapseSize: 60,
+          horizontal: true
+        },
+        commits
+      );
       const activation = activate('a');
+      advance(400);
+      const position = common.itemCurrentPositions.value.b!;
+      let updates = 0;
+      position.addListener(1, () => updates++);
+      layout.mockClear();
+      metrics.mockClear();
+      commits.mockClear();
+
       moveTo(20);
-      advance(800);
+      advance(duration + 100);
+      expect(itemStyle(grid, 'b')).toEqual({ width: 60 });
+      expect(layout).toHaveBeenCalledTimes(1);
+
       act(() => drag.handleDragEnd('a', activation));
-      advance(470);
-      schedule.mockClear();
-      advance(300);
-      expect(
-        schedule.mock.calls.filter(([, delay]) => delay === 50)
-      ).toHaveLength(0);
-      advance(500);
-      expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+      advance(duration + 500);
+      position.removeListener(1);
       expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
-    } finally {
-      schedule.mockRestore();
-      fabric.mockRestore();
+      if (duration === 0) {
+        expect(updates).toBe(2);
+      } else {
+        expect(updates).toBeGreaterThan(2);
+      }
+      expect(layout).toHaveBeenCalledTimes(2);
+      // The insert strategy also measures the grid without the active item.
+      expect(metrics).toHaveBeenCalled();
+      expect(metrics.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(commits).not.toHaveBeenCalled();
     }
+  );
+
+  it('only schedules position cleanup near the end of expansion', () => {
+    jest.spyOn(platform, 'isFabric').mockReturnValue(true);
+    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
+    const grid = renderGrid({
+      collapseAnimationDuration: 700,
+      collapseSize: 60,
+      horizontal: true
+    });
+    const activation = activate('a');
+    moveTo(20);
+    advance(800);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(470);
+    schedule.mockClear();
+    advance(300);
+    expect(
+      schedule.mock.calls.filter(([, delay]) => delay === 50)
+    ).toHaveLength(0);
+    advance(500);
+    expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+    expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
   });
 
   it('resizes the width of horizontal cards without changing their height', () => {
@@ -220,10 +267,9 @@ describe('DragProvider', () => {
     const activation = activate('a');
     moveTo(20);
     advance(120);
-    const progress = adjustment!.grab.progress.value;
-    expect(progress).toBeGreaterThan(0);
-    expect(progress).toBeLessThan(1);
-    expect(itemStyle(grid, 'a')).toEqual({ width: 100 - 40 * progress });
+    const width = itemStyle(grid, 'a')?.width;
+    expect(width).toBeGreaterThan(60);
+    expect(width).toBeLessThan(100);
     advance(400);
     expect(itemStyle(grid, 'a')).toEqual({ width: 60 });
     act(() => drag.handleDragEnd('a', activation));
@@ -258,21 +304,22 @@ describe('DragProvider', () => {
     advance(200);
     expect(common.itemHeights.value).toEqual({ a: 60, b: 36, c: 50 });
     advance(240);
-    expect(adjustment!.grab.progress.value).toBeGreaterThan(0);
-    expect(adjustment!.grab.progress.value).toBeLessThan(1);
+    expect(card()?.height).toBeGreaterThan(60);
+    expect(card()?.height).toBeLessThan(120);
     advance(400);
     expect(card()).toEqual({ height: 'auto' });
 
     setHeights({ a: 150 });
     expect(common.itemHeights.value).toEqual({ a: 150, b: 36, c: 50 });
-    expect(common.sortLocked.value).toBe(false);
-
     activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+    advance(400);
     moveTo(20);
     advance(120);
-    expect(card()).toEqual({
-      height: 150 - 90 * adjustment!.grab.progress.value
-    });
+    const height = Number(card()?.height);
+    expect(height).toBeGreaterThan(60);
+    expect(height).toBeLessThan(150);
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height / 2);
     advance(400);
     expect(card()).toEqual({ height: 60 });
   });
@@ -285,40 +332,48 @@ describe('DragProvider', () => {
     'drops without extra React commits (web: $web, duration: $duration)',
     async ({ duration, reads, web }) => {
       mockIsWeb = web;
+      if (web) {
+        const webMeasurements = jest.requireActual<typeof collapseMeasurements>(
+          '../grid/hooks/useCollapseMeasurements.ts'
+        );
+        const webRef = jest.requireActual<typeof itemRef>(
+          '../grid/hooks/useCollapseItemRef.ts'
+        );
+        jest
+          .spyOn(collapseMeasurements, 'default')
+          .mockImplementation(webMeasurements.default);
+        jest.spyOn(itemRef, 'default').mockImplementation(webRef.default);
+      }
       const commits = jest.fn();
       const readHeight = jest.fn((height: string) =>
         height === 'auto' ? 135 : 60
       );
-      try {
-        const grid = renderGrid(
-          { collapseSize: 60, dropAnimationDuration: duration },
-          commits
-        );
-        for (const view of grid.UNSAFE_root.findAllByType(View)) {
-          const style = { height: '60px' };
-          Object.defineProperties(view.instance, {
-            offsetHeight: { get: () => readHeight(style.height) },
-            offsetWidth: { value: 100 },
-            style: { value: style }
-          });
-        }
-        const activation = activate('a');
-        moveTo(20);
-        advance(400);
-        expect(readHeight).not.toHaveBeenCalled();
-        commits.mockClear();
-        act(() => drag.handleDragEnd('a', activation));
-        await act(() => jest.advanceTimersByTimeAsync(100));
-        advance(900);
-        expect(commits).not.toHaveBeenCalled();
-        expect(readHeight).toHaveBeenCalledTimes(reads);
-        expect(common.itemHeights.value).toMatchObject({
-          a: reads ? 135 : 100
+      const grid = renderGrid(
+        { collapseSize: 60, dropAnimationDuration: duration },
+        commits
+      );
+      for (const view of grid.UNSAFE_root.findAllByType(View)) {
+        const style = { height: '60px' };
+        Object.defineProperties(view.instance, {
+          offsetHeight: { get: () => readHeight(style.height) },
+          offsetWidth: { value: 100 },
+          style: { value: style }
         });
-        expect(common.sortLocked.value).toBe(false);
-      } finally {
-        mockIsWeb = false;
       }
+      const activation = activate('a');
+      moveTo(20);
+      advance(400);
+      expect(readHeight).not.toHaveBeenCalled();
+      commits.mockClear();
+      act(() => drag.handleDragEnd('a', activation));
+      await act(() => jest.advanceTimersByTimeAsync(100));
+      advance(900);
+      expect(commits).not.toHaveBeenCalled();
+      expect(readHeight).toHaveBeenCalledTimes(reads);
+      expect(common.itemHeights.value).toMatchObject({
+        a: reads ? 135 : 100
+      });
+      expect(common.activeItemDropped.value).toBe(true);
     }
   );
 
@@ -335,12 +390,12 @@ describe('DragProvider', () => {
     advance(120);
 
     expect(common.activeItemDropped.value).toBe(false);
-    expect(common.sortLocked.value).toBe(true);
     expect(itemStyle(grid, 'a')).toEqual({ height: 60 });
 
     advance(700);
     expect(common.itemHeights.value).toMatchObject({ a: 75 });
-    expect(common.sortLocked.value).toBe(false);
+    activate('b');
+    expect(common.activeItemKey.value).toBe('b');
   });
 
   it('unlocks on drop when every item shrank below the cap', () => {
@@ -356,23 +411,42 @@ describe('DragProvider', () => {
       );
     });
     advance(100);
-    expect(common.sortLocked.value).toBe(true);
+    expect(common.activeItemDropped.value).toBe(false);
     advance(300);
     expect(common.itemHeights.value).toEqual({ a: 45, b: 45, c: 45 });
-    expect(common.sortLocked.value).toBe(false);
+    activate('b');
+    expect(common.activeItemKey.value).toBe('b');
   });
 
   it('leaves the layout unchanged when all items fit the cap', () => {
-    renderGrid({ collapseSize: 120 });
+    const grid = renderGrid({ collapseSize: 120 });
     const heights = common.itemHeights.value;
     const activation = activate('b');
     moveTo(20);
     advance(400);
     expect(common.itemHeights.value).toBe(heights);
-    expect(adjustment?.grab.progress.value).toBe(0);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
     act(() => drag.handleDragEnd('b', activation));
     advance(400);
-    expect(common.sortLocked.value).toBe(false);
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+  });
+
+  it('keeps a smaller card at its natural size while its neighbours collapse', () => {
+    const grid = renderGrid({ collapseSize: 60 });
+    act(() =>
+      measurements.handleItemMeasurement('a', { height: 35, width: 100 })
+    );
+    advance(200);
+    const activation = activate('a');
+    moveTo(20);
+    advance(400);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 60 });
+    expect(common.activeItemDimensions.value?.height).toBe(35);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(900);
+    expect(common.itemHeights.value).toEqual({ a: 35, b: 100, c: 100 });
   });
 
   it('can remove and re-enable the cap between drags', () => {
@@ -452,6 +526,61 @@ describe('DragProvider', () => {
     expect(drag.triggerOriginPosition.value?.x).toBe(55);
   });
 
+  it('collapses on pickup without starting a drag or reordering on release', () => {
+    const callback = jest.fn();
+    const grid = renderGrid({
+      collapseOnPickup: true,
+      collapseSize: 40,
+      onActiveItemDropped: callback,
+      onDragEnd: callback,
+      onDragMove: callback,
+      onDragStart: callback,
+      onOrderChange: callback
+    });
+    const activation = makeMutable(0);
+    act(() => drag.handleTouchStart(touchEvent, 'b', activation, noop, noop));
+    advance(100);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    advance(500);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 40 });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 40 });
+    moveTo(14);
+    expect(drag.triggerOriginPosition.value).toBeNull();
+    act(() => drag.handleDragEnd('b', activation));
+    advance(900);
+    expect(callback).not.toHaveBeenCalled();
+    expect(common.indexToKey.value).toEqual(KEYS);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+  });
+
+  it.each([0, 300])(
+    'keeps the collapsed layout when movement starts after pickup at %i ms',
+    duration => {
+      const onDragStart = jest.fn();
+      const grid = renderGrid({
+        collapseAnimationDuration: duration,
+        collapseOnPickup: true,
+        collapseSize: 40,
+        horizontal: true,
+        onDragStart
+      });
+      const activation = activate('a');
+      advance(400);
+      const widths = common.itemWidths.value;
+      expect(itemStyle(grid, 'a')).toEqual({ width: 40 });
+      expect(onDragStart).not.toHaveBeenCalled();
+      moveTo(16);
+      advance(50);
+      expect(onDragStart).toHaveBeenCalledTimes(1);
+      expect(common.itemWidths.value).toBe(widths);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(900);
+      expect(itemStyle(grid, 'a')).toEqual({ width: 'auto' });
+    }
+  );
+
   it('ignores a stationary hold and finger jitter', () => {
     const callback = jest.fn();
     renderGrid({
@@ -514,9 +643,9 @@ describe('DragProvider', () => {
       drag.handleDragEnd('b', progress);
     });
     advance(900);
-    mockIsWeb = false;
     expect(onDragEnd).toHaveBeenCalledWith(
       expect.objectContaining({
+        data: ['b', 'a', 'c'],
         indexToKey: ['b', 'a', 'c'],
         keyToIndex: { a: 1, b: 0, c: 2 },
         toIndex: 0

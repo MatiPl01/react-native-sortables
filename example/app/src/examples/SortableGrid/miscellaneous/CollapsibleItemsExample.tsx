@@ -62,7 +62,7 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
       title={horizontal ? 'Horizontal' : 'Vertical'}
       description={
         horizontal
-          ? `Wide cards shrink to ${COLLAPSE_SIZE} points as you drag.`
+          ? `Wide cards shrink to ${COLLAPSE_SIZE} points on pickup.`
           : `Tall cards shrink to ${COLLAPSE_SIZE} points as you drag.`
       }
       titleRight={
@@ -84,6 +84,7 @@ function Example({ horizontal = false }: { horizontal?: boolean }) {
           autoScrollDirection={direction}
           autoScrollMaxOverscroll={[32, 48]}
           autoScrollMaxVelocity={750}
+          collapseOnPickup={horizontal}
           collapseSize={COLLAPSE_SIZE}
           data={DATA}
           enableActiveItemSnap={snap}

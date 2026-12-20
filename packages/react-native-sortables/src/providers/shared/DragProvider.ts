@@ -22,6 +22,7 @@ import type {
   Dimensions,
   DragContextType,
   DragStartParams,
+  OrderChangeParams,
   OverDrag,
   ReorderTriggerOrigin,
   SortableCallbacks,
@@ -50,6 +51,7 @@ type StateContextType = {
     position: Vector;
   };
   dragStartIndex: number;
+  lastOrderChange?: OrderChangeParams;
   pendingDragStart: DragStartParams | null;
   dropTimeoutId: number;
   activationTimeoutId: number;
@@ -115,12 +117,15 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
     snapOffsetX,
     snapOffsetY,
     sortEnabled,
-    sortLocked,
     touchPosition,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-  const { adjustOffset, grab, setDragAnchor } =
-    useAutoOffsetAdjustmentContext(containerId) ?? {};
+  const {
+    additionalCrossOffset: pendingOffset,
+    adjustOffset,
+    grabDimensions,
+    setDragAnchor
+  } = useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { updateLayer } = useLayerContext() ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
   const {
@@ -170,7 +175,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH: containerHeight.value,
       containerW: containerWidth.value,
       enableSnap: enableActiveItemSnap.value,
-      grabDimensions: grab?.getDimensions(grab.progress.value),
+      grabSize: grabDimensions?.value,
       handleOffset: activeHandleOffset?.value,
       handleSize: activeHandleMeasurements?.value,
       key: activeItemKey.value,
@@ -187,7 +192,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       containerH,
       containerW,
       enableSnap,
-      grabDimensions,
+      grabSize,
       handleOffset,
       handleSize,
       key,
@@ -262,13 +267,11 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
 
       // Sorting uses the target size while the grab point follows the animation.
       const targetOffset = offsetFor(activeDimensions);
-      const size = grabDimensions ?? activeDimensions;
-      let grabOffset =
-        size === activeDimensions ? targetOffset : offsetFor(size);
+      let grabOffset = grabSize ? offsetFor(grabSize) : targetOffset;
       if (enableSnap && progress !== 1) {
         grabOffset = interpolateVector(
           progress,
-          offsetFor(size, false),
+          offsetFor(grabSize ?? activeDimensions, false),
           grabOffset
         );
       }
@@ -347,7 +350,6 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       'worklet';
       const ctx = context.value;
       activeAnimationProgress.value = 0;
-      activeItemDropped.value = false;
       prevActiveItemKey.value = null;
       activeItemKey.value = key;
       setActiveItemPosition(key, itemPosition);
@@ -372,6 +374,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = position;
       ctx.pickup = { offset, position };
       setDragAnchor?.(itemDimensions, offset);
+      activeItemDropped.value = false;
 
       const hasInactiveAnimation =
         inactiveItemOpacity.value !== 1 || inactiveItemScale.value !== 1;
@@ -441,7 +444,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         // Sorting is disabled, or locked until the auto offset adjustment
         // is reset
         !sortEnabled.value ||
-        sortLocked.value ||
+        (pendingOffset && pendingOffset.value !== null) ||
         // Absolute layout is not applied yet
         !usesAbsoluteLayout.value ||
         // Another item is already being touched/activated
@@ -497,8 +500,8 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       itemHeights,
       itemWidths,
       itemLayoutPositions,
+      pendingOffset,
       sortEnabled,
-      sortLocked,
       usesAbsoluteLayout
     ]
   );
@@ -579,14 +582,14 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
         multiZoneActiveItemDimensions.value = null;
       }
 
-      const fromIndex = ctx.dragStartIndex;
-      // A web drop can land in the same frame as the order change, before
-      // the derived reverse lookup has caught up.
+      const { dragStartIndex: fromIndex, lastOrderChange } = ctx;
+      // On web the derived indices can still be one frame behind the last reorder.
       const order = indexToKey.value;
-      const indices = keyToIndex.value;
-      const finalIndices =
-        IS_WEB && order[indices[key]!] !== key ? getKeyToIndex(order) : indices;
-      const toIndex = finalIndices[key]!;
+      const indices =
+        lastOrderChange?.indexToKey === order
+          ? lastOrderChange.keyToIndex
+          : keyToIndex.value;
+      const toIndex = indices[key]!;
 
       prevActiveItemKey.value = activeItemKey.value;
       ctx.pickup = null;
@@ -595,6 +598,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       touchPosition.value = null;
       activeItemKey.value = null;
       ctx.dragStartIndex = -1;
+      ctx.lastOrderChange = undefined;
 
       // This ensures that the drop duration is reduced if the item activation
       // animation didn't complete yet
@@ -615,7 +619,7 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
           fromIndex,
           indexToKey: order,
           key,
-          keyToIndex: finalIndices,
+          keyToIndex: indices,
           toIndex
         });
       }
@@ -679,15 +683,17 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       indexToKey.value = newOrder;
       haptics.light();
 
-      onOrderChange({
+      const change = {
         fromIndex,
-        indexToKey: indexToKey.value,
+        indexToKey: newOrder,
         key,
         keyToIndex: getKeyToIndex(newOrder),
         toIndex
-      });
+      };
+      if (IS_WEB) context.value.lastOrderChange = change;
+      onOrderChange(change);
     },
-    [indexToKey, onOrderChange, haptics]
+    [context, indexToKey, onOrderChange, haptics]
   );
 
   return {
