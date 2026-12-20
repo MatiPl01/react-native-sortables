@@ -1,4 +1,4 @@
-import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react';
+import { type PropsWithChildren, useCallback, useMemo } from 'react';
 import { clamp, measure, useAnimatedReaction } from 'react-native-reanimated';
 
 import {
@@ -59,10 +59,10 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
     autoAdjustOffsetScrollPadding,
     children,
     collapseAnimationDuration,
+    collapseOnPickup,
     collapseSize
   }) => {
     const {
-      activeAnimationProgress,
       activeItemBroughtToFront: hasDragged,
       activeItemDimensions,
       activeItemDropped,
@@ -74,15 +74,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       itemLayoutPositions,
       prevActiveItemKey,
       snapOffsetX,
-      snapOffsetY,
-      sortLocked
+      snapOffsetY
     } = useCommonValuesContext();
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
-
     const scrollPadding = useMemo<[number, number] | null>(
       () =>
         autoAdjustOffsetScrollPadding === null
@@ -97,11 +95,13 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       resetTimeoutId: -1
     });
 
-    const { grab, itemValues, measureItems } = useItemCollapse(
-      collapseSize,
-      collapseAnimationDuration,
-      context
-    );
+    const { grabDimensions, itemValues } = useItemCollapse({
+      context,
+      duration: collapseAnimationDuration,
+      pendingOffset: additionalCrossOffset,
+      size: collapseSize,
+      waitForDrag: collapseOnPickup ? undefined : hasDragged
+    });
 
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector) => {
@@ -136,17 +136,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
       ctx.phase = GridLayoutPhase.RESIZING;
-      sortLocked.value = false;
       additionalCrossOffset.value = null;
-    }, [additionalCrossOffset, context, sortLocked]);
-
-    // The shared lock outlives this provider when collapseSize is removed.
-    useEffect(
-      () => () => {
-        sortLocked.value = false;
-      },
-      [sortLocked]
-    );
+    }, [additionalCrossOffset, context]);
 
     useAnimatedReaction(
       () => ({
@@ -158,17 +149,11 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         clearAnimatedTimeout(ctx.resetTimeoutId);
         if (isActive) return;
         ctx.anchor = undefined;
-        if (!sortLocked.value || ctx.phase === GridLayoutPhase.RESETTING) {
-          return;
-        }
-        if (!dropped) {
-          if (!measureItems) return;
-          // Let onDragEnd update the content before measuring it.
-          ctx.resetTimeoutId = setAnimatedTimeout(() => {
-            if (sortLocked.value && activeAnimationProgress.value > 0) {
-              measureItems();
-            }
-          });
+        if (
+          !dropped ||
+          additionalCrossOffset.value === null ||
+          ctx.phase === GridLayoutPhase.RESETTING
+        ) {
           return;
         }
 
@@ -255,8 +240,10 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           ctx.phase = GridLayoutPhase.NORMAL;
         }
 
+        const offset = additionalCrossOffset.value;
         const released = activeItemKey.value === null;
-        if (!hasDragged.value || (released && !sortLocked.value)) return props;
+        if (released && offset === null) return props;
+        if (!collapseOnPickup && !hasDragged.value) return props;
 
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
         if (ctx.phase === GridLayoutPhase.RESETTING || itemKey === null) {
@@ -281,13 +268,12 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         // A new measurement during drop must not start the scroll reset early.
         const dropping = released && !activeItemDropped.value;
         if (!crossOffsetsChanged || dropping) {
-          return { ...props, startCrossOffset: additionalCrossOffset.value };
+          return { ...props, startCrossOffset: offset };
         }
 
-        const offset = additionalCrossOffset.value;
-        const shouldResetOffset =
+        const resetting =
           released && offset !== null && previousCrossSizes !== null;
-        if (shouldResetOffset && !scrollableRef) {
+        if (resetting && (!scrollableRef || !hasDragged.value)) {
           resetOffset();
           return props;
         }
@@ -307,7 +293,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         }
         const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
-        if (shouldResetOffset) {
+        if (resetting) {
           // Only compensate for the distance we can actually scroll back.
           const available = Math.max(0, scrollOffset?.value ?? 0);
           const scrollDistance = Math.max(
@@ -348,9 +334,8 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
           oldOffset - itemCrossOffset + anchorShift
         );
 
+        if (offset === null) ctx.phase = GridLayoutPhase.RESIZING;
         additionalCrossOffset.value = startCrossOffset;
-        if (!sortLocked.value) ctx.phase = GridLayoutPhase.RESIZING;
-        sortLocked.value = true;
 
         return {
           ...props,
@@ -363,6 +348,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         activeItemKey,
         additionalCrossOffset,
         adjustScrollToKeepItemInView,
+        collapseOnPickup,
         resetOffset,
         getAnchorShift,
         hasDragged,
@@ -371,7 +357,6 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         scrollPadding,
         scrollOffset,
         context,
-        sortLocked,
         scrollableRef
       ]
     );
@@ -383,7 +368,7 @@ const { AutoOffsetAdjustmentProvider } = createProvider(
         additionalCrossOffset,
         adjustOffset,
         containerId,
-        grab,
+        grabDimensions,
         layoutRequestId,
         setDragAnchor
       }

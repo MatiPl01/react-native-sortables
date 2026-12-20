@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import AnimatedOnLayoutView from '../../../components/shared/AnimatedOnLayoutView';
+import { IS_WEB } from '../../../constants';
 import type {
   CommonValuesContextType,
   Dimension,
@@ -18,17 +19,12 @@ import type {
 import { GridLayoutPhase } from '../../../types';
 import { error, resolveDimension } from '../../../utils';
 import { useCommonValuesContext } from '../../shared';
-import useCollapseItemRef, { styles } from './useCollapseItemRef';
-import useCollapseMeasurements, {
-  type ItemViews
-} from './useCollapseMeasurements';
 
 type Collapse = {
   dimension: Dimension;
   resizingSizes: SharedValue<ItemSizes>;
   progress: SharedValue<number>;
   size: number;
-  views: ItemViews;
 };
 
 function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
@@ -62,9 +58,8 @@ function CollapsibleItem({
   collapse: Collapse;
   itemKey: string;
 }) {
-  const { dimension, progress, resizingSizes, size, views } = collapse;
-  const horizontal = dimension === 'width';
-  const itemRef = useCollapseItemRef(views, itemKey);
+  const horizontal = collapse.dimension === 'width';
+  const { dimension, progress, resizingSizes, size } = collapse;
   const resize = useAnimatedStyle(() => {
     const expanded = resolveDimension(resizingSizes.value, itemKey);
     return {
@@ -81,10 +76,7 @@ function CollapsibleItem({
   }));
 
   return (
-    <Animated.View
-      {...props}
-      ref={itemRef}
-      style={[horizontal && styles.row, style, resize]}>
+    <Animated.View {...props} style={[horizontal && styles.row, style, resize]}>
       {children}
       {onLayout && (
         <AnimatedOnLayoutView
@@ -97,11 +89,23 @@ function CollapsibleItem({
   );
 }
 
-export default function useItemCollapse(
-  size: number,
-  duration: number,
-  context: Pick<SharedValue<{ phase: GridLayoutPhase }>, 'value'>
-) {
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
+});
+
+export default function useItemCollapse({
+  context,
+  duration,
+  pendingOffset,
+  size,
+  waitForDrag
+}: {
+  context: Pick<SharedValue<{ phase: GridLayoutPhase }>, 'value'>;
+  duration: number;
+  pendingOffset: SharedValue<null | number>;
+  size: number;
+  waitForDrag?: SharedValue<boolean>;
+}) {
   if (!Number.isFinite(size) || size <= 0) {
     throw error('collapseSize must be a positive number');
   }
@@ -112,26 +116,22 @@ export default function useItemCollapse(
 
   const common = useCommonValuesContext();
   const {
-    activeItemBroughtToFront,
     activeItemDimensions,
     activeItemDropped,
     activeItemKey,
-    controlledItemDimensions,
-    sortLocked
+    controlledItemDimensions
   } = common;
 
   const vertical = controlledItemDimensions.width;
   const dimension = vertical ? 'height' : 'width';
   const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
   const expandedSizes = common[sizeKey];
-  const { measureItems, views } = useCollapseMeasurements(dimension);
 
   // Measurements stay natural. Sorting only sees the target sizes.
   const layoutSizes = useDerivedValue(() => {
     const sizes = expandedSizes.value;
-    return activeItemBroughtToFront.value && !activeItemDropped.value
-      ? limitSizes(sizes, size)
-      : sizes;
+    if (activeItemDropped.value || waitForDrag?.value === false) return sizes;
+    return limitSizes(sizes, size);
   });
 
   const resize = useCallback(
@@ -142,50 +142,33 @@ export default function useItemCollapse(
     [duration]
   );
 
-  // The offset is locked until the scroll position is restored after drop.
-  const progress = useDerivedValue<number>(() => {
-    const target = activeItemBroughtToFront.value && sortLocked.value ? 1 : 0;
-    return resize(target);
-  });
+  // Zero still represents a pending adjustment. Expand once the offset is cleared.
+  const progress = useDerivedValue<number>(() =>
+    resize(pendingOffset.value === null ? 0 : 1)
+  );
 
   const resizingSizes = useDerivedValue(() =>
     progress.value > 0 ? expandedSizes.value : null
   );
 
-  const grab = useMemo(
-    () => ({
-      getDimensions(fraction: number) {
-        'worklet';
-        if (fraction === 1) return;
-        const key = activeItemKey.value;
-        const target = activeItemDimensions.value;
-        if (key === null || !target) return;
-        const expanded = resolveDimension(expandedSizes.value, key);
-        if (expanded === null || expanded <= size) return;
-        return {
-          ...target,
-          [dimension]: resizedLength(expanded, size, fraction)
-        };
-      },
-      progress
-    }),
-    [
-      activeItemDimensions,
-      activeItemKey,
-      dimension,
-      expandedSizes,
-      progress,
-      size
-    ]
-  );
+  const grabDimensions = useDerivedValue(() => {
+    const key = activeItemKey.value;
+    const target = activeItemDimensions.value;
+    if (key === null || !target || progress.value === 1) return null;
+    const expanded = resolveDimension(expandedSizes.value, key);
+    if (expanded === null || expanded <= size) return null;
+    return {
+      ...target,
+      [dimension]: resizedLength(expanded, size, progress.value)
+    };
+  });
 
   const itemValues = useMemo<CommonValuesContextType>(() => {
     const collapse: Collapse = {
       dimension,
       progress,
       resizingSizes,
-      size,
-      views
+      size
     };
     return {
       ...common,
@@ -209,9 +192,8 @@ export default function useItemCollapse(
     resize,
     resizingSizes,
     size,
-    sizeKey,
-    views
+    sizeKey
   ]);
 
-  return { grab, itemValues, measureItems };
+  return { grabDimensions, itemValues };
 }
