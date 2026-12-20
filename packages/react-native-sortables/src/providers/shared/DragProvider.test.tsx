@@ -509,6 +509,27 @@ describe('DragProvider', () => {
     expect(common.activeItemPosition.value).toEqual({ x: 10, y: 0 });
   });
 
+  it('updates both offsets when snapping changes during a stationary resize', () => {
+    const grid = renderGrid({ collapseSize: 40 });
+    activate('a');
+    advance(400);
+    moveTo(20);
+    advance(120);
+
+    act(() => {
+      common.snapOffsetY.value = '25%';
+    });
+    const height = Number(itemStyle(grid, 'a')?.height);
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height / 4);
+    expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(20);
+
+    act(() => {
+      common.enableActiveItemSnap.value = false;
+    });
+    expect(common.activeItemPosition.value?.y).toBeCloseTo(10 - height / 10);
+    expect(drag.triggerOriginPosition.value?.y).toBeCloseTo(26);
+  });
+
   it('keeps the original grab offset when automatic adjustment is disabled', () => {
     renderGrid({ enableActiveItemSnap: false });
     expect(common.renderItemContent).toBeUndefined();
