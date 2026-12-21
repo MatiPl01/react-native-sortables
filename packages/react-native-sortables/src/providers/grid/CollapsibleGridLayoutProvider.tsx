@@ -16,6 +16,7 @@ import {
 } from '../../integrations/reanimated';
 import type {
   CommonValuesContextType,
+  CustomHandleContextType,
   Dimensions,
   GridCollapseSettings,
   GridLayoutProps,
@@ -28,6 +29,7 @@ import {
   error,
   getContextProvider,
   getOffsetDistance,
+  type OnHandleMeasured,
   resolveDimension,
   toPair
 } from '../../utils';
@@ -37,6 +39,7 @@ import {
   useCommonValuesContext,
   useCustomHandleContext
 } from '../shared';
+import { CustomHandleContext } from '../shared/CustomHandleProvider';
 import {
   DragLayoutContext,
   type DragLayoutContextType
@@ -47,10 +50,10 @@ import {
   type GridLayoutSettings
 } from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
-import type { OnHandleMeasured } from './handleMeasurement';
 import useCollapseMeasurements from './hooks/useCollapseMeasurements';
 
 const CommonValues = getContextProvider(CommonValuesContext);
+const CustomHandles = getContextProvider(CustomHandleContext);
 
 function snapDistanceChange(offset: Offset, delta: number) {
   'worklet';
@@ -132,8 +135,8 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
-    const { activeHandleMeasurements, activeHandleOffset } =
-      useCustomHandleContext() ?? {};
+    const handles = useCustomHandleContext();
+    const { activeHandleMeasurements, activeHandleOffset } = handles ?? {};
 
     const resizeProgress = useMutableValue(0);
     const timing = useDerivedValue(() => ({ duration }));
@@ -197,7 +200,27 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     );
 
     const measurements = useCollapseMeasurements(onHandleMeasured);
-    const { measureItems } = measurements;
+    const { cells, measureItems } = measurements;
+
+    const handleValues = useMemo<CustomHandleContextType | null>(() => {
+      if (!customHandle || !handles || !measureItems) return null;
+
+      // Measure at the two endpoints instead of following every layout event.
+      return {
+        ...handles,
+        onHandleLayout: undefined,
+        registerHandle(key, ref, fixed) {
+          const unregister = handles.registerHandle(key, ref, fixed);
+          const cell = cells.get(key);
+          if (!cell || fixed) return unregister;
+          cell.handle = ref;
+          return () => {
+            cell.handle = undefined;
+            unregister();
+          };
+        }
+      };
+    }, [cells, customHandle, handles, measureItems]);
 
     // With pickup enabled, the first move must not invalidate the layout.
     const waitForDrag = collapseOnPickup ? undefined : hasDragged;
@@ -277,8 +300,9 @@ const { CollapsibleGridLayoutProvider } = createProvider(
           return;
         }
 
+        if (!measureItems || length <= collapseSize) return;
         const key = activeItemKey.value;
-        if (!measureItems || key === null || length <= collapseSize) return;
+        if (key === null || !activeHandleMeasurements?.value) return;
         ctx.pendingHandle = { delta: collapseSize - length, length, offset };
         measureItems({
           dimension,
@@ -288,6 +312,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         });
       },
       [
+        activeHandleMeasurements,
         activeItemKey,
         axis,
         collapseSize,
@@ -554,7 +579,11 @@ const { CollapsibleGridLayoutProvider } = createProvider(
             additionalCrossOffset={additionalCrossOffset}
             isLayoutPending={isLayoutPending}
             layoutRequestId={layoutRequestId}>
-            {children}
+            {handleValues ? (
+              <CustomHandles value={handleValues}>{children}</CustomHandles>
+            ) : (
+              children
+            )}
           </GridLayoutProvider>
         </CommonValues>
       ),

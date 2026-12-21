@@ -64,12 +64,13 @@ function CustomHandleComponent({
     return registerHandle(itemKey, handleRef, mode === 'fixed-order');
   }, [handleRef, itemKey, registerHandle, mode]);
 
+  const onLayout =
+    mode === 'draggable' && onHandleLayout
+      ? () => onHandleLayout(itemKey)
+      : undefined;
+
   const handle = (
-    <View
-      collapsable={false}
-      ref={handleRef}
-      style={style}
-      onLayout={onHandleLayout && (() => onHandleLayout(itemKey))}>
+    <View collapsable={false} ref={handleRef} style={style} onLayout={onLayout}>
       {children}
     </View>
   );

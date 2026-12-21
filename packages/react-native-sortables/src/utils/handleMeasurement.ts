@@ -1,6 +1,6 @@
 import type { View } from 'react-native';
 
-import type { Dimension } from '../../types';
+import type { Dimension } from '../types';
 
 type HandleMeasurement = {
   offset: number;
@@ -19,7 +19,8 @@ export type OnHandleMeasured = (
   measurement?: HandleMeasurement
 ) => void;
 
-// Read the handle relative to the card, independent of scrolling and activeItemScale.
+// Both Fabric and the web expose these bounds in screen coordinates.
+// Convert to card coordinates to account for scrolling and activeItemScale.
 export function measureHandle(
   view: null | Pick<View, 'getBoundingClientRect'>,
   handle: null | undefined | View,

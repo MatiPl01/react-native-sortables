@@ -14,15 +14,12 @@ import { useCommonValuesContext } from './CommonValuesProvider';
 
 type CustomHandleProviderProps = {
   children?: ReactNode;
-  measureOnLayout?: boolean;
 };
 
-const { CustomHandleProvider, useCustomHandleContext } = createProvider(
-  'CustomHandle',
-  { guarded: false }
-)<CustomHandleProviderProps, CustomHandleContextType>(({
-  measureOnLayout = true
-}) => {
+const provider = createProvider('CustomHandle', { guarded: false })<
+  CustomHandleProviderProps,
+  CustomHandleContextType
+>(() => {
   const { activeItemKey, containerRef, itemLayoutPositions } =
     useCommonValuesContext();
   const debounce = useAnimatedDebounce();
@@ -31,11 +28,6 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   const hidesOffScreen = isPaper();
 
   const fixedItemKeys = useMutableValue<Record<string, boolean>>({});
-  // Layouts that measure handles directly need the JS view as well as the UI ref.
-  const views = useMemo(
-    () => (measureOnLayout ? undefined : new Map<string, AnimatedRef<View>>()),
-    [measureOnLayout]
-  );
   const handleRefs = useMutableValue<Record<string, AnimatedRef<View>>>({});
   const activeHandleMeasurements = useMutableValue<MeasuredDimensions | null>(
     null
@@ -44,7 +36,6 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
   const registerHandle = useCallback(
     (key: string, handleRef: AnimatedRef<View>, fixed: boolean) => {
-      views?.set(key, handleRef);
       runOnUI(() => {
         'worklet';
         handleRefs.value[key] = handleRef;
@@ -63,31 +54,22 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
         }
       };
 
-      const remove = runOnUI(unregister);
-      if (!views) return remove;
-      return () => {
-        views.delete(key);
-        remove();
-      };
+      return runOnUI(unregister);
     },
-    [debounce, fixedItemKeys, handleRefs, views]
+    [debounce, fixedItemKeys, handleRefs]
   );
 
   const updateActiveHandleMeasurements = useCallback(
     (key: string) => {
       'worklet';
       const handleRef = handleRefs.value[key];
-      if (!handleRef) {
-        return;
-      }
+      const itemPosition = itemLayoutPositions.value[key];
+      if (!handleRef || !itemPosition) return;
 
       const handleMeasurements = measure(handleRef);
+      if (!handleMeasurements) return;
       const containerMeasurements = measure(containerRef);
-      const itemPosition = itemLayoutPositions.value[key];
-
-      if (!handleMeasurements || !containerMeasurements || !itemPosition) {
-        return;
-      }
+      if (!containerMeasurements) return;
 
       activeHandleMeasurements.value = handleMeasurements;
 
@@ -117,29 +99,29 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
     ]
   );
 
-  const layout = useMemo(() => {
-    if (views) {
-      return { getHandleView: (key: string) => views.get(key)?.current };
-    }
-
-    return {
-      onHandleLayout: runOnUI((key: string) => {
+  const onHandleLayout = useMemo(
+    () =>
+      runOnUI((key: string) => {
         'worklet';
         if (activeItemKey.value === key) updateActiveHandleMeasurements(key);
-      })
-    };
-  }, [activeItemKey, updateActiveHandleMeasurements, views]);
+      }),
+    [activeItemKey, updateActiveHandleMeasurements]
+  );
 
   return {
     value: {
-      ...layout,
       activeHandleMeasurements,
       activeHandleOffset,
       fixedItemKeys,
+      onHandleLayout,
       registerHandle,
       updateActiveHandleMeasurements
     }
   };
 });
 
-export { CustomHandleProvider, useCustomHandleContext };
+export const {
+  CustomHandleContext,
+  CustomHandleProvider,
+  useCustomHandleContext
+} = provider;
