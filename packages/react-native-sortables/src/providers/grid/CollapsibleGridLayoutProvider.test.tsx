@@ -522,6 +522,7 @@ describe('Sortable.Grid collapseSize', () => {
       }
       advance(400);
       expect(top()).toBeCloseTo(snapped + shift);
+      if (!shift) expect(adjustment!.dragOffsets.value).toBeNull();
       act(() => {
         common.enableActiveItemSnap.value = false;
       });

@@ -205,14 +205,13 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         'worklet';
         context.value.dropSizes = undefined;
         const length = size[dimension];
-        const touchRatio = length ? offset[axis] / length : 0;
-        context.value.anchor = {
-          length,
-          offset,
-          ratio: customHandle
-            ? (activeHandleMeasurements?.value?.resizeRatio ?? 0)
-            : touchRatio
-        };
+        let ratio = length ? offset[axis] / length : 0;
+        if (customHandle) {
+          ratio = activeHandleMeasurements?.value?.resizeRatio ?? 0;
+          if (!ratio) return;
+        }
+
+        context.value.anchor = { length, offset, ratio };
       },
       [activeHandleMeasurements, axis, context, customHandle, dimension]
     );

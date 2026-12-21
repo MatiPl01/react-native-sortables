@@ -193,7 +193,7 @@ export type LayerContextType = {
 
 // CUSTOM HANDLE
 
-export type HandleMeasurements = MeasuredDimensions & { resizeRatio: number };
+export type HandleMeasurements = MeasuredDimensions & { resizeRatio?: number };
 
 export type CustomHandleContextType = {
   fixedItemKeys: SharedValue<Record<string, boolean>>;

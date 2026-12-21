@@ -80,10 +80,9 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
         return;
       }
 
-      activeHandleMeasurements.value = {
-        ...handleMeasurements,
-        resizeRatio: handle.resizeRatio
-      };
+      activeHandleMeasurements.value = handle.resizeRatio
+        ? { ...handleMeasurements, resizeRatio: handle.resizeRatio }
+        : handleMeasurements;
 
       const { x: itemX, y: itemY } = itemPosition;
       const { pageX: handleX, pageY: handleY } = handleMeasurements;

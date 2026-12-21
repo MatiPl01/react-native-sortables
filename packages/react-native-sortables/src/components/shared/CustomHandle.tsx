@@ -59,7 +59,7 @@ function CustomHandleComponent({
     customHandleContext;
 
   useEffect(() => {
-    const ratio = resizeAlignment ? RESIZE_RATIO[resizeAlignment] : 0;
+    const ratio = RESIZE_RATIO[resizeAlignment ?? 'start'];
     return registerHandle(itemKey, handleRef, mode === 'fixed-order', ratio);
   }, [handleRef, itemKey, registerHandle, mode, resizeAlignment]);
 
