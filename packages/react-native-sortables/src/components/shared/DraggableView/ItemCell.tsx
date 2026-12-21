@@ -7,9 +7,7 @@ import type { AnimatedStyleProp } from '../../../integrations/reanimated';
 import { useCommonValuesContext, useItemDecoration } from '../../../providers';
 import type { ItemContentProps } from '../../../types';
 import { shouldMeasureWrapper } from '../../../utils';
-import AnimatedOnLayoutView, {
-  getVisibleLayoutHandler
-} from '../AnimatedOnLayoutView';
+import { getVisibleLayoutHandler } from '../AnimatedOnLayoutView';
 
 type TransformsArray = Array<TransformArrayItem>;
 
@@ -25,19 +23,18 @@ function renderDefaultItemContent(
   props: ItemContentProps,
   measureWrapper: boolean
 ) {
+  const onLayout = getVisibleLayoutHandler(props.onLayout);
   return (
     <Animated.View
       style={props.cellStyle}
-      onLayout={
-        measureWrapper ? getVisibleLayoutHandler(props.onLayout) : undefined
-      }>
-      <AnimatedOnLayoutView
+      onLayout={measureWrapper ? onLayout : undefined}>
+      <Animated.View
         entering={props.entering}
         exiting={props.exiting}
         style={[styles.inner, props.style]}
-        onLayout={measureWrapper ? undefined : props.onLayout}>
+        onLayout={measureWrapper ? undefined : onLayout}>
         {props.children}
-      </AnimatedOnLayoutView>
+      </Animated.View>
     </Animated.View>
   );
 }

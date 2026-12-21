@@ -2,8 +2,7 @@ import { type ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
 
-import type { AnimatedStyleProp } from '../../../integrations/reanimated';
-import { getItemDimensions, shouldMeasureWrapper } from '../../../utils';
+import { getItemDimensions } from '../../../utils';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { usePortalContext } from '../PortalProvider';
 import useItemZIndex from './useItemZIndex';
@@ -12,17 +11,14 @@ import useTeleportedItemPosition from './useTeleportedItemPosition';
 export default function useTeleportedItemLayout(
   key: string,
   isActive: SharedValue<boolean>,
-  activationAnimationProgress: SharedValue<number>,
-  baseStyle: AnimatedStyleProp
+  activationAnimationProgress: SharedValue<number>
 ): SharedValue<ViewStyle> {
   const { portalOutletMeasurements } = usePortalContext() ?? {};
 
   const { controlledItemDimensions, itemHeights, itemWidths } =
     useCommonValuesContext();
-  const matchSourceSize = shouldMeasureWrapper(
-    baseStyle,
-    controlledItemDimensions
-  );
+  const matchSourceSize =
+    !controlledItemDimensions.width && !controlledItemDimensions.height;
 
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const position = useTeleportedItemPosition(

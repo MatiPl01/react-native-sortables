@@ -1,12 +1,13 @@
+import { IS_WEB } from '../constants';
 import type { AnimatedStyleProp } from '../integrations/reanimated';
 import type { ControlledDimensions, Dimensions, ItemSizes } from '../types';
 
-// A styled wrapper owns its full size unless the grid controls one axis.
 export function shouldMeasureWrapper(
   style: AnimatedStyleProp,
   { height, width }: ControlledDimensions
 ) {
-  return !!style && !height && !width;
+  // React Native Web only observes views that have onLayout at mount.
+  return !height && !width && (IS_WEB || !!style);
 }
 
 export const resolveDimension = (dimension: ItemSizes, key: string) => {

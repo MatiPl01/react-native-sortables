@@ -107,18 +107,19 @@ async function withFabric<T>(value: boolean, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-it('keeps the portal copy at the measured size of a constrained Flex item', async () => {
+it('matches the measured Flex item even when its style is removed mid-drag', async () => {
   let portal: ReturnType<typeof usePortalContext>;
   function Row() {
     portal = usePortalContext();
     return <View />;
   }
 
-  const { UNSAFE_root: root } = render(
+  const itemStyle = { maxWidth: '75%', width: '100%' } as const;
+  const flex = (constrained: boolean) => (
     <GestureHandlerRootView>
       <Sortable.PortalProvider>
         <Sortable.Flex
-          itemStyle={[{ width: '100%' }, { maxWidth: '75%' }]}
+          itemStyle={constrained ? itemStyle : undefined}
           width='fill'>
           <Row key='a' />
         </Sortable.Flex>
@@ -126,6 +127,7 @@ it('keeps the portal copy at the measured size of a constrained Flex item', asyn
     </GestureHandlerRootView>
   );
 
+  const { rerender, UNSAFE_root: root } = render(flex(true));
   const source = getSourceCells(root)[0]!;
   const measure = (width: number, height: number) => {
     fireEvent(source, 'layout', { nativeEvent: { layout: { height, width } } });
@@ -137,10 +139,6 @@ it('keeps the portal copy at the measured size of a constrained Flex item', asyn
   measure(240, 50);
   await activateTeleport(root);
 
-  const copy = root
-    .findAllByType(ItemCell)
-    .find(cell => cell.props.hidden === undefined);
-  const { layoutStyleValue } = copy?.props as ItemCellProps;
   act(() => {
     portal!.portalOutletMeasurements.value = {
       height: 800,
@@ -153,19 +151,23 @@ it('keeps the portal copy at the measured size of a constrained Flex item', asyn
     portal!.activeItemAbsolutePosition.value = { x: 10, y: 50 };
     jest.runAllTimers();
   });
-  expect(layoutStyleValue.value).toMatchObject({
-    maxHeight: 50,
-    maxWidth: 240,
-    minHeight: 50,
-    minWidth: 240
-  });
+  const expectCopySize = (width: number, height: number) => {
+    const copy = root
+      .findAllByType(ItemCell)
+      .find(cell => cell.props.hidden === undefined)!;
+    const { layoutStyleValue } = copy.props as ItemCellProps;
+    expect(layoutStyleValue.value).toMatchObject({
+      maxHeight: height,
+      maxWidth: width,
+      minHeight: height,
+      minWidth: width
+    });
+  };
+
+  expectCopySize(240, 50);
+  rerender(flex(false));
   measure(300, 60);
-  expect(layoutStyleValue.value).toMatchObject({
-    maxHeight: 60,
-    maxWidth: 300,
-    minHeight: 60,
-    minWidth: 300
-  });
+  expectCopySize(300, 60);
 });
 
 it('teleports exactly one copy and hides the in-grid source', async () => {

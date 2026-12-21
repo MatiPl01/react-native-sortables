@@ -1,27 +1,17 @@
 import { render } from '@testing-library/react-native';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import * as platform from '../constants/platform';
 import Sortable from '../index';
-import ItemCell, { type ItemCellProps } from './shared/DraggableView/ItemCell';
+import { shouldMeasureWrapper } from '../utils';
+import * as ItemCell from './shared/DraggableView/ItemCell';
 
-const mockItemCellRender = jest.fn();
-
-jest.mock('./shared/DraggableView/ItemCell', () => {
-  const { default: ActualItemCell } = jest.requireActual<{
-    default: typeof ItemCell;
-  }>('./shared/DraggableView/ItemCell');
-
-  return {
-    __esModule: true,
-    default: function CountingItemCell(props: ItemCellProps) {
-      mockItemCellRender();
-      return <ActualItemCell {...props} />;
-    }
-  };
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
-function TestFlex({ itemStyle }: { itemStyle: ViewStyle }) {
+function TestFlex({ itemStyle }: { itemStyle?: StyleProp<ViewStyle> }) {
   return (
     <GestureHandlerRootView>
       <Sortable.Flex flexDirection='column' itemStyle={itemStyle} width='fill'>
@@ -35,7 +25,7 @@ function TestFlex({ itemStyle }: { itemStyle: ViewStyle }) {
 it('measures each styled wrapper once, including its padding and border', () => {
   const itemStyle = { borderWidth: 2, padding: 5, width: '100%' as const };
   const view = render(<TestFlex itemStyle={itemStyle} />);
-  const cells = view.UNSAFE_root.findAllByType(ItemCell);
+  const cells = view.UNSAFE_root.findAllByType(ItemCell.default);
   expect(cells).toHaveLength(2);
   for (const cell of cells) {
     const measured = cell.findAll(
@@ -48,22 +38,34 @@ it('measures each styled wrapper once, including its padding and border', () => 
   }
 });
 
-it('does not re-render items when an equal inline itemStyle is passed', () => {
-  const view = render(<TestFlex itemStyle={{ width: '100%' }} />);
-  mockItemCellRender.mockClear();
-
-  view.rerender(<TestFlex itemStyle={{ width: '100%' }} />);
-
-  expect(mockItemCellRender).not.toHaveBeenCalled();
+it('observes the same Flex wrapper on web even without an initial style', () => {
+  jest.replaceProperty(platform, 'IS_WEB', true);
+  expect(shouldMeasureWrapper(undefined, { height: false, width: false })).toBe(
+    true
+  );
 });
 
-it('re-renders items when itemStyle changes', () => {
+it('skips re-rendering cells for equivalent inline styles and arrays', () => {
+  const renderCell = jest.spyOn(ItemCell, 'default');
   const view = render(<TestFlex itemStyle={{ width: '100%' }} />);
-  view.rerender(<TestFlex itemStyle={{ width: '50%' }} />);
+  expect(renderCell).toHaveBeenCalled();
+  renderCell.mockClear();
 
-  const cells = view.UNSAFE_root.findAllByType(ItemCell);
-  expect(cells.map(cell => (cell.props as ItemCellProps).baseStyle)).toEqual([
+  view.rerender(<TestFlex itemStyle={{ width: '100%' }} />);
+  view.rerender(<TestFlex itemStyle={[false, { width: '100%' }]} />);
+  expect(renderCell).not.toHaveBeenCalled();
+});
+
+it('updates the cells when the style changes or is removed', () => {
+  const view = render(<TestFlex itemStyle={{ height: undefined }} />);
+  for (const itemStyle of [
+    { width: '100%' },
     { width: '50%' },
-    { width: '50%' }
-  ]);
+    undefined
+  ] as const) {
+    view.rerender(<TestFlex itemStyle={itemStyle} />);
+    const cells = view.UNSAFE_root.findAllByType(ItemCell.default);
+    expect(cells).toHaveLength(2);
+    for (const cell of cells) expect(cell.props.baseStyle).toEqual(itemStyle);
+  }
 });
