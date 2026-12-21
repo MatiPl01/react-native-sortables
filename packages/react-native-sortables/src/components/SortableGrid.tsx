@@ -250,8 +250,10 @@ function SortableGridComponent<I>({
       : { height: rowHeight }
   );
 
-  const itemStyle = useMemo(
-    () => [animatedItemStyle, !isVertical && styles.horizontalStyleOverride],
+  const itemStyles = useMemo(
+    () => ({
+      cell: [animatedItemStyle, !isVertical && styles.horizontalStyleOverride]
+    }),
     [animatedItemStyle, isVertical]
   );
 
@@ -260,7 +262,7 @@ function SortableGridComponent<I>({
       {...rest}
       containerStyle={[styles.gridContainer, animatedInnerStyle]}
       getLayoutTiming={layout?.getLayoutTiming}
-      itemStyle={itemStyle}
+      itemStyles={itemStyles}
       onLayout={runOnUI((w, h) => {
         handleContainerMeasurement(
           w - (isVertical && !IS_WEB ? columnGap.value : 0),

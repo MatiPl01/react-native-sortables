@@ -22,11 +22,10 @@ import { DraggableView } from './DraggableView';
 import DropIndicator from './DropIndicator';
 
 export type SortableContainerProps = DropIndicatorSettings &
-  Pick<DraggableViewProps, 'itemEntering' | 'itemExiting'> & {
+  ItemsOutletProps & {
     dimensionsAnimationType: DimensionsAnimation;
     getLayoutTiming?: () => undefined | WithTimingConfig;
     overflow: Overflow;
-    itemStyle?: AnimatedStyleProp;
     debug?: boolean;
     containerStyle?: AnimatedStyleProp;
     onLayout: (width: number, height: number) => void;
@@ -41,7 +40,7 @@ export default function SortableContainer({
   getLayoutTiming,
   itemEntering,
   itemExiting,
-  itemStyle,
+  itemStyles,
   onLayout,
   overflow,
   showDropIndicator
@@ -126,7 +125,7 @@ export default function SortableContainer({
         <ItemsOutlet
           itemEntering={itemEntering}
           itemExiting={itemExiting}
-          itemStyle={itemStyle}
+          itemStyles={itemStyles}
         />
       </AnimatedOnLayoutView>
 
@@ -138,15 +137,10 @@ export default function SortableContainer({
 
 type ItemsOutletProps = Pick<
   DraggableViewProps,
-  'itemEntering' | 'itemExiting'
-> & {
-  itemStyle?: AnimatedStyleProp;
-};
+  'itemEntering' | 'itemExiting' | 'itemStyles'
+>;
 
-const ItemsOutlet = memo(function ItemsOutlet({
-  itemStyle,
-  ...rest
-}: ItemsOutletProps) {
+const ItemsOutlet = memo(function ItemsOutlet(props: ItemsOutletProps) {
   const { getKeys, subscribeKeys } = useItemsContext();
 
   // Re-render the list of cells only if the keys array changes
@@ -156,7 +150,5 @@ const ItemsOutlet = memo(function ItemsOutlet({
     getKeys // SSR fallback
   );
 
-  return keys.map(key => (
-    <DraggableView {...rest} itemKey={key} key={key} style={itemStyle} />
-  ));
+  return keys.map(key => <DraggableView {...props} itemKey={key} key={key} />);
 });

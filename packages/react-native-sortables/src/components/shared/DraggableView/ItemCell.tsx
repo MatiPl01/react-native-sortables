@@ -13,7 +13,7 @@ type TransformsArray = Array<TransformArrayItem>;
 export type ItemCellProps = ItemContentProps & {
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
-  baseStyle: AnimatedStyleProp;
+  baseStyle?: { cell?: AnimatedStyleProp; content?: AnimatedStyleProp };
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
 };
@@ -72,13 +72,14 @@ export default function ItemCell({
   }
 
   return renderItemContent({
-    cellStyle: [baseStyle, styles.decoration, animatedCellStyle],
+    cellStyle: [baseStyle?.cell, styles.decoration, animatedCellStyle],
     children,
     entering,
     exiting,
     itemKey,
     onLayout,
     style: [
+      baseStyle?.content,
       webDimensionsStyle,
       hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
     ]

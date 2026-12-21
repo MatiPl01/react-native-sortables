@@ -3,16 +3,19 @@ import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
 
 import { usePortalContext } from '../PortalProvider';
+import useItemDimensions from './useItemDimensions';
 import useItemZIndex from './useItemZIndex';
 import useTeleportedItemPosition from './useTeleportedItemPosition';
 
 export default function useTeleportedItemLayout(
   key: string,
   isActive: SharedValue<boolean>,
-  activationAnimationProgress: SharedValue<number>
+  activationAnimationProgress: SharedValue<number>,
+  matchSourceSize: boolean
 ): SharedValue<ViewStyle> {
   const { portalOutletMeasurements } = usePortalContext() ?? {};
 
+  const size = useItemDimensions(matchSourceSize ? key : null);
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const position = useTeleportedItemPosition(
     key,
@@ -30,6 +33,7 @@ export default function useTeleportedItemLayout(
     const { x: itemX, y: itemY } = position.value;
 
     return {
+      ...size.value,
       display: 'flex',
       position: 'absolute',
       transform: [

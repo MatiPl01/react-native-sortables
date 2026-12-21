@@ -6,10 +6,7 @@ import {
   useDerivedValue
 } from 'react-native-reanimated';
 
-import type {
-  AnimatedStyleProp,
-  LayoutAnimation
-} from '../../../integrations/reanimated';
+import type { LayoutAnimation } from '../../../integrations/reanimated';
 import { useMutableValue } from '../../../integrations/reanimated';
 import {
   ItemContextProvider,
@@ -24,20 +21,20 @@ import {
 } from '../../../providers';
 import SortableGestureDetector from '../SortableGestureDetector';
 import ActiveItemPortal from './ActiveItemPortal';
-import ItemCell from './ItemCell';
+import ItemCell, { type ItemCellProps } from './ItemCell';
 
 export type DraggableViewProps = {
   itemKey: string;
   itemEntering: LayoutAnimation | null;
   itemExiting: LayoutAnimation | null;
-  style?: AnimatedStyleProp;
+  itemStyles?: ItemCellProps['baseStyle'];
 };
 
 function DraggableView({
   itemEntering,
   itemExiting,
   itemKey: key,
-  style
+  itemStyles
 }: DraggableViewProps) {
   const portalContext = usePortalContext();
   const commonValuesContext = useCommonValuesContext();
@@ -90,7 +87,7 @@ function DraggableView({
     const innerComponent = (
       <ItemCell
         activationAnimationProgress={activationAnimationProgress}
-        baseStyle={style}
+        baseStyle={itemStyles}
         entering={itemEntering ?? undefined}
         exiting={itemExiting ?? undefined}
         hidden={hidden}
@@ -136,7 +133,7 @@ function DraggableView({
       {renderItemCell(isHidden)}
       <ActiveItemPortal
         activationAnimationProgress={activationAnimationProgress}
-        baseStyle={style}
+        baseStyle={itemStyles}
         commonValuesContext={commonValuesContext}
         gesture={gesture}
         isActive={isActive}

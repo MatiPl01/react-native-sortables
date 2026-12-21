@@ -68,6 +68,6 @@ export const haveEqualPropValues = <T extends AnyRecord>(
   const obj2Keys = Object.keys(obj2);
   return (
     obj1Keys.length === obj2Keys.length &&
-    obj1Keys.every(key => obj1[key] === obj2[key])
+    obj1Keys.every(key => key in obj2 && obj1[key] === obj2[key])
   );
 };

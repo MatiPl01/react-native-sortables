@@ -18,11 +18,13 @@ import {
 } from '../providers';
 import type { DragEndCallback, SortableFlexProps } from '../types';
 import { orderItems, processChildren } from '../utils';
-import { SortableContainer } from './shared';
+import useFlexItemStyles from './flex/useFlexItemStyles';
+import { SortableContainer, type SortableContainerProps } from './shared';
 
 function SortableFlex(props: SortableFlexProps) {
   const {
     children,
+    itemStyle,
     onActiveItemDropped,
     onDragEnd: _onDragEnd,
     onDragMove,
@@ -33,6 +35,7 @@ function SortableFlex(props: SortableFlexProps) {
   } = usePropsWithDefaults(props, DEFAULT_SORTABLE_FLEX_PROPS);
 
   const items = useMemo(() => processChildren(children), [children]);
+  const itemStyles = useFlexItemStyles(itemStyle);
 
   const callbacks = useStableCallbackValues({
     onActiveItemDropped,
@@ -53,6 +56,7 @@ function SortableFlex(props: SortableFlexProps) {
       <SortableFlexInner
         {...rest}
         {...callbacks}
+        itemStyles={itemStyles}
         key={useStrategyKey(strategy)}
         strategy={strategy}
         onDragEnd={onDragEnd}
@@ -67,9 +71,10 @@ const CONTROLLED_ITEM_DIMENSIONS = {
 };
 
 type SortableFlexInnerProps = PropsWithDefaults<
-  SortableFlexProps,
+  Omit<SortableFlexProps, 'itemStyle'>,
   typeof DEFAULT_SORTABLE_FLEX_PROPS
 > & {
+  itemStyles?: SortableContainerProps['itemStyles'];
   onDragEnd: DragEndCallback;
 };
 
@@ -87,6 +92,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
   height,
   itemEntering,
   itemExiting,
+  itemStyles,
   justifyContent,
   maxHeight,
   maxWidth,
@@ -157,6 +163,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
         dropIndicatorStyle={dropIndicatorStyle}
         itemEntering={itemEntering}
         itemExiting={itemExiting}
+        itemStyles={itemStyles}
         overflow={overflow}
         showDropIndicator={showDropIndicator}
         strategy={strategy}
@@ -174,6 +181,7 @@ type SortableFlexComponentProps = Pick<
   | 'dropIndicatorStyle'
   | 'itemEntering'
   | 'itemExiting'
+  | 'itemStyles'
   | 'overflow'
   | 'showDropIndicator'
   | 'strategy'
