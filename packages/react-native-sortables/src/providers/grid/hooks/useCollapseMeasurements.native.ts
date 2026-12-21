@@ -9,13 +9,16 @@ export type CollapseMeasurements = ReturnType<typeof useCollapseMeasurements>;
 
 export default function useCollapseMeasurements() {
   const { handleItemMeasurement } = useMeasurementsContext();
+
   return useMemo(() => {
     const requests = new Set<() => void>();
     const measure = () => requests.forEach(request => request());
+
     const measureItems = () => {
       'worklet';
       runOnJS(measure)();
     };
+
     return {
       handleItemMeasurement,
       measureItems: isFabric() ? measureItems : undefined,

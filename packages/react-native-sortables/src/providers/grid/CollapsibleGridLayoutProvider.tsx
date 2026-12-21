@@ -68,7 +68,7 @@ type StateContextType = {
   phase: 'idle' | 'resetting' | 'resizing';
   dropSizes?: ItemSizes;
   anchor?: { length: number; offset: Vector; ratio: number };
-  resetTimeoutId: number;
+  measureTimeoutId: number;
   droppedItem: null | { offset: number; size: number };
 };
 
@@ -129,8 +129,8 @@ const { CollapsibleGridLayoutProvider } = createProvider(
 
     const context = useMutableValue<StateContextType>({
       droppedItem: null,
-      phase: 'idle',
-      resetTimeoutId: -1
+      measureTimeoutId: -1,
+      phase: 'idle'
     });
 
     const vertical = layout.isVertical;
@@ -175,7 +175,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         if (collapsed === wasCollapsed) return;
 
         const ctx = context.value;
-        if (!collapsed) clearAnimatedTimeout(ctx.resetTimeoutId);
+        if (!collapsed) clearAnimatedTimeout(ctx.measureTimeoutId);
         ctx.phase = 'resizing';
         const config = timing.value;
         // On native, instant sizes need one more frame to land with the new positions.
@@ -260,29 +260,25 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       }),
       ({ dropped, isActive }) => {
         const ctx = context.value;
-        clearAnimatedTimeout(ctx.resetTimeoutId);
+        clearAnimatedTimeout(ctx.measureTimeoutId);
         if (isActive) return;
+
         ctx.anchor = undefined;
         if (!isCollapsed() || ctx.phase === 'resetting') return;
+
         if (!dropped) {
-          // Keep the original slots while measuring the expansion targets.
+          // Keep the collapsed positions while onDragEnd updates the content.
           ctx.dropSizes = layoutSizes.value;
           if (!measureItems) return;
-          // Let onDragEnd update the content before measuring it.
-          ctx.resetTimeoutId = setAnimatedTimeout(() => {
-            if (isCollapsed() && activeAnimationProgress.value > 0) {
-              measureItems();
-            }
-          });
-          return;
-        }
 
-        // If all items now fit, no size change will trigger a layout reset.
-        ctx.resetTimeoutId = setAnimatedTimeout(() => {
-          if (ctx.phase === 'resetting') return;
+          ctx.measureTimeoutId = setAnimatedTimeout(() => {
+            if (activeAnimationProgress.value > 0) measureItems();
+          });
+        } else if (ctx.dropSizes === expandedSizes.value) {
+          // If all cards already fit, no size change will reset the offset.
           setOffset(null);
           layoutRequestId.value++;
-        });
+        }
       }
     );
 

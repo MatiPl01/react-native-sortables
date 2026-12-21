@@ -7,12 +7,15 @@ export type CollapseMeasurements = ReturnType<typeof useCollapseMeasurements>;
 
 export default function useCollapseMeasurements() {
   const { handleItemMeasurement } = useMeasurementsContext();
+
   return useMemo(() => {
     const views = new Map<string, HTMLElement>();
+
     const measureItems = () => {
       // Batch writes before reads to measure every card in one browser layout.
       try {
         for (const view of views.values()) view.style.flexShrink = '0';
+
         for (const [key, view] of views) {
           const { offsetHeight: height, offsetWidth: width } = view;
           if (height && width) handleItemMeasurement(key, { height, width });
@@ -21,6 +24,7 @@ export default function useCollapseMeasurements() {
         for (const view of views.values()) view.style.flexShrink = '1';
       }
     };
+
     return { measureItems, views };
   }, [handleItemMeasurement]);
 }
@@ -37,5 +41,6 @@ export function useItemMeasurement(
     },
     [key, views]
   );
+
   return { measuring: false, ref };
 }
