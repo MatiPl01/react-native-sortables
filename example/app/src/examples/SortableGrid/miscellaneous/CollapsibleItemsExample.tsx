@@ -6,7 +6,14 @@ import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
 
-import { CheckBox, GridCard, Group, Screen, Section } from '@/components';
+import {
+  CheckBox,
+  GridCard,
+  Group,
+  Screen,
+  Section,
+  SelectListDropdown
+} from '@/components';
 import { IS_WEB } from '@/constants';
 import { colors, flex, sizes, spacing, style, text } from '@/theme';
 import { getItems } from '@/utils';
@@ -23,25 +30,56 @@ const INITIAL_CARDS: Array<Card> = getItems(15).map((id, index) => ({
   size: CARD_SIZES[index % CARD_SIZES.length]!
 }));
 
+const DURATIONS = [0, 300, 700].map(value => ({ label: `${value} ms`, value }));
+
 export default function CollapsibleItemsExample() {
+  const [usesCustomHandle, setUsesCustomHandle] = useState(false);
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [duration, setDuration] = useState(300);
+
+  const settings = { duration, snapEnabled, usesCustomHandle };
+
   return (
     <Screen includeNavBarHeight>
-      <Example direction='vertical' />
-      <Example direction='horizontal' collapseOnPickup />
+      <Group style={styles.options}>
+        <CheckBox
+          label='Handle'
+          selected={usesCustomHandle}
+          onChange={setUsesCustomHandle}
+        />
+        <CheckBox
+          label='Snap'
+          selected={snapEnabled}
+          onChange={setSnapEnabled}
+        />
+        <Text style={text.label3}>Resize</Text>
+        <SelectListDropdown
+          options={DURATIONS}
+          selected={duration}
+          onSelect={setDuration}
+        />
+      </Group>
+      <Example {...settings} direction='vertical' />
+      <Example {...settings} direction='horizontal' />
     </Screen>
   );
 }
 
 type ExampleProps = {
-  collapseOnPickup?: boolean;
   direction: 'horizontal' | 'vertical';
+  duration: number;
+  snapEnabled: boolean;
+  usesCustomHandle: boolean;
 };
 
-function Example({ collapseOnPickup = false, direction }: ExampleProps) {
+function Example({
+  direction,
+  duration,
+  snapEnabled,
+  usesCustomHandle
+}: ExampleProps) {
   const isHorizontal = direction === 'horizontal';
   const [cards, setCards] = useState(INITIAL_CARDS);
-  const [usesCustomHandle, setUsesCustomHandle] = useState(false);
-  const [snapEnabled, setSnapEnabled] = useState(true);
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
   const renderItem = useCallback<SortableGridRenderItem<Card>>(
@@ -80,23 +118,9 @@ function Example({ collapseOnPickup = false, direction }: ExampleProps) {
       padding='none'
       title={isHorizontal ? 'Horizontal' : 'Vertical'}
       description={
-        collapseOnPickup
+        isHorizontal
           ? `Cards shrink to ${COLLAPSE_SIZE} points on pickup.`
           : `Cards shrink to ${COLLAPSE_SIZE} points as you drag.`
-      }
-      titleRight={
-        <Group padding={spacing.xs} style={styles.options} withMargin={false}>
-          <CheckBox
-            label='Handle'
-            selected={usesCustomHandle}
-            onChange={setUsesCustomHandle}
-          />
-          <CheckBox
-            label='Snap'
-            selected={snapEnabled}
-            onChange={setSnapEnabled}
-          />
-        </Group>
       }>
       <Animated.ScrollView
         contentContainerStyle={[styles.container, IS_WEB && style.webContent]}
@@ -108,11 +132,12 @@ function Example({ collapseOnPickup = false, direction }: ExampleProps) {
 
         <Sortable.Grid
           {...gridLayout}
-          activeItemScale={usesCustomHandle ? 1 : 1.05}
+          activeItemScale={usesCustomHandle ? 1 : 1.03}
           autoScrollDirection={direction}
           autoScrollMaxOverscroll={[32, 48]}
           autoScrollMaxVelocity={750}
-          collapseOnPickup={collapseOnPickup}
+          collapseAnimationDuration={duration}
+          collapseOnPickup={isHorizontal}
           collapseSize={COLLAPSE_SIZE}
           customHandle={usesCustomHandle}
           data={cards}
@@ -147,7 +172,13 @@ const styles = StyleSheet.create({
   },
   horizontalMarker: { height: sizes.xl, width: sizes.lg },
   label: { color: colors.white, fontSize: 12, fontWeight: 'bold' },
-  options: { flexDirection: 'row', gap: spacing.sm },
+  options: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'center'
+  },
   verticalHandle: { position: 'absolute', right: spacing.xs },
   verticalMarker: { height: sizes.md }
 });
