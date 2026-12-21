@@ -1,15 +1,12 @@
-import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { IS_WEB } from '../../constants';
-import type {
-  CollapseMeasurements,
-  Dimension,
-  ItemContentProps,
-  ItemSizes
-} from '../../types';
+import {
+  type CollapseMeasurements,
+  useItemMeasurement
+} from '../../providers/grid/hooks/useCollapseMeasurements';
+import type { Dimension, ItemContentProps, ItemSizes } from '../../types';
 import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
 
@@ -22,20 +19,21 @@ type CollapsibleItemProps = ItemContentProps & {
 };
 
 export default function CollapsibleItem({
+  cellStyle,
   children,
   collapsedSizes,
   dimension,
   expandedSizes,
   itemKey,
-  measurements: { getItemRef, wrapContent },
+  measurements,
   onLayout,
   progress,
   style,
   ...props
 }: CollapsibleItemProps) {
-  const itemRef = useMemo(
-    () => (onLayout ? getItemRef?.(itemKey) : undefined),
-    [getItemRef, itemKey, onLayout]
+  const { measuring, ref } = useItemMeasurement(
+    measurements,
+    onLayout ? itemKey : undefined
   );
 
   const resizeStyle = useAnimatedStyle(() => {
@@ -52,23 +50,27 @@ export default function CollapsibleItem({
     return { [dimension]: resolveDimension(sizes, itemKey) ?? 'auto' };
   });
 
+  const row = dimension === 'width' && styles.row;
   return (
-    <Animated.View
-      {...props}
-      ref={itemRef}
-      style={[dimension === 'width' && styles.row, style, resizeStyle]}>
-      {onLayout && wrapContent ? wrapContent(itemKey, children) : children}
-      {onLayout && (
-        <AnimatedOnLayoutView
-          pointerEvents='none'
-          style={[StyleSheet.absoluteFill, measurementStyle]}
-          onLayout={onLayout}
-        />
-      )}
+    <Animated.View style={[cellStyle, row, resizeStyle]}>
+      <Animated.View
+        {...props}
+        ref={ref}
+        style={[style, row, !measuring && styles.shrink]}>
+        {children}
+        {onLayout && (
+          <AnimatedOnLayoutView
+            pointerEvents='none'
+            style={[StyleSheet.absoluteFill, measurementStyle]}
+            onLayout={onLayout}
+          />
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', ...(IS_WEB && { flex: 1 }) }
+  row: { flexDirection: 'row' },
+  shrink: { flexShrink: 1 }
 });

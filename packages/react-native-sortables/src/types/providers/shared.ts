@@ -54,6 +54,7 @@ export type ItemsContextType = {
 // COMMON VALUES
 
 export type ItemContentProps = PropsWithChildren<{
+  cellStyle?: AnimatedStyleProp;
   itemKey: string;
   entering?: LayoutAnimation;
   exiting?: LayoutAnimation;

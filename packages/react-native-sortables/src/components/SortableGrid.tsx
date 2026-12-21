@@ -15,6 +15,8 @@ import {
   GRID_STRATEGIES,
   GridProvider,
   ItemsProvider,
+  useCommonValuesContext,
+  useDragLayoutContext,
   useGridLayoutContext,
   useMeasurementsContext,
   useOrderUpdater,
@@ -196,6 +198,8 @@ function SortableGridComponent<I>({
   const { handleContainerMeasurement, resetMeasurements } =
     useMeasurementsContext();
   const { mainGroupSize } = useGridLayoutContext();
+  const { containerId } = useCommonValuesContext();
+  const layout = useDragLayoutContext(containerId);
 
   const previousGroupsRef = useRef(groups);
 
@@ -255,6 +259,7 @@ function SortableGridComponent<I>({
     <SortableContainer
       {...rest}
       containerStyle={[styles.gridContainer, animatedInnerStyle]}
+      getLayoutTiming={layout?.getLayoutTiming}
       itemStyle={itemStyle}
       onLayout={runOnUI((w, h) => {
         handleContainerMeasurement(

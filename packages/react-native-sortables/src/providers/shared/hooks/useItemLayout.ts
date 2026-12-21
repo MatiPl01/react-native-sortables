@@ -6,7 +6,8 @@ import {
   makeMutable,
   runOnUI,
   useAnimatedReaction,
-  useDerivedValue
+  useDerivedValue,
+  withTiming
 } from 'react-native-reanimated';
 
 import {
@@ -18,8 +19,7 @@ import {
 import {
   interpolateVector,
   useAnimatedDebounce,
-  useMutableValue,
-  withResizeTiming
+  useMutableValue
 } from '../../../integrations/reanimated';
 import type { Vector } from '../../../types';
 import { areVectorsDifferent } from '../../../utils';
@@ -174,8 +174,7 @@ export default function useItemLayout(
     shouldAnimateLayout
   } = useCommonValuesContext();
 
-  const getResizeDuration =
-    useDragLayoutContext(containerId)?.getResizeDuration;
+  const getLayoutTiming = useDragLayoutContext(containerId)?.getLayoutTiming;
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const layoutPosition = useDerivedValue<null | Vector>(
     () => itemLayoutPositions.value[key] ?? null
@@ -261,10 +260,10 @@ export default function useItemLayout(
         return;
       }
 
-      const resizeDuration = getResizeDuration?.();
+      const timing = getLayoutTiming?.();
       if (
         shouldAnimateLayout.value &&
-        (resizeDuration !== undefined ||
+        (timing ||
           !animateLayoutOnReorderOnly.value ||
           activeItemKey.value !== null)
       ) {
@@ -279,7 +278,7 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withResizeTiming(layoutPos, resizeDuration);
+        position.value = withTiming(layoutPos, timing);
       } else {
         position.value = layoutPos;
       }
