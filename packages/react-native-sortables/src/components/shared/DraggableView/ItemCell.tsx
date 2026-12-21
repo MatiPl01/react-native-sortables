@@ -13,7 +13,7 @@ type TransformsArray = Array<TransformArrayItem>;
 export type ItemCellProps = ItemContentProps & {
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
-  baseStyle?: { cell: AnimatedStyleProp; content?: AnimatedStyleProp };
+  baseStyle?: { cell?: AnimatedStyleProp; content?: AnimatedStyleProp };
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
 };

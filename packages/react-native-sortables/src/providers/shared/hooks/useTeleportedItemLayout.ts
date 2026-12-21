@@ -2,24 +2,20 @@ import { type ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
 
-import { getItemDimensions } from '../../../utils';
-import { useCommonValuesContext } from '../CommonValuesProvider';
 import { usePortalContext } from '../PortalProvider';
+import useItemDimensions from './useItemDimensions';
 import useItemZIndex from './useItemZIndex';
 import useTeleportedItemPosition from './useTeleportedItemPosition';
 
 export default function useTeleportedItemLayout(
   key: string,
   isActive: SharedValue<boolean>,
-  activationAnimationProgress: SharedValue<number>
+  activationAnimationProgress: SharedValue<number>,
+  matchSourceSize: boolean
 ): SharedValue<ViewStyle> {
   const { portalOutletMeasurements } = usePortalContext() ?? {};
 
-  const { controlledItemDimensions, itemHeights, itemWidths } =
-    useCommonValuesContext();
-  const matchSourceSize =
-    !controlledItemDimensions.width && !controlledItemDimensions.height;
-
+  const size = useItemDimensions(matchSourceSize ? key : null);
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const position = useTeleportedItemPosition(
     key,
@@ -36,18 +32,8 @@ export default function useTeleportedItemLayout(
     const { pageX: outletX, pageY: outletY } = portalOutletMeasurements.value;
     const { x: itemX, y: itemY } = position.value;
 
-    const size = matchSourceSize
-      ? getItemDimensions(key, itemWidths.value, itemHeights.value)
-      : null;
-
     return {
-      // Percentage constraints would otherwise resolve against the portal.
-      ...(size && {
-        maxHeight: size.height,
-        maxWidth: size.width,
-        minHeight: size.height,
-        minWidth: size.width
-      }),
+      ...size.value,
       display: 'flex',
       position: 'absolute',
       transform: [

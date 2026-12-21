@@ -5,6 +5,7 @@ import type { SortableGesture } from '../../../integrations/gesture-handler';
 import {
   CommonValuesContext,
   ItemContextProvider,
+  useCommonValuesContext,
   useTeleportedItemLayout
 } from '../../../providers';
 import type { CommonValuesContextType } from '../../../types';
@@ -63,16 +64,25 @@ function TeleportedItemCellContent({
   isActive,
   itemKey
 }: TeleportedItemCellContentProps) {
+  const {
+    controlledItemDimensions: { height, width }
+  } = useCommonValuesContext();
+
+  // Apply percentage constraints only in the original list.
+  const matchSourceSize = !width && !height;
+  const portalStyle =
+    matchSourceSize && baseStyle ? { content: baseStyle.content } : baseStyle;
   const teleportedItemLayoutValue = useTeleportedItemLayout(
     itemKey,
     isActive,
-    activationAnimationProgress
+    activationAnimationProgress,
+    matchSourceSize
   );
 
   return (
     <ItemCell
       activationAnimationProgress={activationAnimationProgress}
-      baseStyle={baseStyle}
+      baseStyle={portalStyle}
       isActive={isActive}
       itemKey={itemKey}
       layoutStyleValue={teleportedItemLayoutValue}>

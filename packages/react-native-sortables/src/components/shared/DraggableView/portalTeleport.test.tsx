@@ -114,7 +114,7 @@ it('matches the measured Flex item even when its style is removed mid-drag', asy
     return <View />;
   }
 
-  const itemStyle = { maxWidth: '75%', width: '100%' } as const;
+  const itemStyle = { maxWidth: '75%', padding: 5, width: '100%' } as const;
   const flex = (constrained: boolean) => (
     <GestureHandlerRootView>
       <Sortable.PortalProvider>
@@ -155,13 +155,12 @@ it('matches the measured Flex item even when its style is removed mid-drag', asy
     const copy = root
       .findAllByType(ItemCell)
       .find(cell => cell.props.hidden === undefined)!;
-    const { layoutStyleValue } = copy.props as ItemCellProps;
-    expect(layoutStyleValue.value).toMatchObject({
-      maxHeight: height,
-      maxWidth: width,
-      minHeight: height,
-      minWidth: width
-    });
+    const { baseStyle, layoutStyleValue } = copy.props as ItemCellProps;
+    expect(baseStyle?.cell).toBeUndefined();
+    expect(baseStyle?.content).toBe(
+      (source.props as ItemCellProps).baseStyle?.content
+    );
+    expect(layoutStyleValue.value).toMatchObject({ height, width });
   };
 
   expectCopySize(240, 50);
@@ -186,6 +185,8 @@ it('teleports exactly one copy and hides the in-grid source', async () => {
 
   expect(allCells).toHaveLength(4);
   expect(teleportedCount).toBe(1);
+  const copy = allCells.find(cell => cell.props.hidden === undefined)!;
+  expect(copy.props.baseStyle).toBe(sourceCells[0]!.props.baseStyle);
   expect(sourceCells.filter(c => c.props.hidden === true)).toHaveLength(1);
 
   tree.unmount();

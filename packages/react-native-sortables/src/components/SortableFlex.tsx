@@ -18,12 +18,12 @@ import {
 } from '../providers';
 import type { DragEndCallback, SortableFlexProps } from '../types';
 import { haveEqualPropValues, orderItems, processChildren } from '../utils';
-import { SortableContainer } from './shared';
+import { SortableContainer, type SortableContainerProps } from './shared';
 
 function SortableFlex(props: SortableFlexProps) {
   const {
     children,
-    itemStyle: providedItemStyle,
+    itemStyle,
     onActiveItemDropped,
     onDragEnd: _onDragEnd,
     onDragMove,
@@ -35,15 +35,37 @@ function SortableFlex(props: SortableFlexProps) {
 
   const items = useMemo(() => processChildren(children), [children]);
 
-  const itemStyleRef = useRef<undefined | ViewStyle>(undefined);
-  const itemStyle = useMemo(() => {
-    if (!providedItemStyle) return;
-    const style = StyleSheet.flatten(providedItemStyle);
-    if (!haveEqualPropValues(itemStyleRef.current, style)) {
-      itemStyleRef.current = style;
+  const previousItemStyle = useRef<null | {
+    style: ViewStyle;
+    styles: SortableContainerProps['itemStyles'];
+  }>(null);
+
+  const itemStyles = useMemo(() => {
+    if (!itemStyle) return;
+    const style = StyleSheet.flatten(itemStyle);
+    const previous = previousItemStyle.current;
+    if (previous && haveEqualPropValues(previous.style, style)) {
+      return previous.styles;
     }
-    return itemStyleRef.current;
-  }, [providedItemStyle]);
+
+    // The cell resolves percentages against the list. The inner view measures
+    // padding and borders with the content.
+    const {
+      height,
+      maxHeight,
+      maxWidth,
+      minHeight,
+      minWidth,
+      width,
+      ...content
+    } = style;
+    const styles = {
+      cell: { height, maxHeight, maxWidth, minHeight, minWidth, width },
+      content: { flexGrow: 1, flexShrink: 1, ...content }
+    };
+    previousItemStyle.current = { style, styles };
+    return styles;
+  }, [itemStyle]);
 
   const callbacks = useStableCallbackValues({
     onActiveItemDropped,
@@ -64,7 +86,7 @@ function SortableFlex(props: SortableFlexProps) {
       <SortableFlexInner
         {...rest}
         {...callbacks}
-        itemStyle={itemStyle}
+        itemStyles={itemStyles}
         key={useStrategyKey(strategy)}
         strategy={strategy}
         onDragEnd={onDragEnd}
@@ -82,7 +104,7 @@ type SortableFlexInnerProps = PropsWithDefaults<
   Omit<SortableFlexProps, 'itemStyle'>,
   typeof DEFAULT_SORTABLE_FLEX_PROPS
 > & {
-  itemStyle?: ViewStyle;
+  itemStyles?: SortableContainerProps['itemStyles'];
   onDragEnd: DragEndCallback;
 };
 
@@ -100,7 +122,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
   height,
   itemEntering,
   itemExiting,
-  itemStyle,
+  itemStyles,
   justifyContent,
   maxHeight,
   maxWidth,
@@ -171,7 +193,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
         dropIndicatorStyle={dropIndicatorStyle}
         itemEntering={itemEntering}
         itemExiting={itemExiting}
-        itemStyle={itemStyle}
+        itemStyles={itemStyles}
         overflow={overflow}
         showDropIndicator={showDropIndicator}
         strategy={strategy}
@@ -189,7 +211,7 @@ type SortableFlexComponentProps = Pick<
   | 'dropIndicatorStyle'
   | 'itemEntering'
   | 'itemExiting'
-  | 'itemStyle'
+  | 'itemStyles'
   | 'overflow'
   | 'showDropIndicator'
   | 'strategy'
@@ -197,27 +219,7 @@ type SortableFlexComponentProps = Pick<
   styleProps: FlexStyleProps;
 };
 
-// Only dimensions resolve against the list. Keep borders and padding on
-// the measured view so its bounds include them.
-function getItemStyles(style?: ViewStyle) {
-  if (!style) return;
-  const {
-    height,
-    maxHeight,
-    maxWidth,
-    minHeight,
-    minWidth,
-    width,
-    ...content
-  } = style;
-  return {
-    cell: { height, maxHeight, maxWidth, minHeight, minWidth, width },
-    content: { flexGrow: 1, flexShrink: 1, ...content }
-  };
-}
-
 function SortableFlexComponent({
-  itemStyle,
   strategy,
   styleProps,
   ...rest
@@ -236,8 +238,6 @@ function SortableFlexComponent({
   } = styleProps;
 
   useOrderUpdater(strategy, FLEX_STRATEGIES);
-
-  const itemStyles = useMemo(() => getItemStyles(itemStyle), [itemStyle]);
 
   const baseContainerStyle: ViewStyle = {
     ...styleProps,
@@ -273,7 +273,6 @@ function SortableFlexComponent({
     <SortableContainer
       {...rest}
       containerStyle={[baseContainerStyle, animatedContainerStyle]}
-      itemStyles={itemStyles}
       onLayout={runOnUI(handleContainerMeasurement)}
     />
   );
