@@ -1,12 +1,6 @@
-import type { SharedValue } from 'react-native-reanimated';
+import type { ScheduleDragEnd } from './dragEnd.types';
 
-import type { Vector } from '../types';
-
-export function scheduleDragEnd(
-  _hasDragged: SharedValue<boolean>,
-  _position: SharedValue<null | Vector>,
-  finishDrag: () => void
-) {
+export const scheduleDragEnd: ScheduleDragEnd = finishDrag => {
   'worklet';
   finishDrag();
-}
+};

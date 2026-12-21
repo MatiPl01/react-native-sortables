@@ -12,6 +12,7 @@ export default function useItemPanGesture(
   const { activeItemBroughtToFront: hasDragged, activeItemKey } =
     useCommonValuesContext();
   const {
+    currentTouch,
     handleDragEnd,
     handleTouchesMove,
     handleTouchStart,
@@ -39,7 +40,7 @@ export default function useItemPanGesture(
         'worklet';
         handleTouchesMove(event, control.fail);
       },
-      onTouchesUp: (_event, control) => {
+      onTouchesUp: (event, control) => {
         'worklet';
         // Recognizing an ordinary tap would cancel the button press on iOS.
         // https://github.com/MatiPl01/react-native-sortables/issues/617
@@ -49,14 +50,23 @@ export default function useItemPanGesture(
           return;
         }
 
-        scheduleDragEnd(hasDragged, triggerOriginPosition, () => {
+        const finishDrag = () => {
           if (activeItemKey.value !== key) return;
           handleDragEnd(key, activationAnimationProgress);
           control.end();
-        });
+        };
+
+        scheduleDragEnd(
+          finishDrag,
+          hasDragged,
+          triggerOriginPosition,
+          currentTouch,
+          event
+        );
       }
     },
     [
+      currentTouch,
       handleDragEnd,
       handleTouchStart,
       handleTouchesMove,

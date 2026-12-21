@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/index.ts", "src/**/*.{native,web}.{ts,tsx}"],
+  "entry": ["src/index.ts", "src/**/*.{android,native,web}.{ts,tsx}"],
   "project": ["src/**"],
   "include": ["files", "exports"]
 }

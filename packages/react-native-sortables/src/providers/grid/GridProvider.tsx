@@ -1,20 +1,19 @@
-/* eslint-disable react/jsx-key */
 import type { PropsWithChildren } from 'react';
 
 import type {
-  AutoAdjustOffsetSettings,
+  GridCollapseSettings,
   ReorderTriggerOrigin,
   SortableGridStrategy
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
-import { AutoOffsetAdjustmentProvider } from './AutoOffsetAdjustmentProvider';
-import type { GridLayoutProviderProps } from './GridLayoutProvider';
+import { CollapsibleGridLayoutProvider } from './CollapsibleGridLayoutProvider';
+import type { GridLayoutSettings } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
 
 export type GridProviderProps = PropsWithChildren<
-  AutoAdjustOffsetSettings &
-    GridLayoutProviderProps &
+  GridCollapseSettings &
+    GridLayoutSettings &
     SharedProviderProps & {
       strategy: SortableGridStrategy;
       reorderTriggerOrigin: ReorderTriggerOrigin;
@@ -22,10 +21,9 @@ export type GridProviderProps = PropsWithChildren<
 >;
 
 export default function GridProvider({
-  autoAdjustOffsetDuringDrag,
-  autoAdjustOffsetResetTimeout,
   autoAdjustOffsetScrollPadding,
   children,
+  collapseSize,
   columnGap,
   isVertical,
   numGroups,
@@ -34,20 +32,17 @@ export default function GridProvider({
   strategy,
   ...sharedProps
 }: GridProviderProps) {
+  const layout = { columnGap, isVertical, numGroups, rowGap, rowHeight };
   const layoutProviders = [
-    autoAdjustOffsetDuringDrag && (
-      <AutoOffsetAdjustmentProvider
-        autoAdjustOffsetResetTimeout={autoAdjustOffsetResetTimeout}
+    collapseSize === undefined ? (
+      <GridLayoutProvider {...layout} />
+    ) : (
+      <CollapsibleGridLayoutProvider
+        {...layout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+        collapseSize={collapseSize}
       />
-    ),
-    <GridLayoutProvider
-      columnGap={columnGap}
-      isVertical={isVertical}
-      numGroups={numGroups}
-      rowGap={rowGap}
-      rowHeight={rowHeight}
-    />
+    )
   ];
 
   return (

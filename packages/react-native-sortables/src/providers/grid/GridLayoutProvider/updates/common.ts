@@ -1,20 +1,13 @@
-import {
-  type SharedValue,
-  useAnimatedReaction,
-  useDerivedValue
-} from 'react-native-reanimated';
+import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
-import { useMutableValue } from '../../../../integrations/reanimated';
 import type {
   Coordinate,
   Dimension,
-  ItemSizes,
   ReorderFunction,
   SortStrategyFactory
 } from '../../../../types';
 import {
   getAdditionalSwapOffset,
-  useAutoOffsetAdjustmentContext,
   useCommonValuesContext,
   useCustomHandleContext,
   useDebugBoundingBox
@@ -29,34 +22,25 @@ export const createGridStrategy =
   ): SortStrategyFactory =>
   () => {
     const {
-      activeItemKey,
       containerHeight,
-      containerId,
       containerWidth,
       indexToKey,
       itemHeights,
       itemWidths
     } = useCommonValuesContext();
-    const { crossGap, isVertical, mainGap, mainGroupSize, numGroups } =
-      useGridLayoutContext();
-    const { additionalCrossOffset } =
-      useAutoOffsetAdjustmentContext(containerId) ?? {};
+    const {
+      additionalCrossOffset,
+      crossGap,
+      isLayoutPending,
+      isVertical,
+      mainGap,
+      mainGroupSize,
+      numGroups
+    } = useGridLayoutContext();
     const { fixedItemKeys } = useCustomHandleContext() ?? {};
 
     const othersIndexToKey = useInactiveIndexToKey();
     const debugBox = useDebugBoundingBox();
-
-    const crossSizes = isVertical ? itemHeights : itemWidths;
-    const dragStartCrossSizes = useMutableValue<ItemSizes>(null);
-
-    useAnimatedReaction(
-      () => activeItemKey.value,
-      key => {
-        if (key !== null) {
-          dragStartCrossSizes.value = crossSizes.value;
-        }
-      }
-    );
 
     const othersMetrics = useDerivedValue(() =>
       calculateGridMetrics({
@@ -95,16 +79,8 @@ export const createGridStrategy =
 
     return ({ activeIndex, dimensions, position }) => {
       'worklet';
-      // Item sizes changed during the drag and the auto offset is not applied
-      // yet, so offsets may not match the items on screen
       if (
-        additionalCrossOffset?.value === null &&
-        dragStartCrossSizes.value !== crossSizes.value
-      ) {
-        return;
-      }
-
-      if (
+        isLayoutPending?.() ||
         !othersMetrics.value ||
         crossContainerSize.value === null ||
         mainContainerSize.value === null ||

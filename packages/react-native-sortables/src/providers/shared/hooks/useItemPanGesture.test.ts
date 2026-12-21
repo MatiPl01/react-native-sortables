@@ -3,7 +3,8 @@ import { makeMutable } from 'react-native-reanimated';
 
 import type {
   GestureTouchEvent,
-  ManualGestureControl
+  ManualGestureControl,
+  TouchData
 } from '../../../integrations/gesture-handler';
 import { useDragGesture } from '../../../integrations/gesture-handler';
 import type { ManualGestureCallbacks } from '../../../integrations/gesture-handler/types';
@@ -12,6 +13,9 @@ import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useDragContext } from '../DragProvider';
 import useItemPanGesture from './useItemPanGesture';
 
+const android = jest.requireActual<typeof dragEnd>(
+  '../../../utils/dragEnd.android.ts'
+);
 const web = jest.requireActual<typeof dragEnd>('../../../utils/dragEnd.ts');
 
 afterEach(() => {
@@ -54,12 +58,20 @@ const setup = (pickUpKey?: string, dragged = false) => {
     }
   );
 
+  const currentTouch = makeMutable<TouchData>({
+    absoluteX: 10,
+    absoluteY: 114,
+    id: 0,
+    x: 10,
+    y: 114
+  });
   const triggerOriginPosition = makeMutable({ x: 0, y: 0 });
   mockedUseCommonValuesContext.mockReturnValue({
     activeItemBroughtToFront: makeMutable(dragged),
     activeItemKey
   });
   mockedUseDragContext.mockReturnValue({
+    currentTouch,
     handleDragEnd: jest.fn(() => {
       activeItemKey.value = null;
     }),
@@ -78,10 +90,18 @@ const setup = (pickUpKey?: string, dragged = false) => {
     activeItemKey,
     callbacks,
     control,
+    currentTouch,
     handleTouchStart,
     triggerOriginPosition
   };
 };
+
+function setupAndroidDrag(dragged: boolean) {
+  jest
+    .spyOn(dragEnd, 'scheduleDragEnd')
+    .mockImplementation(android.scheduleDragEnd);
+  return setup(KEY, dragged);
+}
 
 function releaseWebItem(dragged = true) {
   jest
@@ -137,14 +157,62 @@ it('ends a stationary web pickup immediately', () => {
   expect(control.end).toHaveBeenCalledTimes(1);
 });
 
-it('ends a native drag immediately', () => {
-  const { callbacks, control } = setup(KEY, true);
-
+it('ends immediately on other native platforms even when touch-up moved', () => {
+  const { callbacks, control, currentTouch } = setup(KEY, true);
   callbacks.onTouchesDown(EVENT, control);
-  callbacks.onTouchesUp(EVENT, control);
+  const last = currentTouch.value;
+  callbacks.onTouchesUp(
+    { ...EVENT, changedTouches: [{ ...last, absoluteY: 116 }] },
+    control
+  );
 
+  expect(currentTouch.value).toBe(last);
   expect(control.end).toHaveBeenCalledTimes(1);
-  expect(control.fail).not.toHaveBeenCalled();
+});
+
+it('sorts the last movement reported only on Android touch-up before ending', () => {
+  const { callbacks, control, currentTouch } = setupAndroidDrag(true);
+  callbacks.onTouchesDown(EVENT, control);
+  const release = { ...currentTouch.value, absoluteY: 116 };
+  callbacks.onTouchesUp({ ...EVENT, changedTouches: [release] }, control);
+
+  expect(currentTouch.value).toEqual(release);
+  expect(control.end).not.toHaveBeenCalled();
+  jest.runOnlyPendingTimers();
+  expect(control.end).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { dragged: true, id: 0, y: 114 },
+  { dragged: false, id: 0, y: 116 },
+  { dragged: true, id: 1, y: 116 }
+])(
+  'ends immediately without a final move from the dragging finger ($dragged, $id, $y)',
+  ({ dragged, id, y }) => {
+    const { callbacks, control, currentTouch } = setupAndroidDrag(dragged);
+    const last = currentTouch.value;
+    callbacks.onTouchesDown(EVENT, control);
+    callbacks.onTouchesUp(
+      { ...EVENT, changedTouches: [{ ...last, absoluteY: y, id }] },
+      control
+    );
+
+    expect(currentTouch.value).toBe(last);
+    expect(control.end).toHaveBeenCalledTimes(1);
+    expect(control.fail).not.toHaveBeenCalled();
+  }
+);
+
+it('ignores a queued Android release after cancellation', () => {
+  const { callbacks, control, currentTouch } = setupAndroidDrag(true);
+  callbacks.onTouchesDown(EVENT, control);
+  const release = { ...currentTouch.value, absoluteX: 16 };
+  callbacks.onTouchesUp({ ...EVENT, changedTouches: [release] }, control);
+  expect(currentTouch.value).toEqual(release);
+  callbacks.onTouchesCancelled(EVENT, control);
+  jest.runAllTimers();
+  expect(control.fail).toHaveBeenCalledTimes(1);
+  expect(control.end).not.toHaveBeenCalled();
 });
 
 it('fails the drag gesture on touch up when another item is the active one', () => {
