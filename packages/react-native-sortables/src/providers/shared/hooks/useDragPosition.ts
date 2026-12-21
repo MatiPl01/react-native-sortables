@@ -17,7 +17,7 @@ import { areVectorsDifferent, calculateSnapOffset } from '../../../utils';
 import { useAutoScrollContext } from '../AutoScrollProvider';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { useCustomHandleContext } from '../CustomHandleProvider';
-import { useDragOffsetContext } from '../DragOffsetContext';
+import { useDragLayoutContext } from '../DragLayoutContext';
 import { usePortalContext } from '../PortalProvider';
 
 export type DragPositionState = {
@@ -54,7 +54,7 @@ export default function useDragPosition<State extends DragPositionState>(
   } = useCustomHandleContext() ?? {};
   const { activeItemAbsolutePosition } = usePortalContext() ?? {};
   const { dragOffsets, isDragBlocked, setDragAnchor } =
-    useDragOffsetContext(containerId) ?? {};
+    useDragLayoutContext(containerId) ?? {};
   const { isVerticalScroll, scrollOffsetDiff } = useAutoScrollContext() ?? {};
 
   const overDragX = overDrag === 'horizontal' || overDrag === 'both';
@@ -68,13 +68,13 @@ export default function useDragPosition<State extends DragPositionState>(
   const capturePickupOffset = useCallback(
     (key: string, touch: TouchData, size: Dimensions) => {
       'worklet';
-      const handleRatio = updateActiveHandleMeasurements?.(key);
+      updateActiveHandleMeasurements?.(key);
       const handle = activeHandleOffset?.value;
       const offset = {
         x: touch.x + (handle?.x ?? 0),
         y: touch.y + (handle?.y ?? 0)
       };
-      setDragAnchor?.(size, offset, handleRatio);
+      setDragAnchor?.(size, offset);
       return offset;
     },
     [activeHandleOffset, setDragAnchor, updateActiveHandleMeasurements]

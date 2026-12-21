@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback } from 'react';
 import type { View } from 'react-native';
-import type { AnimatedRef, MeasuredDimensions } from 'react-native-reanimated';
+import type { AnimatedRef } from 'react-native-reanimated';
 import { measure, runOnUI } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET, isPaper } from '../../constants';
@@ -8,7 +8,11 @@ import {
   useAnimatedDebounce,
   useMutableValue
 } from '../../integrations/reanimated';
-import type { CustomHandleContextType, Vector } from '../../types';
+import type {
+  CustomHandleContextType,
+  HandleMeasurements,
+  Vector
+} from '../../types';
 import { createProvider } from '../utils';
 import { useCommonValuesContext } from './CommonValuesProvider';
 
@@ -30,7 +34,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   const handles = useMutableValue<
     Record<string, { ref: AnimatedRef<View>; resizeRatio: number }>
   >({});
-  const activeHandleMeasurements = useMutableValue<MeasuredDimensions | null>(
+  const activeHandleMeasurements = useMutableValue<HandleMeasurements | null>(
     null
   );
   const activeHandleOffset = useMutableValue<null | Vector>(null);
@@ -76,7 +80,10 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
         return;
       }
 
-      activeHandleMeasurements.value = handleMeasurements;
+      activeHandleMeasurements.value = {
+        ...handleMeasurements,
+        resizeRatio: handle.resizeRatio
+      };
 
       const { x: itemX, y: itemY } = itemPosition;
       const { pageX: handleX, pageY: handleY } = handleMeasurements;
@@ -93,7 +100,6 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
           itemX,
         y: handleY - containerY - itemY
       };
-      return handle.resizeRatio;
     },
     [
       activeHandleMeasurements,

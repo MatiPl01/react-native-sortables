@@ -14,12 +14,13 @@ import type {
   CommonValuesContextType,
   DragContextType,
   MeasurementsContextType,
+  SortableGridProps,
   SortStrategyFactory
 } from '../../types';
 import {
   useCommonValuesContext,
   useDragContext,
-  useDragOffsetContext,
+  useDragLayoutContext,
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
@@ -52,7 +53,7 @@ let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
 let grid: ReturnType<typeof useGridLayoutContext>;
-let adjustment: ReturnType<typeof useDragOffsetContext>;
+let adjustment: ReturnType<typeof useDragLayoutContext>;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
@@ -60,7 +61,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
-  adjustment = useDragOffsetContext(common.containerId);
+  adjustment = useDragLayoutContext(common.containerId);
   grid = useGridLayoutContext();
   return GRID_STRATEGIES.insert();
 };
@@ -100,43 +101,36 @@ function measureHeights(height: number) {
   advance(0);
 }
 
-type GridProps = {
-  autoAdjustOffsetScrollPadding?: [number, number] | null | number;
-  autoScrollMaxOverscroll?: [number, number] | number;
-  collapseAnimationDuration?: number;
-  collapseOnPickup?: boolean;
-  collapseSize?: number;
+type GridProps = Pick<
+  SortableGridProps<string>,
+  | 'autoAdjustOffsetScrollPadding'
+  | 'autoScrollMaxOverscroll'
+  | 'collapseAnimationDuration'
+  | 'collapseOnPickup'
+  | 'collapseSize'
+  | 'itemsLayoutTransitionMode'
+  | 'sortEnabled'
+> & {
   columns?: number;
   handle?: CustomHandleProps;
   keys?: Array<string>;
   scrollable?: boolean;
-  sortEnabled?: boolean;
 };
 
 const Grid = ({
-  autoAdjustOffsetScrollPadding,
-  autoScrollMaxOverscroll,
-  collapseAnimationDuration,
-  collapseOnPickup,
-  collapseSize,
   columns = 1,
   handle,
   keys = KEYS,
   scrollable,
-  sortEnabled
+  ...props
 }: GridProps) => (
   <GestureHandlerRootView>
     <Sortable.Grid
-      autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
-      autoScrollMaxOverscroll={autoScrollMaxOverscroll}
-      collapseAnimationDuration={collapseAnimationDuration}
-      collapseOnPickup={collapseOnPickup}
-      collapseSize={collapseSize}
+      {...props}
       columns={columns}
       customHandle={!!handle}
       data={keys}
       scrollableRef={scrollable ? scrollableRef : undefined}
-      sortEnabled={sortEnabled}
       strategy={useCapturingStrategy}
       renderItem={() =>
         handle ? (
@@ -227,6 +221,21 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common).toBe(itemValues);
   });
 
+  it('updates resize timing without replacing the item or drag layout context', () => {
+    const { rerender } = renderGrid({ collapseAnimationDuration: 700 });
+    const itemValues = common;
+    const dragLayout = adjustment;
+
+    rerender(<Grid collapseAnimationDuration={0} collapseSize={COLLAPSED} />);
+    expect(common).toBe(itemValues);
+    expect(adjustment).toBe(dragLayout);
+    startDrag('a', 10);
+    moveTo(20);
+    expect(common.itemCurrentPositions.value.b!.value).toEqual(
+      common.itemLayoutPositions.value.b
+    );
+  });
+
   it('reuses the settled offsets as the pointer moves', () => {
     renderGrid();
     startDrag('a', 10);
@@ -291,10 +300,14 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
-  it.each([false, true])(
-    'keeps neighboring cards in sync during collapse and expansion (scrollable: %s)',
-    scrollable => {
-      renderGrid({ collapseAnimationDuration: 700, scrollable });
+  it.each([
+    { scrollable: false },
+    { scrollable: true },
+    { itemsLayoutTransitionMode: 'reorder' as const, scrollable: true }
+  ])(
+    'keeps neighboring cards in sync during collapse and expansion (%o)',
+    props => {
+      renderGrid({ collapseAnimationDuration: 700, ...props });
       const activation = startDrag('a', 10);
       moveTo(20);
       const second = common.itemCurrentPositions.value.b!;
@@ -317,6 +330,20 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
+  it('skips layout animation on removal after expansion in reorder mode', () => {
+    const props = {
+      collapseSize: COLLAPSED,
+      itemsLayoutTransitionMode: 'reorder'
+    } as const;
+    const { rerender } = renderGrid(props);
+    dragAndDrop('a');
+    const second = common.itemCurrentPositions.value.b!;
+    expect(second.value?.y).toBe(EXPANDED);
+    rerender(<Grid {...props} keys={KEYS.slice(1)} />);
+    advance(0);
+    expect(second.value?.y).toBe(0);
+  });
+
   it('still animates reorders after an instant collapse', () => {
     renderGrid({ collapseAnimationDuration: 0 });
     startDrag('a', 10);
@@ -332,7 +359,7 @@ describe('Sortable.Grid collapseSize', () => {
     expect(second.value?.y).toBe(end);
   });
 
-  it('does not apply the parent offset to a nested grid', () => {
+  it('keeps the parent drag layout out of a nested grid', () => {
     render(
       <GestureHandlerRootView>
         <Sortable.Grid

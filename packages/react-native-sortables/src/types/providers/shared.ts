@@ -5,7 +5,6 @@ import type {
   TouchData
 } from 'react-native-gesture-handler';
 import type {
-  AnimatableValue,
   AnimatedRef,
   MeasuredDimensions,
   SharedValue
@@ -114,7 +113,6 @@ export type CommonValuesContextType =
       containerRef: AnimatedRef<View>;
       sortEnabled: SharedValue<boolean>;
       usesAbsoluteLayout: SharedValue<boolean>;
-      withResizeTiming?: <T extends AnimatableValue>(target: T) => T;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
       customHandle: boolean;
@@ -194,9 +192,11 @@ export type LayerContextType = {
 
 // CUSTOM HANDLE
 
+export type HandleMeasurements = MeasuredDimensions & { resizeRatio: number };
+
 export type CustomHandleContextType = {
   fixedItemKeys: SharedValue<Record<string, boolean>>;
-  activeHandleMeasurements: SharedValue<MeasuredDimensions | null>;
+  activeHandleMeasurements: SharedValue<HandleMeasurements | null>;
   activeHandleOffset: SharedValue<null | Vector>;
   registerHandle: (
     key: string,
@@ -204,7 +204,7 @@ export type CustomHandleContextType = {
     fixed: boolean,
     resizeRatio?: number
   ) => () => void;
-  updateActiveHandleMeasurements: (key: string) => number | undefined;
+  updateActiveHandleMeasurements: (key: string) => void;
 };
 
 // PORTAL

@@ -14,10 +14,10 @@ import { resolveDimension } from '../../utils';
 import AnimatedOnLayoutView from '../shared/AnimatedOnLayoutView';
 
 type CollapsibleItemProps = ItemContentProps & {
-  getItemRef?: CollapseMeasurements['getItemRef'];
   dimension: Dimension;
   collapsedSizes: SharedValue<ItemSizes>;
   expandedSizes: SharedValue<ItemSizes>;
+  measurements: CollapseMeasurements;
   progress: SharedValue<number>;
 };
 
@@ -26,8 +26,8 @@ export default function CollapsibleItem({
   collapsedSizes,
   dimension,
   expandedSizes,
-  getItemRef,
   itemKey,
+  measurements: { getItemRef, wrapContent },
   onLayout,
   progress,
   style,
@@ -57,7 +57,7 @@ export default function CollapsibleItem({
       {...props}
       ref={itemRef}
       style={[dimension === 'width' && styles.row, style, resizeStyle]}>
-      {children}
+      {onLayout && wrapContent ? wrapContent(itemKey, children) : children}
       {onLayout && (
         <AnimatedOnLayoutView
           pointerEvents='none'
