@@ -58,6 +58,15 @@ it('keeps measuring the same view as the item style changes', () => {
   });
 });
 
+it('keeps sizing and alignment on the cell so its content fills it', () => {
+  const sizing = { alignSelf: 'flex-end', aspectRatio: 3, height: 80 } as const;
+  const view = render(<TestFlex itemStyle={sizing} />);
+  const cell = view.UNSAFE_root.findAllByType(ItemCell.default)[0]!;
+  expect(cell.props.baseStyle).toMatchObject({ cell: sizing });
+  expect(measuredStyle(cell)?.aspectRatio).toBeUndefined();
+  expect(measuredStyle(cell)?.alignSelf).toBeUndefined();
+});
+
 it('preserves the web wrapper flex defaults when removing itemStyle', () => {
   jest.replaceProperty(platform, 'IS_WEB', true);
   const sizing = { flexGrow: 1, flexShrink: 1, height: 118 };

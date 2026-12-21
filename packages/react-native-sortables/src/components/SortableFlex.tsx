@@ -1,8 +1,8 @@
-import { memo, useMemo, useRef } from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { memo, useMemo } from 'react';
+import type { ViewStyle } from 'react-native';
 import { runOnUI, useAnimatedStyle } from 'react-native-reanimated';
 
-import { DEFAULT_SORTABLE_FLEX_PROPS, IS_WEB } from '../constants';
+import { DEFAULT_SORTABLE_FLEX_PROPS } from '../constants';
 import type { PropsWithDefaults } from '../hooks';
 import { useDragEndHandler, usePropsWithDefaults } from '../hooks';
 import { useStableCallbackValues } from '../integrations/reanimated';
@@ -17,36 +17,9 @@ import {
   useStrategyKey
 } from '../providers';
 import type { DragEndCallback, SortableFlexProps } from '../types';
-import { haveEqualPropValues, orderItems, processChildren } from '../utils';
+import { orderItems, processChildren } from '../utils';
+import useFlexItemStyles from './flex/useFlexItemStyles';
 import { SortableContainer, type SortableContainerProps } from './shared';
-
-const CELL_STYLE_KEYS = new Set([
-  'flex',
-  'flexBasis',
-  'flexGrow',
-  'flexShrink',
-  'height',
-  'maxHeight',
-  'maxWidth',
-  'minHeight',
-  'minWidth',
-  'width'
-]);
-
-function splitItemStyle<T extends ViewStyle>(style: T) {
-  const cell: Partial<T> = {};
-  const content: Partial<T> = {};
-  for (const key in style) {
-    const target = CELL_STYLE_KEYS.has(key) ? cell : content;
-    target[key] = style[key];
-  }
-
-  // Removing inline flexGrow or flexShrink would clear the web wrapper's flex: 1.
-  return {
-    cell,
-    content: IS_WEB ? content : { flexGrow: 1, flexShrink: 1, ...content }
-  };
-}
 
 function SortableFlex(props: SortableFlexProps) {
   const {
@@ -62,24 +35,7 @@ function SortableFlex(props: SortableFlexProps) {
   } = usePropsWithDefaults(props, DEFAULT_SORTABLE_FLEX_PROPS);
 
   const items = useMemo(() => processChildren(children), [children]);
-
-  const itemStyleCache = useRef<null | {
-    flattenedInput: ViewStyle;
-    wrapperStyles: SortableContainerProps['itemStyles'];
-  }>(null);
-
-  const itemStyles = useMemo(() => {
-    if (!itemStyle) return;
-    const flattenedInput = StyleSheet.flatten(itemStyle);
-    const cached = itemStyleCache.current;
-    if (cached && haveEqualPropValues(cached.flattenedInput, flattenedInput)) {
-      return cached.wrapperStyles;
-    }
-
-    const wrapperStyles = splitItemStyle(flattenedInput);
-    itemStyleCache.current = { flattenedInput, wrapperStyles };
-    return wrapperStyles;
-  }, [itemStyle]);
+  const itemStyles = useFlexItemStyles(itemStyle);
 
   const callbacks = useStableCallbackValues({
     onActiveItemDropped,
