@@ -115,17 +115,23 @@ function renderGrid(props: GridProps = {}, onRender?: () => void) {
   return view;
 }
 
-function itemContent(grid: ReturnType<typeof renderGrid>, key: string) {
+function itemCell(grid: ReturnType<typeof renderGrid>, key: string) {
   let view = grid.getByTestId(key).parent;
-  while (view && !view.props.jestAnimatedStyle) view = view.parent;
-  return view!;
+  while (view) {
+    const style = view.props.jestAnimatedStyle as
+      | undefined
+      | { value: ViewStyle };
+    if (style?.value.position) return { style: style.value, view };
+    view = view.parent;
+  }
+  throw new Error(`Missing item cell for ${key}`);
 }
 
 function itemStyle(grid: ReturnType<typeof renderGrid>, key: string) {
-  const style = itemContent(grid, key).props.jestAnimatedStyle as
-    | undefined
-    | { value: ViewStyle };
-  return style?.value;
+  const { style } = itemCell(grid, key);
+  return common.controlledItemDimensions.width
+    ? { height: style.height }
+    : { width: style.width };
 }
 
 function moveTo(x: number, sortable = { common, drag }) {
@@ -369,15 +375,18 @@ describe('DragProvider', () => {
       mockIsWeb = platformName === 'web';
       if (mockIsWeb) {
         const webMeasurements = jest.requireActual<typeof collapseMeasurements>(
-          '../grid/hooks/useCollapseMeasurements.tsx'
+          '../grid/hooks/useCollapseMeasurements.ts'
         );
         jest
           .spyOn(collapseMeasurements, 'default')
           .mockImplementation(webMeasurements.default);
+        jest
+          .spyOn(collapseMeasurements, 'useItemMeasurement')
+          .mockImplementation(webMeasurements.useItemMeasurement);
       }
       const commits = jest.fn();
-      const readHeight = jest.fn((height: string) =>
-        fabric || height === 'auto' ? 135 : 60
+      const readHeight = jest.fn((shrink: string) =>
+        fabric || shrink === '0' ? 135 : 60
       );
       const grid = renderGrid(
         { collapseSize: 60, dropAnimationDuration: duration },
@@ -385,10 +394,10 @@ describe('DragProvider', () => {
       );
       const styles = [];
       for (const view of grid.UNSAFE_root.findAllByType(View)) {
-        const style = { height: '60px' };
+        const style = { flexShrink: '1' };
         styles.push(style);
         Object.defineProperties(view.instance, {
-          offsetHeight: { get: () => readHeight(style.height) },
+          offsetHeight: { get: () => readHeight(style.flexShrink) },
           offsetWidth: { value: 100 },
           style: { value: style }
         });
@@ -405,7 +414,7 @@ describe('DragProvider', () => {
         fabric && reads ? 2 : 0
       );
       expect(readHeight).toHaveBeenCalledTimes(reads);
-      expect(styles.every(style => style.height === '60px')).toBe(true);
+      expect(styles.every(style => style.flexShrink === '1')).toBe(true);
       expect(common.itemHeights.value).toMatchObject({
         a: reads ? 135 : 100
       });
@@ -577,8 +586,8 @@ describe('DragProvider', () => {
 
   it('keeps the natural measurement separate from the animated content', () => {
     const grid = renderGrid({ collapseSize: 40 });
-    const content = itemContent(grid, 'a');
-    const measurement = content.find(
+    const { view: cell } = itemCell(grid, 'a');
+    const measurement = cell.find(
       view => typeof view.type === 'string' && !!view.props.onLayout
     );
     const measuredHeight = () =>

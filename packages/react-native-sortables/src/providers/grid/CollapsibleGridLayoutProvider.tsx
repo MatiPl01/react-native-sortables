@@ -139,7 +139,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
     const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
     const expandedSizes = common[sizeKey];
-    const measurements = useCollapseMeasurements(dimension);
+    const measurements = useCollapseMeasurements();
     const { measureItems } = measurements;
 
     // With pickup enabled, the first move must not invalidate the layout.

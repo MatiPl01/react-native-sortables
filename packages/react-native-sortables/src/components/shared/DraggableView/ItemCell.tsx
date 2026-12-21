@@ -20,13 +20,15 @@ export type ItemCellProps = ItemContentProps & {
 
 function renderDefaultItemContent(props: ItemContentProps) {
   return (
-    <AnimatedOnLayoutView
-      entering={props.entering}
-      exiting={props.exiting}
-      style={[styles.inner, props.style]}
-      onLayout={props.onLayout}>
-      {props.children}
-    </AnimatedOnLayoutView>
+    <Animated.View style={props.cellStyle}>
+      <AnimatedOnLayoutView
+        entering={props.entering}
+        exiting={props.exiting}
+        style={[styles.inner, props.style]}
+        onLayout={props.onLayout}>
+        {props.children}
+      </AnimatedOnLayoutView>
+    </Animated.View>
   );
 }
 
@@ -69,7 +71,8 @@ export default function ItemCell({
     webDimensionsStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
   }
 
-  const contentProps = {
+  return renderItemContent({
+    cellStyle: [baseStyle, styles.decoration, animatedCellStyle],
     children,
     entering,
     exiting,
@@ -79,13 +82,7 @@ export default function ItemCell({
       webDimensionsStyle,
       hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
     ]
-  };
-
-  return (
-    <Animated.View style={[baseStyle, styles.decoration, animatedCellStyle]}>
-      {renderItemContent(contentProps)}
-    </Animated.View>
-  );
+  });
 }
 
 const styles = StyleSheet.create({
