@@ -3,11 +3,9 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import type { Dimensions, Vector } from '../../types';
 
-export type GetResizeDuration = () => number | undefined;
-
 export type DragLayoutContextType = {
-  getResizeDuration: GetResizeDuration;
   containerId: number;
+  getResizeDuration: () => number | undefined;
   isDragBlocked: () => boolean;
   setDragAnchor: (size: Dimensions, offset: Vector) => void;
   dragOffsets: SharedValue<null | {

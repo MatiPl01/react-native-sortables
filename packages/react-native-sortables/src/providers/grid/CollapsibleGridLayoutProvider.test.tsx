@@ -210,12 +210,14 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common).toBe(itemValues);
   });
 
-  it('updates resize timing without replacing the item context', () => {
+  it('updates resize timing without replacing the item or drag layout context', () => {
     const { rerender } = renderGrid({ collapseAnimationDuration: 700 });
     const itemValues = common;
+    const dragLayout = adjustment;
 
     rerender(<Grid collapseAnimationDuration={0} collapseSize={COLLAPSED} />);
     expect(common).toBe(itemValues);
+    expect(adjustment).toBe(dragLayout);
     startDrag('a', 10);
     moveTo(20);
     expect(common.itemCurrentPositions.value.b!.value).toEqual(

@@ -7,9 +7,11 @@ import {
 } from 'react-native-reanimated';
 
 import CollapsibleItem from '../../components/grid/CollapsibleItem';
+import { IS_WEB } from '../../constants';
 import {
   clearAnimatedTimeout,
   setAnimatedTimeout,
+  useAnimatableValue,
   useMutableValue,
   withResizeTiming
 } from '../../integrations/reanimated';
@@ -88,7 +90,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
   ({
     autoAdjustOffsetScrollPadding: padding,
     children,
-    collapseAnimationDuration: duration,
+    collapseAnimationDuration,
     collapseOnPickup,
     collapseSize,
     ...layout
@@ -97,7 +99,10 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       throw error('collapseSize must be a positive number');
     }
 
-    if (!Number.isFinite(duration) || duration < 0) {
+    if (
+      !Number.isFinite(collapseAnimationDuration) ||
+      collapseAnimationDuration < 0
+    ) {
       throw error('collapseAnimationDuration must be a non-negative number');
     }
 
@@ -119,6 +124,8 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
+    const resizeProgress = useMutableValue(0);
+    const duration = useAnimatableValue(collapseAnimationDuration);
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
 
@@ -165,12 +172,25 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const getResizeDuration = useCallback(() => {
       'worklet';
       return context.value.phase === LayoutPhase.RESIZING
-        ? duration
+        ? duration.value
         : undefined;
     }, [context, duration]);
 
-    const resizeProgress = useDerivedValue<number>(() =>
-      withResizeTiming(additionalCrossOffset.value === null ? 0 : 1, duration)
+    const startResize = useCallback(
+      (target: 0 | 1) => {
+        'worklet';
+        context.value.phase = LayoutPhase.RESIZING;
+        const milliseconds = duration.value;
+        // On native, instant sizes need one more frame to land with the new positions.
+        const schedule =
+          !IS_WEB && milliseconds === 0
+            ? setAnimatedTimeout
+            : requestAnimationFrame;
+        schedule(() => {
+          resizeProgress.value = withResizeTiming(target, milliseconds);
+        });
+      },
+      [context, duration, resizeProgress]
     );
 
     const frozenSizes = useDerivedValue(() =>
@@ -237,9 +257,9 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       'worklet';
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
-      ctx.phase = LayoutPhase.RESIZING;
+      startResize(0);
       additionalCrossOffset.value = null;
-    }, [additionalCrossOffset, context]);
+    }, [additionalCrossOffset, context, startResize]);
 
     useAnimatedReaction(
       () => ({
@@ -391,7 +411,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
           oldOffset - itemCrossOffset + anchorShift
         );
 
-        if (offset === null) ctx.phase = LayoutPhase.RESIZING;
+        if (offset === null) startResize(1);
         additionalCrossOffset.value = startCrossOffset;
 
         return { ...props, startCrossOffset };
@@ -407,6 +427,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         getAnchorShift,
         keepDroppedItemInView,
         resetOffset,
+        startResize,
         hasDragged,
         itemLayoutPositions,
         prevActiveItemKey,

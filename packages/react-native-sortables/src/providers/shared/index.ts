@@ -4,10 +4,7 @@ export {
   useCommonValuesContext
 } from './CommonValuesProvider';
 export { useCustomHandleContext } from './CustomHandleProvider';
-export {
-  type GetResizeDuration,
-  useDragLayoutContext
-} from './DragLayoutContext';
+export { useDragLayoutContext } from './DragLayoutContext';
 export { useDragContext } from './DragProvider';
 export * from './hooks';
 export { ItemContextProvider, useItemContext } from './ItemContextProvider';

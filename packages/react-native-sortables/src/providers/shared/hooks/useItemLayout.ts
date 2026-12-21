@@ -24,7 +24,7 @@ import {
 import type { Vector } from '../../../types';
 import { areVectorsDifferent } from '../../../utils';
 import { useCommonValuesContext } from '../CommonValuesProvider';
-import type { GetResizeDuration } from '../DragLayoutContext';
+import { useDragLayoutContext } from '../DragLayoutContext';
 import useItemZIndex from './useItemZIndex';
 
 const RELATIVE_STYLE: ViewStyle = {
@@ -162,18 +162,20 @@ function useItemLayoutFabric(
 export default function useItemLayout(
   key: string,
   isActive: SharedValue<boolean>,
-  activationAnimationProgress: SharedValue<number>,
-  getResizeDuration?: GetResizeDuration
+  activationAnimationProgress: SharedValue<number>
 ): SharedValue<ViewStyle> {
   const {
     activeItemKey,
     activeItemPosition,
     animateLayoutOnReorderOnly,
+    containerId,
     itemCurrentPositions,
     itemLayoutPositions,
     shouldAnimateLayout
   } = useCommonValuesContext();
 
+  const getResizeDuration =
+    useDragLayoutContext(containerId)?.getResizeDuration;
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const layoutPosition = useDerivedValue<null | Vector>(
     () => itemLayoutPositions.value[key] ?? null

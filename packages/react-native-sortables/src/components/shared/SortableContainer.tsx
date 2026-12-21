@@ -131,7 +131,6 @@ export default function SortableContainer({
           onLayout(layout.width, layout.height)
         }>
         <ItemsOutlet
-          getResizeDuration={getResizeDuration}
           itemEntering={itemEntering}
           itemExiting={itemExiting}
           itemStyle={itemStyle}
@@ -146,7 +145,7 @@ export default function SortableContainer({
 
 type ItemsOutletProps = Pick<
   DraggableViewProps,
-  'getResizeDuration' | 'itemEntering' | 'itemExiting'
+  'itemEntering' | 'itemExiting'
 > & {
   itemStyle?: AnimatedStyleProp;
 };

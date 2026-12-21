@@ -12,7 +12,6 @@ import type {
 } from '../../../integrations/reanimated';
 import { useMutableValue } from '../../../integrations/reanimated';
 import {
-  type GetResizeDuration,
   ItemContextProvider,
   ItemOutlet,
   useCommonValuesContext,
@@ -28,7 +27,6 @@ import ActiveItemPortal from './ActiveItemPortal';
 import ItemCell from './ItemCell';
 
 export type DraggableViewProps = {
-  getResizeDuration?: GetResizeDuration;
   itemKey: string;
   itemEntering: LayoutAnimation | null;
   itemExiting: LayoutAnimation | null;
@@ -36,7 +34,6 @@ export type DraggableViewProps = {
 };
 
 function DraggableView({
-  getResizeDuration,
   itemEntering,
   itemExiting,
   itemKey: key,
@@ -56,8 +53,7 @@ function DraggableView({
   const layoutStyleValue = useItemLayout(
     key,
     isActive,
-    activationAnimationProgress,
-    getResizeDuration
+    activationAnimationProgress
   );
   const gesture = useItemPanGesture(key, activationAnimationProgress);
 
