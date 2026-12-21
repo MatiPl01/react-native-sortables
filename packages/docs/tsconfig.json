@@ -3,7 +3,9 @@
   "extends": "@docusaurus/tsconfig",
   "compilerOptions": {
     "baseUrl": ".",
-    "strictNullChecks": true
+    "customConditions": ["react-native-legacy-deep-imports"],
+    "preserveSymlinks": true,
+    "strict": true
   },
   "exclude": [".docusaurus", "build"]
 }

@@ -1,117 +1,153 @@
-import { useCallback } from 'react';
-import type { ViewStyle } from 'react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { faGripVertical } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
 
-import { Group, Screen, Section } from '@/components';
+import { CheckBox, GridCard, Group, Screen, Section } from '@/components';
 import { IS_WEB } from '@/constants';
-import { colors, radius, sizes, spacing, style, text } from '@/theme';
+import { colors, flex, sizes, spacing, style, text } from '@/theme';
+import { getItems } from '@/utils';
 
-const DATA = Array.from({ length: 15 }, (_, index) => `Item ${index + 1}`);
+type Card = {
+  id: string;
+  size: number;
+};
+
+const COLLAPSE_SIZE = sizes.lg;
+const CARD_SIZES = [sizes.xxxl, sizes.md, sizes.xxl, sizes.xl];
+const INITIAL_CARDS: Array<Card> = getItems(15).map((id, index) => ({
+  id,
+  size: CARD_SIZES[index % CARD_SIZES.length]!
+}));
 
 export default function CollapsibleItemsExample() {
   return (
     <Screen includeNavBarHeight>
-      <Section
-        description='With vertical auto-scroll'
-        padding='none'
-        title='Vertical'
-        fill>
-        <Example />
-      </Section>
-      <Section
-        description='With horizontal auto-scroll '
-        padding='none'
-        title='Horizontal'>
-        <Example horizontal />
-      </Section>
+      <Example direction='vertical' />
+      <Example direction='horizontal' collapseOnPickup />
     </Screen>
   );
 }
 
 type ExampleProps = {
-  horizontal?: boolean;
+  collapseOnPickup?: boolean;
+  direction: 'horizontal' | 'vertical';
 };
 
-function Example({ horizontal }: ExampleProps) {
+function Example({ collapseOnPickup = false, direction }: ExampleProps) {
+  const isHorizontal = direction === 'horizontal';
+  const [cards, setCards] = useState(INITIAL_CARDS);
+  const [usesCustomHandle, setUsesCustomHandle] = useState(false);
+  const [snapEnabled, setSnapEnabled] = useState(true);
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
-  const dimension = horizontal ? 'width' : 'height';
-
-  const renderItem = useCallback<SortableGridRenderItem<string>>(
+  const renderItem = useCallback<SortableGridRenderItem<Card>>(
     ({ item }) => (
-      <View style={[styles.card, { [dimension]: sizes.xxxl }]}>
-        <Text style={styles.text}>{item}</Text>
-      </View>
+      <GridCard
+        height={isHorizontal ? sizes.xl : item.size}
+        style={flex.shrink}
+        width={isHorizontal ? item.size : undefined}>
+        {usesCustomHandle ? (
+          <>
+            <Text style={styles.label}>{item.id}</Text>
+            <Sortable.Handle
+              style={[styles.handle, !isHorizontal && styles.verticalHandle]}>
+              <FontAwesomeIcon color={colors.white} icon={faGripVertical} />
+            </Sortable.Handle>
+          </>
+        ) : (
+          item.id
+        )}
+      </GridCard>
     ),
-    [dimension]
+    [usesCustomHandle, isHorizontal]
   );
 
-  const props = horizontal
-    ? ({
-        autoScrollDirection: 'horizontal',
-        columnGap: 10,
-        overDrag: 'horizontal',
-        rowHeight: sizes.xl,
-        rows: 1
-      } as const)
-    : ({
-        overDrag: 'vertical',
-        rowGap: 10
-      } as const);
+  const gridLayout = isHorizontal
+    ? { columnGap: spacing.xs, rowHeight: sizes.xl, rows: 1 }
+    : { rowGap: spacing.xs };
 
-  const groupStyle: ViewStyle = horizontal
-    ? { height: sizes.xl, width: sizes.xxl }
-    : { height: sizes.xl };
+  const markerStyle = isHorizontal
+    ? styles.horizontalMarker
+    : styles.verticalMarker;
 
   return (
-    <Animated.ScrollView
-      contentContainerStyle={[styles.container, IS_WEB && style.webContent]}
-      horizontal={horizontal}
-      ref={scrollableRef}>
-      <Group style={groupStyle} withMargin={false} bordered center>
-        <Text style={styles.title}>Before Collapsible Items</Text>
-      </Group>
+    <Section
+      fill={!isHorizontal}
+      padding='none'
+      title={isHorizontal ? 'Horizontal' : 'Vertical'}
+      description={
+        collapseOnPickup
+          ? `Cards shrink to ${COLLAPSE_SIZE} points on pickup.`
+          : `Cards shrink to ${COLLAPSE_SIZE} points as you drag.`
+      }
+      titleRight={
+        <Group padding={spacing.xs} style={styles.options} withMargin={false}>
+          <CheckBox
+            label='Handle'
+            selected={usesCustomHandle}
+            onChange={setUsesCustomHandle}
+          />
+          <CheckBox
+            label='Snap'
+            selected={snapEnabled}
+            onChange={setSnapEnabled}
+          />
+        </Group>
+      }>
+      <Animated.ScrollView
+        contentContainerStyle={[styles.container, IS_WEB && style.webContent]}
+        horizontal={isHorizontal}
+        ref={scrollableRef}>
+        <Group style={markerStyle} withMargin={false} bordered center>
+          <Text style={text.label2}>Start</Text>
+        </Group>
 
-      <Sortable.Grid
-        {...props}
-        activeItemScale={1.05}
-        autoScrollMaxVelocity={750}
-        collapseSize={sizes.lg}
-        data={DATA}
-        dimensionsAnimationType='worklet'
-        overflow='visible'
-        renderItem={renderItem}
-        scrollableRef={scrollableRef}
-      />
+        <Sortable.Grid
+          {...gridLayout}
+          activeItemScale={usesCustomHandle ? 1 : 1.05}
+          autoScrollDirection={direction}
+          autoScrollMaxOverscroll={[32, 48]}
+          autoScrollMaxVelocity={750}
+          collapseOnPickup={collapseOnPickup}
+          collapseSize={COLLAPSE_SIZE}
+          customHandle={usesCustomHandle}
+          data={cards}
+          enableActiveItemSnap={snapEnabled}
+          key={usesCustomHandle ? 'handle' : 'card'}
+          overDrag={direction}
+          renderItem={renderItem}
+          scrollableRef={scrollableRef}
+          onDragEnd={({ data }) => setCards(data)}
+        />
 
-      <Group style={groupStyle} withMargin={false} bordered center>
-        <Text style={styles.title}>After Collapsible Items</Text>
-      </Group>
-    </Animated.ScrollView>
+        <Group style={markerStyle} withMargin={false} bordered center>
+          <Text style={text.label2}>End</Text>
+        </Group>
+      </Animated.ScrollView>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignItems: 'center',
-    backgroundColor: '#36877F',
-    borderRadius: radius.md,
-    flexShrink: 1,
-    height: sizes.xl,
-    justifyContent: 'center'
-  },
   container: {
-    gap: spacing.md,
-    padding: spacing.md
+    gap: spacing.sm,
+    padding: spacing.sm
   },
-  text: {
-    ...text.label2,
-    color: colors.white
+  handle: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.12)',
+    borderRadius: spacing.xs,
+    height: sizes.md,
+    justifyContent: 'center',
+    width: sizes.md
   },
-  title: {
-    ...text.subHeading2
-  }
+  horizontalMarker: { height: sizes.xl, width: sizes.lg },
+  label: { color: colors.white, fontSize: 12, fontWeight: 'bold' },
+  options: { flexDirection: 'row', gap: spacing.sm },
+  verticalHandle: { position: 'absolute', right: spacing.xs },
+  verticalMarker: { height: sizes.md }
 });

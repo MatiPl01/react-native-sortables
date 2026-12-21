@@ -1,0 +1,49 @@
+---
+sidebar_position: 10
+description: Limit the height or width of cards during a drag.
+---
+
+# Collapsible Items
+
+## Description
+
+Use [`collapseSize`](../props.mdx#collapsesize) to limit each card's **height** in a vertical grid or **width** in a [horizontal grid](../props.mdx#rows) while dragging.
+
+**Requires v1.11.0 or later.**
+
+## Example
+
+Long press **Notes** and drag it past **Tasks**. Notes and Ideas shrink to **60 points**. Tasks stays at **40 points** because it already fits.
+
+import InteractiveExample from '@site/src/components/InteractiveExample';
+import CollapsibleItemsExample from '@site/src/examples/CollapsibleItems';
+import CollapsibleItemsCode from '!!raw-loader!@site/src/examples/CollapsibleItems';
+
+<InteractiveExample
+  component={CollapsibleItemsExample}
+  code={CollapsibleItemsCode}
+/>
+
+- Turn on **[Collapse on pickup](../props.mdx#collapseonpickup)** to shrink the cards on a long press. Release without moving to keep the same order.
+- Turn off **Animate resize** to skip the [300 ms resize animation](../props.mdx#collapseanimationduration).
+
+:::tip
+If cards overlap as they collapse, set `flexShrink: 1` on each card's root view. The cards in this example need it because they have fixed heights.
+:::
+
+## Custom handles
+
+Give the [handle](../props.mdx#customhandle) enough room to stay on the same row when the card shrinks. Turn off [snapping](../props.mdx#enableactiveitemsnap) to keep the point you grabbed under your finger.
+
+## When content changes
+
+If you update a card in `onDragEnd`, keep the [drop animation](../props.mdx#dropanimationduration) enabled for a smoother resize. Content that loads later can cause a second resize.
+
+<details>
+  <summary>Migrating from manual resizing</summary>
+
+- Replace `autoAdjustOffsetDuringDrag`, `autoAdjustOffsetResetTimeout` and your resize callbacks with one `collapseSize` for the grid.
+- Change the value between drags. Adding or removing the prop remounts the cards.
+- For [auto scroll](./auto-scroll.mdx), pass [`scrollableRef`](../props.mdx#scrollableref). Set [`autoAdjustOffsetScrollPadding`](../props.mdx#autoadjustoffsetscrollpadding) to leave space around the dropped card.
+
+</details>
