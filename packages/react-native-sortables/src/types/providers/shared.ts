@@ -145,14 +145,6 @@ export type AutoScrollContextType = {
 
 // DRAG
 
-export type ScheduleDragEnd = (
-  finishDrag: () => void,
-  hasDragged: SharedValue<boolean>,
-  position: SharedValue<null | Vector>,
-  currentTouch: SharedValue<null | TouchData>,
-  event: GestureTouchEvent
-) => void;
-
 export type DragContextType = {
   currentTouch: SharedValue<null | TouchData>;
   triggerOriginPosition: SharedValue<null | Vector>;

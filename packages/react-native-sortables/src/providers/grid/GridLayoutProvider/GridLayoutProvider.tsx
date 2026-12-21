@@ -17,7 +17,6 @@ import { areValuesDifferent, reconcilePositions } from '../../../utils';
 import {
   useAutoScrollContext,
   useCommonValuesContext,
-  useDragOffsetContext,
   useItemsCount,
   useMeasurementsContext
 } from '../../shared';
@@ -34,26 +33,41 @@ const DEBUG_COLORS = {
   borderColor: '#825500'
 };
 
-export type GridLayoutProviderProps = PropsWithChildren<{
+export type GridLayoutSettings = {
   numGroups: number;
   isVertical: boolean;
   rowGap: SharedValue<number>;
   columnGap: SharedValue<number>;
   rowHeight?: number;
-}>;
+};
+
+type GridLayoutProviderProps = Pick<
+  GridLayoutContextType,
+  'additionalCrossOffset' | 'isLayoutPending'
+> &
+  PropsWithChildren<GridLayoutSettings> & {
+    adaptLayoutProps?: (
+      props: GridLayoutProps,
+      prevProps: GridLayoutProps | null
+    ) => GridLayoutProps;
+    layoutRequestId?: SharedValue<number>;
+  };
 
 const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   'GridLayout'
 )<GridLayoutProviderProps, GridLayoutContextType>(({
+  adaptLayoutProps,
+  additionalCrossOffset,
   columnGap,
+  isLayoutPending,
   isVertical,
+  layoutRequestId,
   numGroups,
   rowGap,
   rowHeight
 }) => {
   const {
     containerHeight,
-    containerId,
     containerWidth,
     indexToKey,
     itemHeights,
@@ -63,8 +77,6 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
     shouldAnimateLayout
   } = useCommonValuesContext();
   const { applyControlledContainerDimensions } = useMeasurementsContext();
-  const { adaptLayoutProps, layoutRequestId } =
-    useDragOffsetContext(containerId) ?? {};
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
 
@@ -247,7 +259,9 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
 
   return {
     value: {
+      additionalCrossOffset,
       crossGap,
+      isLayoutPending,
       isVertical,
       mainGap,
       mainGroupSize,
