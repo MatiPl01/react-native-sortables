@@ -41,6 +41,10 @@ import {
   type DragOffsetContextType
 } from '../shared/DragOffsetContext';
 import { createProvider } from '../utils';
+import {
+  GridLayoutProvider,
+  type GridLayoutSettings
+} from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 
 const CommonValues = getContextProvider(CommonValuesContext);
@@ -68,7 +72,7 @@ type StateContextType = {
 };
 
 type CollapsibleItemsProviderProps = PropsWithChildren<
-  Required<GridCollapseSettings>
+  Required<GridCollapseSettings> & { layout: GridLayoutSettings }
 >;
 
 const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
@@ -79,7 +83,8 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     children,
     collapseAnimationDuration: duration,
     collapseOnPickup,
-    collapseSize
+    collapseSize,
+    layout
   }) => {
     if (!Number.isFinite(collapseSize) || collapseSize <= 0) {
       throw error('collapseSize must be a positive number');
@@ -97,7 +102,6 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       activeItemKey,
       containerId,
       containerRef,
-      controlledItemDimensions,
       customHandle,
       enableActiveItemSnap,
       itemLayoutPositions,
@@ -122,7 +126,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       resetTimeoutId: -1
     });
 
-    const vertical = controlledItemDimensions.width;
+    const vertical = layout.isVertical;
     const dimension = vertical ? 'height' : 'width';
     const axis = vertical ? 'y' : 'x';
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
@@ -144,6 +148,14 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       },
       [duration]
     );
+
+    const isLayoutPending = useCallback(() => {
+      'worklet';
+      return (
+        additionalCrossOffset.value === null &&
+        layoutSizes.value !== expandedSizes.value
+      );
+    }, [additionalCrossOffset, expandedSizes, layoutSizes]);
 
     // Zero is a valid offset. Only null means the grid has finished resetting.
     const isDragBlocked = useCallback(() => {
@@ -435,16 +447,19 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     );
 
     return {
-      children: <CommonValues value={itemValues}>{children}</CommonValues>,
-      value: {
-        adaptLayoutProps,
-        additionalCrossOffset,
-        containerId,
-        dragOffsets,
-        isDragBlocked,
-        layoutRequestId,
-        setDragAnchor
-      }
+      children: (
+        <CommonValues value={itemValues}>
+          <GridLayoutProvider
+            {...layout}
+            adaptLayoutProps={adaptLayoutProps}
+            additionalCrossOffset={additionalCrossOffset}
+            isLayoutPending={isLayoutPending}
+            layoutRequestId={layoutRequestId}>
+            {children}
+          </GridLayoutProvider>
+        </CommonValues>
+      ),
+      value: { containerId, dragOffsets, isDragBlocked, setDragAnchor }
     };
   },
   DragOffsetContext
