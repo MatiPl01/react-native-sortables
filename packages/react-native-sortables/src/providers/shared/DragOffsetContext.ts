@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
-import type { Dimensions, GridLayoutProps, Vector } from '../../types';
+import type { Dimensions, Vector } from '../../types';
 
 export type DragOffsetContextType = {
   containerId: number;
@@ -12,12 +12,6 @@ export type DragOffsetContextType = {
     target: Vector;
     touch: Vector;
   }>;
-  additionalCrossOffset: SharedValue<null | number>;
-  layoutRequestId: SharedValue<number>;
-  adaptLayoutProps: (
-    props: GridLayoutProps,
-    prevProps: GridLayoutProps | null
-  ) => GridLayoutProps;
 };
 
 export const DragOffsetContext = createContext<DragOffsetContextType | null>(

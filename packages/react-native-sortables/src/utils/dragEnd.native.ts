@@ -1,4 +1,4 @@
-import type { ScheduleDragEnd } from '../types';
+import type { ScheduleDragEnd } from './dragEnd.types';
 
 export const scheduleDragEnd: ScheduleDragEnd = finishDrag => {
   'worklet';

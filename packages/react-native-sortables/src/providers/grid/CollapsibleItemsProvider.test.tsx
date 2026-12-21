@@ -22,7 +22,7 @@ import {
   useDragOffsetContext,
   useMeasurementsContext
 } from '../shared';
-import { GRID_STRATEGIES } from './GridLayoutProvider';
+import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
 
 const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
@@ -51,6 +51,7 @@ jest.mock('react-native-reanimated', () => ({
 let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
+let grid: ReturnType<typeof useGridLayoutContext>;
 let adjustment: ReturnType<typeof useDragOffsetContext>;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
@@ -60,6 +61,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   drag = useDragContext();
   measurements = useMeasurementsContext();
   adjustment = useDragOffsetContext(common.containerId);
+  grid = useGridLayoutContext();
   return GRID_STRATEGIES.insert();
 };
 
@@ -257,7 +259,7 @@ describe('Sortable.Grid collapseSize', () => {
     const progress = startDrag('a', 10);
     measureHeights(90);
     expect(getItemOffsets()).toEqual([0, 90, 180, 270]);
-    expect(adjustment!.additionalCrossOffset.value).toBeNull();
+    expect(grid.additionalCrossOffset!.value).toBeNull();
     act(() => drag.handleDragEnd('a', progress));
     advance(500);
     expect(canStartDrag()).toBe(true);
@@ -278,7 +280,7 @@ describe('Sortable.Grid collapseSize', () => {
     act(() => drag.handleDragEnd('b', progress));
     advance(500);
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
-    expect(adjustment!.additionalCrossOffset.value).toBeNull();
+    expect(grid.additionalCrossOffset!.value).toBeNull();
   });
 
   it.each([
@@ -337,7 +339,7 @@ describe('Sortable.Grid collapseSize', () => {
           false
         );
       }
-      expect(adjustment!.additionalCrossOffset.value).toBeNull();
+      expect(grid.additionalCrossOffset!.value).toBeNull();
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
     }
   );
@@ -375,7 +377,7 @@ describe('Sortable.Grid collapseSize', () => {
     );
     act(() => drag.handleDragEnd('a', progress));
     advance(900);
-    expect(adjustment!.additionalCrossOffset.value).toBeNull();
+    expect(grid.additionalCrossOffset!.value).toBeNull();
     expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
   });
 
@@ -392,6 +394,15 @@ describe('Sortable.Grid collapseSize', () => {
     act(() => drag.handleDragEnd('a', progress));
     advance(900);
     expect(common.indexToKey.value).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('reorders after cards shrink below the limit between pickup and movement', () => {
+    renderGrid({ collapseSize: 80 });
+    startDrag('a', 10);
+    measureHeights(60);
+    moveTo(210);
+
+    expect(common.indexToKey.value).toEqual(['b', 'c', 'd', 'a']);
   });
 
   it('reorders when no item changes size during the drag', () => {
@@ -443,7 +454,7 @@ describe('Sortable.Grid collapseSize', () => {
     moveTo(18);
     advance(400);
     act(() => drag.handleDragEnd('a', activation));
-    expect(adjustment!.additionalCrossOffset.value).toBe(0);
+    expect(grid.additionalCrossOffset!.value).toBe(0);
 
     const fail = jest.fn();
     act(() => {
@@ -458,7 +469,7 @@ describe('Sortable.Grid collapseSize', () => {
     const { rerender } = renderGrid();
     const progress = startDrag('c', 210);
     moveTo(250);
-    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
+    expect(grid.additionalCrossOffset!.value).not.toBeNull();
     act(() => {
       drag.handleDragEnd('c', progress);
     });
@@ -626,7 +637,7 @@ describe('Sortable.Grid collapseSize', () => {
     const { rerender } = renderGrid({ scrollable: true });
     const progress = startDrag('d', 310);
     moveTo(318);
-    expect(adjustment!.additionalCrossOffset.value).not.toBeNull();
+    expect(grid.additionalCrossOffset!.value).not.toBeNull();
     act(() => drag.handleDragEnd('d', progress));
     jest.mocked(scrollTo).mockClear();
 
@@ -637,7 +648,7 @@ describe('Sortable.Grid collapseSize', () => {
 
     expect(scrollTo).not.toHaveBeenCalled();
     expect(common.containerHeight.value).toBe(3 * EXPANDED);
-    expect(adjustment!.additionalCrossOffset.value).toBeNull();
+    expect(grid.additionalCrossOffset!.value).toBeNull();
   });
 
   it('shrinks the container when a reorder during the drag makes the grid shorter', () => {
