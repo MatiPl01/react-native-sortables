@@ -722,17 +722,23 @@ describe('Sortable.Grid collapseSize', () => {
     }
   );
 
-  it('releases the offset after a quick drop even when all cards now fit', () => {
-    renderGrid();
-    const progress = startDrag('c', 210);
-    moveTo(250);
-    expect(getItemOffsets()[0]).toBeGreaterThan(0);
-    act(() => drag.handleDragEnd('c', progress));
-    measureHeights(COLLAPSED);
-    advance(900);
-    expect(getItemOffsets()).toEqual([0, 40, 80, 120]);
-    expect(canStartDrag()).toBe(true);
-  });
+  it.each(['before', 'after'])(
+    'resets the offset when all cards fit %s release',
+    when => {
+      renderGrid();
+      const progress = startDrag('c', 210);
+      moveTo(250);
+      expect(getItemOffsets()[0]).toBeGreaterThan(0);
+
+      if (when === 'before') measureHeights(COLLAPSED);
+      act(() => drag.handleDragEnd('c', progress));
+      if (when === 'after') measureHeights(COLLAPSED);
+      advance(900);
+
+      expect(getItemOffsets()).toEqual([0, 40, 80, 120]);
+      expect(canStartDrag()).toBe(true);
+    }
+  );
 
   it('shrinks the container when an item is removed after drags', () => {
     const { rerender } = renderGrid();
