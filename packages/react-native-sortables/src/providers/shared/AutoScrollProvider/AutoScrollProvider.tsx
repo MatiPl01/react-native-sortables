@@ -8,12 +8,14 @@ import {
   type SharedValue,
   useAnimatedReaction,
   useDerivedValue,
-  useFrameCallback,
-  useScrollViewOffset
+  useFrameCallback
 } from 'react-native-reanimated';
 
 import { EMPTY_OBJECT, IS_WEB } from '../../../constants';
-import { useMutableValue } from '../../../integrations/reanimated';
+import {
+  useMutableValue,
+  useSortableScrollOffset
+} from '../../../integrations/reanimated';
 import type {
   AutoScrollContextType,
   AutoScrollSettings,
@@ -50,7 +52,7 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
   ...rest
 }) => {
   const { containerRef } = useCommonValuesContext();
-  const scrollOffset = useScrollViewOffset(scrollableRef);
+  const scrollOffset = useSortableScrollOffset(scrollableRef);
 
   const context = useMutableValue<null | StateContextType>(null);
   const contentBounds = useMutableValue<[Vector, Vector] | null>(null);
