@@ -2,6 +2,7 @@ import { render } from '@testing-library/react-native';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import * as platform from '../constants/platform';
 import Sortable from '../index';
 import * as ItemCell from './shared/DraggableView/ItemCell';
 
@@ -55,6 +56,20 @@ it('keeps measuring the same view as the item style changes', () => {
     expect(measuredView(cell)).toBe(measured[index]);
     expect(measuredStyle(cell)?.padding).toBeUndefined();
   });
+});
+
+it('preserves the web wrapper flex defaults when removing itemStyle', () => {
+  jest.replaceProperty(platform, 'IS_WEB', true);
+  const sizing = { flexGrow: 1, flexShrink: 1, height: 118 };
+  const view = render(<TestFlex itemStyle={{ ...sizing, padding: 5 }} />);
+  const cell = view.UNSAFE_root.findAllByType(ItemCell.default)[0]!;
+  expect(cell.props.baseStyle).toEqual({
+    cell: sizing,
+    content: { padding: 5 }
+  });
+
+  view.rerender(<TestFlex />);
+  expect(cell.props.baseStyle).toBeUndefined();
 });
 
 it('only re-renders cells when inline style values change', () => {

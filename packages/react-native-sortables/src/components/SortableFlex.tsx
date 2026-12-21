@@ -2,7 +2,7 @@ import { memo, useMemo, useRef } from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { runOnUI, useAnimatedStyle } from 'react-native-reanimated';
 
-import { DEFAULT_SORTABLE_FLEX_PROPS } from '../constants';
+import { DEFAULT_SORTABLE_FLEX_PROPS, IS_WEB } from '../constants';
 import type { PropsWithDefaults } from '../hooks';
 import { useDragEndHandler, usePropsWithDefaults } from '../hooks';
 import { useStableCallbackValues } from '../integrations/reanimated';
@@ -19,6 +19,34 @@ import {
 import type { DragEndCallback, SortableFlexProps } from '../types';
 import { haveEqualPropValues, orderItems, processChildren } from '../utils';
 import { SortableContainer, type SortableContainerProps } from './shared';
+
+const CELL_STYLE_KEYS = new Set([
+  'flex',
+  'flexBasis',
+  'flexGrow',
+  'flexShrink',
+  'height',
+  'maxHeight',
+  'maxWidth',
+  'minHeight',
+  'minWidth',
+  'width'
+]);
+
+function splitItemStyle<T extends ViewStyle>(style: T) {
+  const cell: Partial<T> = {};
+  const content: Partial<T> = {};
+  for (const key in style) {
+    const target = CELL_STYLE_KEYS.has(key) ? cell : content;
+    target[key] = style[key];
+  }
+
+  // Removing inline flexGrow or flexShrink would clear the web wrapper's flex: 1.
+  return {
+    cell,
+    content: IS_WEB ? content : { flexGrow: 1, flexShrink: 1, ...content }
+  };
+}
 
 function SortableFlex(props: SortableFlexProps) {
   const {
@@ -48,21 +76,7 @@ function SortableFlex(props: SortableFlexProps) {
       return cached.wrapperStyles;
     }
 
-    // The cell resolves percentages against the list. The inner view measures
-    // padding and borders with the content.
-    const {
-      height,
-      maxHeight,
-      maxWidth,
-      minHeight,
-      minWidth,
-      width,
-      ...content
-    } = flattenedInput;
-    const wrapperStyles = {
-      cell: { height, maxHeight, maxWidth, minHeight, minWidth, width },
-      content: { flexGrow: 1, flexShrink: 1, ...content }
-    };
+    const wrapperStyles = splitItemStyle(flattenedInput);
     itemStyleCache.current = { flattenedInput, wrapperStyles };
     return wrapperStyles;
   }, [itemStyle]);
