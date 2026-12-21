@@ -67,7 +67,9 @@ const config: Config = {
                 'react-native-gesture-handler/lib/module/specs/NativeRNGestureHandlerModule$':
                   RESOLVED.ghModuleWeb
               },
-              extensions: ['.web.js', '...']
+              extensions: ['.web.js', '...'],
+              // Keep the linked Sortables source in the shared vendor chunk.
+              symlinks: false
             }
           };
         },

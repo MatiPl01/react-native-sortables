@@ -147,9 +147,45 @@ Gap between columns in the grid.
 
 ---
 
+### collapseSize
+
+Maximum **height** in a vertical grid or **width** in a [horizontal grid](#rows) during a drag. Use a positive number. Smaller items keep their size.
+
+If a card has a fixed size along this axis, use `flexShrink: 1` on its root view to let it shrink. Items expand after the [drop animation](#dropanimationduration).
+
+| type     | default     | required |
+| -------- | ----------- | -------- |
+| `number` | `undefined` | NO       |
+
+See [Collapsible Items](./examples/collapsible-items.mdx) and [custom handles](./examples/collapsible-items.mdx#custom-handles).
+
+---
+
+### collapseAnimationDuration
+
+Duration of each collapse and expansion in milliseconds. Use `0` to skip resizing animations while keeping [pickup](#activationanimationduration), reordering and [drop](#dropanimationduration) animations.
+
+| type     | default | required |
+| -------- | ------- | -------- |
+| `number` | 300     | NO       |
+
+---
+
+### collapseOnPickup
+
+By default, items shrink when the [drag starts](#dragactivationdistance). Enable this with [`collapseSize`](#collapsesize) to shrink them as soon as the [pickup delay](#dragactivationdelay) expires.
+
+A stationary hold only fires drag callbacks if you also set `dragActivationDistance={0}`.
+
+| type      | default | required |
+| --------- | ------- | -------- |
+| `boolean` | `false` | NO       |
+
+---
+
 ### dimensionsAnimationType
 
-Whether and how to animate container dimensions changes.
+Controls how the grid animates changes to its **container** dimensions. [Collapsible items](#collapsesize) animate even with the default `'none'`.
 
 | type                              | default  | required |
 | --------------------------------- | -------- | -------- |
@@ -517,32 +553,6 @@ Use this prop to **disable** auto scroll instead of removing the `scrollableRef`
 
 ---
 
-### autoAdjustOffsetDuringDrag
-
-Enable this when your code resizes items during a drag. The grid follows the measured size and adjusts the scroll offset on release when you provide a [scrollableRef](#scrollableref).
-
-With snapping enabled, the grab point follows the configured snap offset. With snapping disabled, it stays at the same relative position within the item.
-
-A [custom handle](#customhandle) has its own grab point. Keep the handle at a fixed offset from the top of a vertical card or the left of a horizontal card when resizing it.
-
-| type      | default | required |
-| --------- | ------- | -------- |
-| `boolean` | false   | NO       |
-
----
-
-### autoAdjustOffsetResetTimeout
-
-Timeout in milliseconds to wait for layout updates after the active item is released.
-
-React state updates happen asynchronously after the drag end callback fires. During this period the released item must still be treated as active to prevent content jumps.
-
-| type     | default | required |
-| -------- | ------- | -------- |
-| `number` | 1000    | NO       |
-
----
-
 ### autoAdjustOffsetScrollPadding
 
 Padding used when adjusting the scroll offset after the active item is released, keeping the released item visible with some distance from the container edges.
@@ -554,7 +564,7 @@ You can provide a **single number**, which will be used for both edges or an arr
 | `[number, number] \| null \| number` | 25      | NO       |
 
 :::info
-Takes effect only when `autoAdjustOffsetDuringDrag` is `true` and the `scrollableRef` prop is provided.
+Requires [`scrollableRef`](#scrollableref) and [`collapseSize`](#collapsesize).
 :::
 
 ---
