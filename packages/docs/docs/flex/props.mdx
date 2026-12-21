@@ -276,6 +276,8 @@ Styles every item in the list. For full-width rows, set `width='fill'` on the li
 
 Use `gap` for space between items. Padding and borders in `itemStyle` count toward each item's size. Percentage widths use the whole list width, so apply any outer padding to a parent view.
 
+For nested values such as `shadowOffset` or `transform`, reuse the same object or array between renders to avoid re-rendering every item.
+
 ---
 
 ### dimensionsAnimationType

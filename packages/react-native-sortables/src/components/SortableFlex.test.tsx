@@ -57,14 +57,22 @@ it('keeps measuring the same view as the item style changes', () => {
   });
 });
 
-it('skips re-rendering cells for equivalent inline styles and arrays', () => {
+it('only re-renders cells when inline style values change', () => {
   const renderCell = jest.spyOn(ItemCell, 'default');
-  const view = render(<TestFlex itemStyle={{ width: '100%' }} />);
-  expect(renderCell).toHaveBeenCalled();
+  const view = render(<TestFlex itemStyle={{ padding: 4, width: '100%' }} />);
   renderCell.mockClear();
 
-  view.rerender(<TestFlex itemStyle={{ width: '100%' }} />);
-  view.rerender(<TestFlex itemStyle={[false, { width: '100%' }]} />);
+  view.rerender(<TestFlex itemStyle={{ padding: 4, width: '100%' }} />);
+  view.rerender(
+    <TestFlex itemStyle={[{ width: '100%' }, false, { padding: 4 }]} />
+  );
+  expect(renderCell).not.toHaveBeenCalled();
+
+  view.rerender(<TestFlex itemStyle={{ padding: 8, width: '100%' }} />);
+  expect(renderCell).toHaveBeenCalledTimes(2);
+  renderCell.mockClear();
+
+  view.rerender(<TestFlex itemStyle={{ padding: 8, width: '100%' }} />);
   expect(renderCell).not.toHaveBeenCalled();
 });
 

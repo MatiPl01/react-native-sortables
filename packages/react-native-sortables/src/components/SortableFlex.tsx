@@ -35,17 +35,17 @@ function SortableFlex(props: SortableFlexProps) {
 
   const items = useMemo(() => processChildren(children), [children]);
 
-  const previousItemStyle = useRef<null | {
-    style: ViewStyle;
-    styles: SortableContainerProps['itemStyles'];
+  const itemStyleCache = useRef<null | {
+    flattenedInput: ViewStyle;
+    wrapperStyles: SortableContainerProps['itemStyles'];
   }>(null);
 
   const itemStyles = useMemo(() => {
     if (!itemStyle) return;
-    const style = StyleSheet.flatten(itemStyle);
-    const previous = previousItemStyle.current;
-    if (previous && haveEqualPropValues(previous.style, style)) {
-      return previous.styles;
+    const flattenedInput = StyleSheet.flatten(itemStyle);
+    const cached = itemStyleCache.current;
+    if (cached && haveEqualPropValues(cached.flattenedInput, flattenedInput)) {
+      return cached.wrapperStyles;
     }
 
     // The cell resolves percentages against the list. The inner view measures
@@ -58,13 +58,13 @@ function SortableFlex(props: SortableFlexProps) {
       minWidth,
       width,
       ...content
-    } = style;
-    const styles = {
+    } = flattenedInput;
+    const wrapperStyles = {
       cell: { height, maxHeight, maxWidth, minHeight, minWidth, width },
       content: { flexGrow: 1, flexShrink: 1, ...content }
     };
-    previousItemStyle.current = { style, styles };
-    return styles;
+    itemStyleCache.current = { flattenedInput, wrapperStyles };
+    return wrapperStyles;
   }, [itemStyle]);
 
   const callbacks = useStableCallbackValues({
