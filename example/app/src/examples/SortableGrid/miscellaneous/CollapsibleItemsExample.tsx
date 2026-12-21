@@ -1,7 +1,7 @@
 import { faGripVertical } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
@@ -33,15 +33,26 @@ const INITIAL_CARDS: Array<Card> = getItems(15).map((id, index) => ({
 const DURATIONS = [0, 300, 700].map(value => ({ label: `${value} ms`, value }));
 
 export default function CollapsibleItemsExample() {
+  const [collapseOnPickup, setCollapseOnPickup] = useState(true);
   const [usesCustomHandle, setUsesCustomHandle] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [duration, setDuration] = useState(300);
 
-  const settings = { duration, snapEnabled, usesCustomHandle };
+  const settings = {
+    collapseOnPickup,
+    duration,
+    snapEnabled,
+    usesCustomHandle
+  };
 
   return (
     <Screen includeNavBarHeight>
       <Group style={styles.options}>
+        <CheckBox
+          label='Collapse on pickup'
+          selected={collapseOnPickup}
+          onChange={setCollapseOnPickup}
+        />
         <CheckBox
           label='Handle'
           selected={usesCustomHandle}
@@ -52,12 +63,14 @@ export default function CollapsibleItemsExample() {
           selected={snapEnabled}
           onChange={setSnapEnabled}
         />
-        <Text style={text.label3}>Resize</Text>
-        <SelectListDropdown
-          options={DURATIONS}
-          selected={duration}
-          onSelect={setDuration}
-        />
+        <View style={styles.resize}>
+          <Text style={text.label3}>Resize</Text>
+          <SelectListDropdown
+            options={DURATIONS}
+            selected={duration}
+            onSelect={setDuration}
+          />
+        </View>
       </Group>
       <Example {...settings} direction='vertical' />
       <Example {...settings} direction='horizontal' />
@@ -66,6 +79,7 @@ export default function CollapsibleItemsExample() {
 }
 
 type ExampleProps = {
+  collapseOnPickup: boolean;
   direction: 'horizontal' | 'vertical';
   duration: number;
   snapEnabled: boolean;
@@ -73,6 +87,7 @@ type ExampleProps = {
 };
 
 function Example({
+  collapseOnPickup,
   direction,
   duration,
   snapEnabled,
@@ -116,12 +131,7 @@ function Example({
     <Section
       fill={!isHorizontal}
       padding='none'
-      title={isHorizontal ? 'Horizontal' : 'Vertical'}
-      description={
-        isHorizontal
-          ? `Cards shrink to ${COLLAPSE_SIZE} points on pickup.`
-          : `Cards shrink to ${COLLAPSE_SIZE} points as you drag.`
-      }>
+      title={isHorizontal ? 'Horizontal' : 'Vertical'}>
       <Animated.ScrollView
         contentContainerStyle={[styles.container, IS_WEB && style.webContent]}
         horizontal={isHorizontal}
@@ -137,7 +147,7 @@ function Example({
           autoScrollMaxOverscroll={[32, 48]}
           autoScrollMaxVelocity={750}
           collapseAnimationDuration={duration}
-          collapseOnPickup={isHorizontal}
+          collapseOnPickup={collapseOnPickup}
           collapseSize={COLLAPSE_SIZE}
           customHandle={usesCustomHandle}
           data={cards}
@@ -179,6 +189,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     justifyContent: 'center'
   },
+  resize: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
   verticalHandle: { position: 'absolute', right: spacing.xs },
   verticalMarker: { height: sizes.md }
 });
