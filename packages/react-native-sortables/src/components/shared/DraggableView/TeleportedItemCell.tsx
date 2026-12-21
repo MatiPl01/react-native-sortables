@@ -1,69 +1,21 @@
-import type { PropsWithChildren } from 'react';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import type { SortableGesture } from '../../../integrations/gesture-handler';
 import {
-  CommonValuesContext,
-  ItemContextProvider,
+  ItemOutlet,
   useCommonValuesContext,
   useTeleportedItemLayout
 } from '../../../providers';
-import type { CommonValuesContextType } from '../../../types';
-import { getContextProvider } from '../../../utils';
-import type { ItemCellProps } from './ItemCell';
-import ItemCell from './ItemCell';
+import ItemCell, { type ItemCellProps } from './ItemCell';
 
-const CommonValuesContextProvider = getContextProvider(CommonValuesContext);
-
-type TeleportedItemCellProps = TeleportedItemCellContentProps & {
-  commonValuesContext: CommonValuesContextType;
-  gesture: SortableGesture;
-};
-
-// Rendered in the portal outlet (a different subtree), so it re-provides the
-// contexts the cell and the user's renderItem depend on.
-export default function TeleportedItemCell({
-  activationAnimationProgress,
-  baseStyle,
-  children,
-  commonValuesContext,
-  gesture,
-  isActive,
-  itemKey
-}: TeleportedItemCellProps) {
-  return (
-    <CommonValuesContextProvider value={commonValuesContext}>
-      <ItemContextProvider
-        activationAnimationProgress={activationAnimationProgress}
-        gesture={gesture}
-        isActive={isActive}
-        itemKey={itemKey}>
-        <TeleportedItemCellContent
-          activationAnimationProgress={activationAnimationProgress}
-          baseStyle={baseStyle}
-          isActive={isActive}
-          itemKey={itemKey}>
-          {children}
-        </TeleportedItemCellContent>
-      </ItemContextProvider>
-    </CommonValuesContextProvider>
-  );
-}
-
-type TeleportedItemCellContentProps = PropsWithChildren<
-  Pick<
-    ItemCellProps,
-    'activationAnimationProgress' | 'baseStyle' | 'isActive' | 'itemKey'
-  >
+export type TeleportedItemCellProps = Pick<
+  ItemCellProps,
+  'activationAnimationProgress' | 'baseStyle' | 'isActive' | 'itemKey'
 >;
 
-function TeleportedItemCellContent({
-  activationAnimationProgress,
+export default function TeleportedItemCell({
   baseStyle,
-  children,
-  isActive,
-  itemKey
-}: TeleportedItemCellContentProps) {
+  ...item
+}: TeleportedItemCellProps) {
   const {
     controlledItemDimensions: { height, width }
   } = useCommonValuesContext();
@@ -72,21 +24,21 @@ function TeleportedItemCellContent({
   const matchSourceSize = !width && !height;
   const portalStyle =
     matchSourceSize && baseStyle ? { content: baseStyle.content } : baseStyle;
-  const teleportedItemLayoutValue = useTeleportedItemLayout(
-    itemKey,
-    isActive,
-    activationAnimationProgress,
+  const layoutStyleValue = useTeleportedItemLayout(
+    item.itemKey,
+    item.isActive,
+    item.activationAnimationProgress,
     matchSourceSize
   );
 
   return (
     <ItemCell
-      activationAnimationProgress={activationAnimationProgress}
+      {...item}
       baseStyle={portalStyle}
-      isActive={isActive}
-      itemKey={itemKey}
-      layoutStyleValue={teleportedItemLayoutValue}>
-      <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
+      layoutStyleValue={layoutStyleValue}>
+      <LayoutAnimationConfig skipEntering>
+        <ItemOutlet itemKey={item.itemKey} />
+      </LayoutAnimationConfig>
     </ItemCell>
   );
 }

@@ -3,15 +3,24 @@ import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 
 import type { SortableGesture } from '../../../integrations/gesture-handler';
 import { useMutableValue } from '../../../integrations/reanimated';
-import { Teleport, useItemNode, usePortalContext } from '../../../providers';
+import {
+  CommonValuesContext,
+  ItemContextProvider,
+  ItemsContext,
+  Teleport,
+  useItemsContext,
+  usePortalContext
+} from '../../../providers';
 import type { CommonValuesContextType } from '../../../types';
-import type { ItemCellProps } from './ItemCell';
-import TeleportedItemCell from './TeleportedItemCell';
+import { getContextProvider } from '../../../utils';
+import TeleportedItemCell, {
+  type TeleportedItemCellProps
+} from './TeleportedItemCell';
 
-type ActiveItemPortalProps = Pick<
-  ItemCellProps,
-  'activationAnimationProgress' | 'baseStyle' | 'isActive' | 'itemKey'
-> & {
+const CommonValuesContextProvider = getContextProvider(CommonValuesContext);
+const ItemsStoreProvider = getContextProvider(ItemsContext);
+
+type ActiveItemPortalProps = TeleportedItemCellProps & {
   commonValuesContext: CommonValuesContextType;
   gesture: SortableGesture;
   onTeleport: (isTeleported: boolean) => void;
@@ -26,12 +35,11 @@ export default function ActiveItemPortal({
   itemKey,
   onTeleport
 }: ActiveItemPortalProps) {
-  const node = useItemNode(itemKey);
+  const items = useItemsContext();
   const { measurePortalOutlet } = usePortalContext() ?? {};
 
   const teleportEnabled = useMutableValue(false);
   const [teleported, setTeleported] = useState(false);
-  const teleportedItemId = `${commonValuesContext.containerId}-${itemKey}`;
 
   // Hide the source item while teleported. Keyed on `teleported` only, so a
   // collapsing item re-rendering its teleported cell never toggles the source.
@@ -63,17 +71,19 @@ export default function ActiveItemPortal({
 
   if (!teleported) return null;
 
+  const teleportedItemId = `${commonValuesContext.containerId}-${itemKey}`;
+  const itemProps = { activationAnimationProgress, isActive, itemKey };
+
+  // The portal outlet lives outside the list's provider tree.
   return (
     <Teleport id={teleportedItemId}>
-      <TeleportedItemCell
-        activationAnimationProgress={activationAnimationProgress}
-        baseStyle={baseStyle}
-        commonValuesContext={commonValuesContext}
-        gesture={gesture}
-        isActive={isActive}
-        itemKey={itemKey}>
-        {node}
-      </TeleportedItemCell>
+      <CommonValuesContextProvider value={commonValuesContext}>
+        <ItemsStoreProvider value={items}>
+          <ItemContextProvider {...itemProps} gesture={gesture}>
+            <TeleportedItemCell {...itemProps} baseStyle={baseStyle} />
+          </ItemContextProvider>
+        </ItemsStoreProvider>
+      </CommonValuesContextProvider>
     </Teleport>
   );
 }

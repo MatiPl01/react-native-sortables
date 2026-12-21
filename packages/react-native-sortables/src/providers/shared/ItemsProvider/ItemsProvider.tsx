@@ -14,10 +14,9 @@ type ItemsProviderProps<I> = PropsWithChildren<{
   renderItem?: RenderItem<I>;
 }>;
 
-const { ItemsProvider, useItemsContext } = createProvider('Items')<
-  ItemsProviderProps<unknown>,
-  ItemsContextType
->(({ items, renderItem }) => {
+const { ItemsContext, ItemsProvider, useItemsContext } = createProvider(
+  'Items'
+)<ItemsProviderProps<unknown>, ItemsContextType>(({ items, renderItem }) => {
   const [store] = useState(() => createItemsStore(items, renderItem));
 
   useEffect(() => {
@@ -38,4 +37,4 @@ const TypedItemsProvider = ItemsProvider as <I>(
   props: ItemsProviderProps<I>
 ) => ReactNode;
 
-export { TypedItemsProvider as ItemsProvider, useItemsContext };
+export { ItemsContext, TypedItemsProvider as ItemsProvider, useItemsContext };

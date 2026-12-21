@@ -4,9 +4,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET } from '../../../constants';
-import Sortable from '../../../index';
+import Sortable, { useItemContext } from '../../../index';
 import { usePortalContext } from '../../../providers';
-import ActiveItemPortal from './ActiveItemPortal';
+import * as ActiveItemPortal from './ActiveItemPortal';
 import ItemCell, { type ItemCellProps } from './ItemCell';
 
 // The teleport calls reanimated measure(), a no-op that warns under jest - silence it.
@@ -46,7 +46,7 @@ function renderGridWithPortal() {
 }
 
 function getActivationProgress(root: Root): SharedValue<number> {
-  const progress = root.findAllByType(ActiveItemPortal)[0]?.props
+  const progress = root.findAllByType(ActiveItemPortal.default)[0]?.props
     .activationAnimationProgress as SharedValue<number> | undefined;
   if (!progress) {
     throw new Error('ActiveItemPortal activationAnimationProgress not found');
@@ -59,6 +59,12 @@ function getSourceCells(root: Root) {
   return root
     .findAllByType(ItemCell)
     .filter(node => typeof node.props.hidden === 'boolean');
+}
+
+function getTeleportedCell(root: Root) {
+  return root.find(
+    node => node.type === ItemCell && node.props.hidden === undefined
+  );
 }
 
 // The reaction teleports only on an increase from a non-null previous, so seed a
@@ -111,7 +117,8 @@ it('matches the measured Flex item even when its style is removed mid-drag', asy
   let portal: ReturnType<typeof usePortalContext>;
   function Row() {
     portal = usePortalContext();
-    return <View />;
+    const { itemKey } = useItemContext();
+    return <Text>{itemKey}</Text>;
   }
 
   const itemStyle = { maxWidth: '75%', padding: 5, width: '100%' } as const;
@@ -152,10 +159,9 @@ it('matches the measured Flex item even when its style is removed mid-drag', asy
     jest.runAllTimers();
   });
   const expectCopySize = (width: number, height: number) => {
-    const copy = root
-      .findAllByType(ItemCell)
-      .find(cell => cell.props.hidden === undefined)!;
+    const copy = getTeleportedCell(root);
     const { baseStyle, layoutStyleValue } = copy.props as ItemCellProps;
+    expect(copy.findByType(Text).props.children).toBe(source.props.itemKey);
     expect(baseStyle?.cell).toBeUndefined();
     expect(baseStyle?.content).toBe(
       (source.props as ItemCellProps).baseStyle?.content
@@ -167,6 +173,32 @@ it('matches the measured Flex item even when its style is removed mid-drag', asy
   rerender(flex(false));
   measure(300, 60);
   expectCopySize(300, 60);
+});
+
+it('updates item content without re-rendering the portal', async () => {
+  const renderPortal = jest.spyOn(ActiveItemPortal, 'default');
+  const list = (label: string) => (
+    <GestureHandlerRootView>
+      <Sortable.PortalProvider>
+        <Sortable.Flex>
+          <Text key='a'>{label}</Text>
+        </Sortable.Flex>
+      </Sortable.PortalProvider>
+    </GestureHandlerRootView>
+  );
+  const { getAllByText, rerender, UNSAFE_root: root } = render(list('First'));
+  renderPortal.mockClear();
+  rerender(list('Second'));
+  expect(renderPortal).not.toHaveBeenCalled();
+
+  await activateTeleport(root);
+  renderPortal.mockClear();
+  rerender(list('Third'));
+  expect(getAllByText('Third', { includeHiddenElements: true })).toHaveLength(
+    2
+  );
+  expect(renderPortal).not.toHaveBeenCalled();
+  renderPortal.mockRestore();
 });
 
 it('teleports exactly one copy and hides the in-grid source', async () => {
@@ -185,7 +217,7 @@ it('teleports exactly one copy and hides the in-grid source', async () => {
 
   expect(allCells).toHaveLength(4);
   expect(teleportedCount).toBe(1);
-  const copy = allCells.find(cell => cell.props.hidden === undefined)!;
+  const copy = getTeleportedCell(root);
   expect(copy.props.baseStyle).toBe(sourceCells[0]!.props.baseStyle);
   expect(sourceCells.filter(c => c.props.hidden === true)).toHaveLength(1);
 
