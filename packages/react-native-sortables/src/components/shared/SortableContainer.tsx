@@ -1,21 +1,16 @@
 import { memo, useSyncExternalStore } from 'react';
 import Animated, {
   LinearTransition,
-  useAnimatedStyle
+  useAnimatedStyle,
+  withTiming,
+  type WithTimingConfig
 } from 'react-native-reanimated';
 
 import { EMPTY_OBJECT, IS_WEB } from '../../constants';
 import { DebugOutlet } from '../../debug';
 import { usePreventScrollDuringDrag } from '../../integrations/gesture-handler';
-import {
-  type AnimatedStyleProp,
-  withResizeTiming
-} from '../../integrations/reanimated';
-import {
-  useCommonValuesContext,
-  useDragLayoutContext,
-  useItemsContext
-} from '../../providers';
+import type { AnimatedStyleProp } from '../../integrations/reanimated';
+import { useCommonValuesContext, useItemsContext } from '../../providers';
 import type {
   DimensionsAnimation,
   DropIndicatorSettings,
@@ -29,6 +24,7 @@ import DropIndicator from './DropIndicator';
 export type SortableContainerProps = DropIndicatorSettings &
   Pick<DraggableViewProps, 'itemEntering' | 'itemExiting'> & {
     dimensionsAnimationType: DimensionsAnimation;
+    getLayoutTiming?: () => undefined | WithTimingConfig;
     overflow: Overflow;
     itemStyle?: AnimatedStyleProp;
     debug?: boolean;
@@ -42,6 +38,7 @@ export default function SortableContainer({
   dimensionsAnimationType,
   DropIndicatorComponent,
   dropIndicatorStyle,
+  getLayoutTiming,
   itemEntering,
   itemExiting,
   itemStyle,
@@ -53,16 +50,12 @@ export default function SortableContainer({
     activeItemDropped,
     activeItemKey,
     containerHeight,
-    containerId,
     containerRef,
     containerWidth,
     controlledContainerDimensions,
     shouldAnimateLayout,
     usesAbsoluteLayout
   } = useCommonValuesContext();
-
-  const getResizeDuration =
-    useDragLayoutContext(containerId)?.getResizeDuration;
 
   usePreventScrollDuringDrag(activeItemKey);
 
@@ -76,7 +69,7 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withResizeTiming(value, getResizeDuration?.())
+        ? withTiming(value, getLayoutTiming?.())
         : value;
 
     return {
