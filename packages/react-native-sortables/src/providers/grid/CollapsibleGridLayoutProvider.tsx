@@ -35,11 +35,11 @@ import {
 } from '../../utils';
 import {
   CommonValuesContext,
+  CustomHandleContext,
   useAutoScrollContext,
   useCommonValuesContext,
   useCustomHandleContext
 } from '../shared';
-import { CustomHandleContext } from '../shared/CustomHandleProvider';
 import {
   DragLayoutContext,
   type DragLayoutContextType
@@ -52,8 +52,8 @@ import {
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 import useCollapseMeasurements from './hooks/useCollapseMeasurements';
 
-const CommonValues = getContextProvider(CommonValuesContext);
-const CustomHandles = getContextProvider(CustomHandleContext);
+const CommonValuesContextProvider = getContextProvider(CommonValuesContext);
+const CustomHandleContextProvider = getContextProvider(CustomHandleContext);
 
 function snapDistanceChange(offset: Offset, delta: number) {
   'worklet';
@@ -572,7 +572,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
 
     return {
       children: (
-        <CommonValues value={itemValues}>
+        <CommonValuesContextProvider value={itemValues}>
           <GridLayoutProvider
             {...layout}
             adaptLayoutProps={adaptLayoutProps}
@@ -580,12 +580,14 @@ const { CollapsibleGridLayoutProvider } = createProvider(
             isLayoutPending={isLayoutPending}
             layoutRequestId={layoutRequestId}>
             {handleValues ? (
-              <CustomHandles value={handleValues}>{children}</CustomHandles>
+              <CustomHandleContextProvider value={handleValues}>
+                {children}
+              </CustomHandleContextProvider>
             ) : (
               children
             )}
           </GridLayoutProvider>
-        </CommonValues>
+        </CommonValuesContextProvider>
       ),
       value: {
         containerId,

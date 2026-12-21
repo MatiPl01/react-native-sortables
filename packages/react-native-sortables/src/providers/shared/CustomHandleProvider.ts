@@ -16,7 +16,11 @@ type CustomHandleProviderProps = {
   children?: ReactNode;
 };
 
-const provider = createProvider('CustomHandle', { guarded: false })<
+export const {
+  CustomHandleContext,
+  CustomHandleProvider,
+  useCustomHandleContext
+} = createProvider('CustomHandle', { guarded: false })<
   CustomHandleProviderProps,
   CustomHandleContextType
 >(() => {
@@ -119,9 +123,3 @@ const provider = createProvider('CustomHandle', { guarded: false })<
     }
   };
 });
-
-export const {
-  CustomHandleContext,
-  CustomHandleProvider,
-  useCustomHandleContext
-} = provider;
