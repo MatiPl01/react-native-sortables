@@ -20,7 +20,7 @@ import type {
 import {
   useCommonValuesContext,
   useDragContext,
-  useDragOffsetContext,
+  useDragLayoutContext,
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
@@ -53,7 +53,7 @@ let common: CommonValuesContextType;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
 let grid: ReturnType<typeof useGridLayoutContext>;
-let adjustment: ReturnType<typeof useDragOffsetContext>;
+let adjustment: ReturnType<typeof useDragLayoutContext>;
 
 // The strategy factory runs as a hook inside the provider tree, so it can
 // hand the internal shared values and drag handlers over to the test
@@ -61,7 +61,7 @@ const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
-  adjustment = useDragOffsetContext(common.containerId);
+  adjustment = useDragLayoutContext(common.containerId);
   grid = useGridLayoutContext();
   return GRID_STRATEGIES.insert();
 };
@@ -210,6 +210,19 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common).toBe(itemValues);
   });
 
+  it('updates resize timing without replacing the item context', () => {
+    const { rerender } = renderGrid({ collapseAnimationDuration: 700 });
+    const itemValues = common;
+
+    rerender(<Grid collapseAnimationDuration={0} collapseSize={COLLAPSED} />);
+    expect(common).toBe(itemValues);
+    startDrag('a', 10);
+    moveTo(20);
+    expect(common.itemCurrentPositions.value.b!.value).toEqual(
+      common.itemLayoutPositions.value.b
+    );
+  });
+
   it('reuses the settled offsets as the pointer moves', () => {
     renderGrid();
     startDrag('a', 10);
@@ -333,7 +346,7 @@ describe('Sortable.Grid collapseSize', () => {
     expect(second.value?.y).toBe(end);
   });
 
-  it('does not apply the parent offset to a nested grid', () => {
+  it('keeps the parent drag layout out of a nested grid', () => {
     render(
       <GestureHandlerRootView>
         <Sortable.Grid

@@ -11,7 +11,11 @@ import {
   type AnimatedStyleProp,
   withResizeTiming
 } from '../../integrations/reanimated';
-import { useCommonValuesContext, useItemsContext } from '../../providers';
+import {
+  useCommonValuesContext,
+  useDragLayoutContext,
+  useItemsContext
+} from '../../providers';
 import type {
   DimensionsAnimation,
   DropIndicatorSettings,
@@ -49,13 +53,16 @@ export default function SortableContainer({
     activeItemDropped,
     activeItemKey,
     containerHeight,
+    containerId,
     containerRef,
     containerWidth,
     controlledContainerDimensions,
-    getResizeDuration,
     shouldAnimateLayout,
     usesAbsoluteLayout
   } = useCommonValuesContext();
+
+  const getResizeDuration =
+    useDragLayoutContext(containerId)?.getResizeDuration;
 
   usePreventScrollDuringDrag(activeItemKey);
 
@@ -124,6 +131,7 @@ export default function SortableContainer({
           onLayout(layout.width, layout.height)
         }>
         <ItemsOutlet
+          getResizeDuration={getResizeDuration}
           itemEntering={itemEntering}
           itemExiting={itemExiting}
           itemStyle={itemStyle}
@@ -138,7 +146,7 @@ export default function SortableContainer({
 
 type ItemsOutletProps = Pick<
   DraggableViewProps,
-  'itemEntering' | 'itemExiting'
+  'getResizeDuration' | 'itemEntering' | 'itemExiting'
 > & {
   itemStyle?: AnimatedStyleProp;
 };

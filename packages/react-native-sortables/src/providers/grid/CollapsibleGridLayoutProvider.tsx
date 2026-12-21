@@ -35,9 +35,9 @@ import {
   useCommonValuesContext
 } from '../shared';
 import {
-  DragOffsetContext,
-  type DragOffsetContextType
-} from '../shared/DragOffsetContext';
+  DragLayoutContext,
+  type DragLayoutContextType
+} from '../shared/DragLayoutContext';
 import { createProvider } from '../utils';
 import {
   GridLayoutProvider,
@@ -84,7 +84,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
   {
     guarded: false
   }
-)<CollapsibleGridLayoutProviderProps, DragOffsetContextType>(
+)<CollapsibleGridLayoutProviderProps, DragLayoutContextType>(
   ({
     autoAdjustOffsetScrollPadding: padding,
     children,
@@ -161,6 +161,13 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       'worklet';
       return additionalCrossOffset.value !== null;
     }, [additionalCrossOffset]);
+
+    const getResizeDuration = useCallback(() => {
+      'worklet';
+      return context.value.phase === LayoutPhase.RESIZING
+        ? duration
+        : undefined;
+    }, [context, duration]);
 
     const resizeProgress = useDerivedValue<number>(() =>
       withResizeTiming(additionalCrossOffset.value === null ? 0 : 1, duration)
@@ -414,12 +421,6 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const itemValues = useMemo<CommonValuesContextType>(
       () => ({
         ...common,
-        getResizeDuration() {
-          'worklet';
-          return context.value.phase === LayoutPhase.RESIZING
-            ? duration
-            : undefined;
-        },
         renderItemContent: props => (
           <CollapsibleItem
             {...props}
@@ -434,9 +435,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       [
         collapseSize,
         common,
-        context,
         dimension,
-        duration,
         frozenSizes,
         layoutSizes,
         resizeProgress,
@@ -457,10 +456,16 @@ const { CollapsibleGridLayoutProvider } = createProvider(
           </GridLayoutProvider>
         </CommonValues>
       ),
-      value: { containerId, dragOffsets, isDragBlocked, setDragAnchor }
+      value: {
+        containerId,
+        dragOffsets,
+        getResizeDuration,
+        isDragBlocked,
+        setDragAnchor
+      }
     };
   },
-  DragOffsetContext
+  DragLayoutContext
 );
 
 export { CollapsibleGridLayoutProvider };

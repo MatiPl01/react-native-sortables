@@ -3,7 +3,10 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import type { Dimensions, Vector } from '../../types';
 
-export type DragOffsetContextType = {
+export type GetResizeDuration = () => number | undefined;
+
+export type DragLayoutContextType = {
+  getResizeDuration: GetResizeDuration;
   containerId: number;
   isDragBlocked: () => boolean;
   setDragAnchor: (size: Dimensions, offset: Vector) => void;
@@ -14,11 +17,11 @@ export type DragOffsetContextType = {
   }>;
 };
 
-export const DragOffsetContext = createContext<DragOffsetContextType | null>(
+export const DragLayoutContext = createContext<DragLayoutContextType | null>(
   null
 );
 
-export function useDragOffsetContext(containerId: number) {
-  const adjustment = useContext(DragOffsetContext);
-  return adjustment?.containerId === containerId ? adjustment : null;
+export function useDragLayoutContext(containerId: number) {
+  const layout = useContext(DragLayoutContext);
+  return layout?.containerId === containerId ? layout : null;
 }

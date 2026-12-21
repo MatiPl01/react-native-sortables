@@ -113,7 +113,6 @@ export type CommonValuesContextType =
       containerRef: AnimatedRef<View>;
       sortEnabled: SharedValue<boolean>;
       usesAbsoluteLayout: SharedValue<boolean>;
-      getResizeDuration?: () => number | undefined;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
       customHandle: boolean;
