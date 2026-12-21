@@ -1,14 +1,4 @@
-import { IS_WEB } from '../constants';
-import type { AnimatedStyleProp } from '../integrations/reanimated';
-import type { ControlledDimensions, Dimensions, ItemSizes } from '../types';
-
-export function shouldMeasureWrapper(
-  style: AnimatedStyleProp,
-  { height, width }: ControlledDimensions
-) {
-  // React Native Web only observes views that have onLayout at mount.
-  return !height && !width && (IS_WEB || !!style);
-}
+import type { Dimensions, ItemSizes } from '../types';
 
 export const resolveDimension = (dimension: ItemSizes, key: string) => {
   'worklet';

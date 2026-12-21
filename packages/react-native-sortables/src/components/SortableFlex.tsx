@@ -1,8 +1,12 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { runOnUI, useAnimatedStyle } from 'react-native-reanimated';
 
-import { DEFAULT_SORTABLE_FLEX_PROPS } from '../constants';
+import {
+  DEFAULT_SORTABLE_FLEX_PROPS,
+  EMPTY_OBJECT,
+  IS_WEB
+} from '../constants';
 import type { PropsWithDefaults } from '../hooks';
 import { useDragEndHandler, usePropsWithDefaults } from '../hooks';
 import { useStableCallbackValues } from '../integrations/reanimated';
@@ -23,6 +27,7 @@ import { SortableContainer } from './shared';
 function SortableFlex(props: SortableFlexProps) {
   const {
     children,
+    itemStyle: providedItemStyle,
     onActiveItemDropped,
     onDragEnd: _onDragEnd,
     onDragMove,
@@ -33,6 +38,23 @@ function SortableFlex(props: SortableFlexProps) {
   } = usePropsWithDefaults(props, DEFAULT_SORTABLE_FLEX_PROPS);
 
   const items = useMemo(() => processChildren(children), [children]);
+
+  // Keep measuring the cell once styled. Switching back to its content can
+  // miss a native layout event. Web needs the observer from the first render.
+  const itemStyleRef = useRef<undefined | ViewStyle>(
+    IS_WEB ? EMPTY_OBJECT : undefined
+  );
+  const itemStyle = useMemo(() => {
+    const previous = itemStyleRef.current;
+    if (!providedItemStyle && !previous) return undefined;
+
+    const style = providedItemStyle
+      ? StyleSheet.flatten(providedItemStyle)
+      : EMPTY_OBJECT;
+    if (haveEqualPropValues(previous, style)) return previous;
+    itemStyleRef.current = style;
+    return style;
+  }, [providedItemStyle]);
 
   const callbacks = useStableCallbackValues({
     onActiveItemDropped,
@@ -53,6 +75,7 @@ function SortableFlex(props: SortableFlexProps) {
       <SortableFlexInner
         {...rest}
         {...callbacks}
+        itemStyle={itemStyle}
         key={useStrategyKey(strategy)}
         strategy={strategy}
         onDragEnd={onDragEnd}
@@ -72,21 +95,6 @@ type SortableFlexInnerProps = PropsWithDefaults<
 > & {
   onDragEnd: DragEndCallback;
 };
-
-function areFlexPropsEqual(
-  prev: SortableFlexInnerProps,
-  next: SortableFlexInnerProps
-) {
-  if (prev.itemStyle === next.itemStyle) return haveEqualPropValues(prev, next);
-  const { itemStyle: prevStyle, ...prevProps } = prev;
-  const { itemStyle: nextStyle, ...nextProps } = next;
-  return (
-    haveEqualPropValues(
-      StyleSheet.flatten(prevStyle),
-      StyleSheet.flatten(nextStyle)
-    ) && haveEqualPropValues(prevProps, nextProps)
-  );
-}
 
 const SortableFlexInner = memo(function SortableFlexInner({
   alignContent,
@@ -181,7 +189,7 @@ const SortableFlexInner = memo(function SortableFlexInner({
       />
     </FlexProvider>
   );
-}, areFlexPropsEqual);
+});
 
 type SortableFlexComponentProps = Pick<
   SortableFlexInnerProps,

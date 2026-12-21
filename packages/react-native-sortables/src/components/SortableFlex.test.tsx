@@ -4,7 +4,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as platform from '../constants/platform';
 import Sortable from '../index';
-import { shouldMeasureWrapper } from '../utils';
 import * as ItemCell from './shared/DraggableView/ItemCell';
 
 afterEach(() => {
@@ -22,27 +21,42 @@ function TestFlex({ itemStyle }: { itemStyle?: StyleProp<ViewStyle> }) {
   );
 }
 
+function measuredView(cell: ReturnType<typeof render>['UNSAFE_root']) {
+  return cell.find(
+    node => typeof node.type === 'string' && !!node.props.onLayout
+  );
+}
+
 it('measures each styled wrapper once, including its padding and border', () => {
   const itemStyle = { borderWidth: 2, padding: 5, width: '100%' as const };
   const view = render(<TestFlex itemStyle={itemStyle} />);
   const cells = view.UNSAFE_root.findAllByType(ItemCell.default);
   expect(cells).toHaveLength(2);
   for (const cell of cells) {
-    const measured = cell.findAll(
-      node => typeof node.type === 'string' && !!node.props.onLayout
-    );
-    expect(measured).toHaveLength(1);
-    expect(StyleSheet.flatten(measured[0]!.props.style)).toMatchObject(
+    expect(StyleSheet.flatten(measuredView(cell).props.style)).toMatchObject(
       itemStyle
     );
   }
 });
 
-it('observes the same Flex wrapper on web even without an initial style', () => {
-  jest.replaceProperty(platform, 'IS_WEB', true);
-  expect(shouldMeasureWrapper(undefined, { height: false, width: false })).toBe(
-    true
-  );
+it.each([
+  { target: 'inner view', web: false },
+  { target: 'wrapper', web: true }
+])('measures the $target without an item style', ({ web }) => {
+  jest.replaceProperty(platform, 'IS_WEB', web);
+  const view = render(<TestFlex />);
+  const cell = view.UNSAFE_root.findAllByType(ItemCell.default)[0]!;
+  const initial = measuredView(cell);
+
+  view.rerender(<TestFlex itemStyle={{ width: '100%' }} />);
+  const styled = measuredView(cell);
+  expect(StyleSheet.flatten(styled.props.style)).toMatchObject({
+    width: '100%'
+  });
+  expect(styled === initial).toBe(web);
+
+  view.rerender(<TestFlex />);
+  expect(measuredView(cell)).toBe(styled);
 });
 
 it('skips re-rendering cells for equivalent inline styles and arrays', () => {
@@ -66,6 +80,8 @@ it('updates the cells when the style changes or is removed', () => {
     view.rerender(<TestFlex itemStyle={itemStyle} />);
     const cells = view.UNSAFE_root.findAllByType(ItemCell.default);
     expect(cells).toHaveLength(2);
-    for (const cell of cells) expect(cell.props.baseStyle).toEqual(itemStyle);
+    for (const cell of cells) {
+      expect(cell.props.baseStyle).toEqual(itemStyle ?? {});
+    }
   }
 });
