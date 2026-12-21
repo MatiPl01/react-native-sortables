@@ -6,6 +6,7 @@ import { HIDDEN_X_OFFSET, IS_WEB, isPaper } from '../../../constants';
 import type { AnimatedStyleProp } from '../../../integrations/reanimated';
 import { useCommonValuesContext, useItemDecoration } from '../../../providers';
 import type { ItemContentProps } from '../../../types';
+import { shouldMeasureWrapper } from '../../../utils';
 import AnimatedOnLayoutView, {
   getVisibleLayoutHandler
 } from '../AnimatedOnLayoutView';
@@ -20,15 +21,24 @@ export type ItemCellProps = ItemContentProps & {
   hidden?: boolean;
 };
 
-function renderDefaultItemContent(props: ItemContentProps) {
+function renderDefaultItemContent(
+  props: ItemContentProps,
+  measureWrapper: boolean
+) {
   return (
-    <AnimatedOnLayoutView
-      entering={props.entering}
-      exiting={props.exiting}
-      style={[styles.inner, props.style]}
-      onLayout={props.onLayout}>
-      {props.children}
-    </AnimatedOnLayoutView>
+    <Animated.View
+      style={props.cellStyle}
+      onLayout={
+        measureWrapper ? getVisibleLayoutHandler(props.onLayout) : undefined
+      }>
+      <AnimatedOnLayoutView
+        entering={props.entering}
+        exiting={props.exiting}
+        style={[styles.inner, props.style]}
+        onLayout={measureWrapper ? undefined : props.onLayout}>
+        {props.children}
+      </AnimatedOnLayoutView>
+    </Animated.View>
   );
 }
 
@@ -47,14 +57,13 @@ export default function ItemCell({
   const {
     controlledItemDimensions,
     overriddenCellDimensions,
-    renderItemContent = renderDefaultItemContent
+    renderItemContent
   } = useCommonValuesContext();
 
-  // Styled Flex items include wrapper padding and borders in their measured size.
-  const measureWrapper =
-    !!baseStyle &&
-    !controlledItemDimensions.width &&
-    !controlledItemDimensions.height;
+  const measureWrapper = shouldMeasureWrapper(
+    baseStyle,
+    controlledItemDimensions
+  );
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -79,25 +88,22 @@ export default function ItemCell({
     webDimensionsStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
   }
 
-  const contentProps = {
+  const contentProps: ItemContentProps = {
+    cellStyle: [baseStyle, styles.decoration, animatedCellStyle],
     children,
     entering,
     exiting,
     itemKey,
-    onLayout: measureWrapper ? undefined : onLayout,
+    onLayout,
     style: [
       webDimensionsStyle,
       hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
     ]
   };
 
-  return (
-    <Animated.View
-      style={[baseStyle, styles.decoration, animatedCellStyle]}
-      onLayout={measureWrapper ? getVisibleLayoutHandler(onLayout) : undefined}>
-      {renderItemContent(contentProps)}
-    </Animated.View>
-  );
+  return renderItemContent
+    ? renderItemContent(contentProps)
+    : renderDefaultItemContent(contentProps, measureWrapper);
 }
 
 const styles = StyleSheet.create({

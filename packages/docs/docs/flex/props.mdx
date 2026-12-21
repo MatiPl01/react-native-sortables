@@ -256,17 +256,26 @@ Horizontal padding of the flex container.
 
 ### itemStyle
 
-Style applied to the view that wraps each item. Use it to give items a **percentage size**, for example `{ width: '100%' }` for rows that follow the container width without waiting for a measurement (see [Full-width items](./usage#full-width-items)).
+Style applied to the view around each item. Use a percentage width to keep rows aligned with the list when the window resizes or the device rotates.
 
 | type                   | default     | required |
 | ---------------------- | ----------- | -------- |
 | `StyleProp<ViewStyle>` | `undefined` | NO       |
 
-:::info
-Percentages are resolved against the **whole container**, including its padding. To keep a space around full-width items, put the padding on a view that wraps `Sortable.Flex` instead of using the `padding` props.
+```tsx
+<Sortable.Flex
+  flexDirection='column'
+  flexWrap='nowrap'
+  itemStyle={{ width: '100%' }}
+  width='fill'>
+  {items.map(item => (
+    <Text key={item.id}>{item.label}</Text>
+  ))}
+</Sortable.Flex>
+```
 
-The library controls the wrapper's position, transform, opacity and `zIndex`. Apply visual effects to your child view instead.
-:::
+- **Spacing** — Percentages include the container's padding. For inset rows, put the padding on a parent view around `Sortable.Flex`.
+- **Appearance** — Apply opacity and transforms to the child so they don't interfere with drag animations.
 
 ---
 

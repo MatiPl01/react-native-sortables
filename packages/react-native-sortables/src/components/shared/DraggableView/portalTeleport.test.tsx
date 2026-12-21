@@ -1,10 +1,10 @@
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET } from '../../../constants';
-import Sortable, { useCommonValuesContext } from '../../../index';
+import Sortable from '../../../index';
 import { usePortalContext } from '../../../providers';
 import ActiveItemPortal from './ActiveItemPortal';
 import ItemCell, { type ItemCellProps } from './ItemCell';
@@ -107,11 +107,9 @@ async function withFabric<T>(value: boolean, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-it('resolves a teleported Flex item against the original container', async () => {
-  let common: ReturnType<typeof useCommonValuesContext>;
+it('keeps the portal copy at the measured size of a constrained Flex item', async () => {
   let portal: ReturnType<typeof usePortalContext>;
   function Row() {
-    common = useCommonValuesContext();
     portal = usePortalContext();
     return <View />;
   }
@@ -120,7 +118,7 @@ it('resolves a teleported Flex item against the original container', async () =>
     <GestureHandlerRootView>
       <Sortable.PortalProvider>
         <Sortable.Flex
-          itemStyle={[{ width: '100%' }, { width: '50%' }]}
+          itemStyle={[{ width: '100%' }, { maxWidth: '75%' }]}
           width='fill'>
           <Row key='a' />
         </Sortable.Flex>
@@ -128,10 +126,15 @@ it('resolves a teleported Flex item against the original container', async () =>
     </GestureHandlerRootView>
   );
 
-  act(() => {
-    common.containerWidth.value = 320;
-    jest.runAllTimers();
-  });
+  const source = getSourceCells(root)[0]!;
+  const measure = (width: number, height: number) => {
+    fireEvent(source, 'layout', { nativeEvent: { layout: { height, width } } });
+    act(() => {
+      jest.runAllTimers();
+    });
+  };
+
+  measure(240, 50);
   await activateTeleport(root);
 
   const copy = root
@@ -150,12 +153,19 @@ it('resolves a teleported Flex item against the original container', async () =>
     portal!.activeItemAbsolutePosition.value = { x: 10, y: 50 };
     jest.runAllTimers();
   });
-  expect(layoutStyleValue.value.width).toBe(160);
-  act(() => {
-    common.containerWidth.value = 410;
-    jest.runAllTimers();
+  expect(layoutStyleValue.value).toMatchObject({
+    maxHeight: 50,
+    maxWidth: 240,
+    minHeight: 50,
+    minWidth: 240
   });
-  expect(layoutStyleValue.value.width).toBe(205);
+  measure(300, 60);
+  expect(layoutStyleValue.value).toMatchObject({
+    maxHeight: 60,
+    maxWidth: 300,
+    minHeight: 60,
+    minWidth: 300
+  });
 });
 
 it('teleports exactly one copy and hides the in-grid source', async () => {

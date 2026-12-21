@@ -1,18 +1,13 @@
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { type ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
 
 import type { AnimatedStyleProp } from '../../../integrations/reanimated';
+import { getItemDimensions, shouldMeasureWrapper } from '../../../utils';
 import { useCommonValuesContext } from '../CommonValuesProvider';
 import { usePortalContext } from '../PortalProvider';
 import useItemZIndex from './useItemZIndex';
 import useTeleportedItemPosition from './useTeleportedItemPosition';
-
-function percentage(value: unknown) {
-  return typeof value === 'string' && value.endsWith('%')
-    ? parseFloat(value) / 100
-    : undefined;
-}
 
 export default function useTeleportedItemLayout(
   key: string,
@@ -22,11 +17,12 @@ export default function useTeleportedItemLayout(
 ): SharedValue<ViewStyle> {
   const { portalOutletMeasurements } = usePortalContext() ?? {};
 
-  // Resolve percentages against the sortable container even inside a larger portal.
-  const { containerHeight, containerWidth } = useCommonValuesContext();
-  const style = StyleSheet.flatten(baseStyle);
-  const height = percentage(style && 'height' in style && style.height);
-  const width = percentage(style && 'width' in style && style.width);
+  const { controlledItemDimensions, itemHeights, itemWidths } =
+    useCommonValuesContext();
+  const matchSourceSize = shouldMeasureWrapper(
+    baseStyle,
+    controlledItemDimensions
+  );
 
   const zIndex = useItemZIndex(key, activationAnimationProgress);
   const position = useTeleportedItemPosition(
@@ -44,16 +40,19 @@ export default function useTeleportedItemLayout(
     const { pageX: outletX, pageY: outletY } = portalOutletMeasurements.value;
     const { x: itemX, y: itemY } = position.value;
 
+    const size = matchSourceSize
+      ? getItemDimensions(key, itemWidths.value, itemHeights.value)
+      : null;
+
     return {
+      // Percentage constraints would otherwise resolve against the portal.
+      ...(size && {
+        maxHeight: size.height,
+        maxWidth: size.width,
+        minHeight: size.height,
+        minWidth: size.width
+      }),
       display: 'flex',
-      ...(width !== undefined &&
-        containerWidth.value !== null && {
-          width: width * containerWidth.value
-        }),
-      ...(height !== undefined &&
-        containerHeight.value !== null && {
-          height: height * containerHeight.value
-        }),
       position: 'absolute',
       transform: [
         { translateX: itemX - outletX },

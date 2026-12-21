@@ -2,7 +2,8 @@ import { memo, useSyncExternalStore } from 'react';
 import Animated, {
   LinearTransition,
   useAnimatedStyle,
-  withTiming
+  withTiming,
+  type WithTimingConfig
 } from 'react-native-reanimated';
 
 import { EMPTY_OBJECT, IS_WEB } from '../../constants';
@@ -23,6 +24,7 @@ import DropIndicator from './DropIndicator';
 export type SortableContainerProps = DropIndicatorSettings &
   Pick<DraggableViewProps, 'itemEntering' | 'itemExiting'> & {
     dimensionsAnimationType: DimensionsAnimation;
+    getLayoutTiming?: () => undefined | WithTimingConfig;
     overflow: Overflow;
     itemStyle?: AnimatedStyleProp;
     debug?: boolean;
@@ -36,6 +38,7 @@ export default function SortableContainer({
   dimensionsAnimationType,
   DropIndicatorComponent,
   dropIndicatorStyle,
+  getLayoutTiming,
   itemEntering,
   itemExiting,
   itemStyle,
@@ -66,7 +69,7 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withTiming(value)
+        ? withTiming(value, getLayoutTiming?.())
         : value;
 
     return {

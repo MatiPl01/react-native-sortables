@@ -54,6 +54,7 @@ export type ItemsContextType = {
 // COMMON VALUES
 
 export type ItemContentProps = PropsWithChildren<{
+  cellStyle?: AnimatedStyleProp;
   itemKey: string;
   entering?: LayoutAnimation;
   exiting?: LayoutAnimation;
@@ -196,6 +197,7 @@ export type CustomHandleContextType = {
   fixedItemKeys: SharedValue<Record<string, boolean>>;
   activeHandleMeasurements: SharedValue<MeasuredDimensions | null>;
   activeHandleOffset: SharedValue<null | Vector>;
+  onHandleLayout?: (key: string) => void;
   registerHandle: (
     key: string,
     handleRef: AnimatedRef<View>,

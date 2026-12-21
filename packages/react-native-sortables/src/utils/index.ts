@@ -3,6 +3,7 @@ export * from './children';
 export * from './dimensions';
 export * from './dragEnd';
 export * from './equality';
+export * from './handleMeasurement';
 export * from './keys';
 export * from './layout';
 export * from './logs';

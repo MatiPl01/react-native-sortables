@@ -1,4 +1,13 @@
-import type { Dimensions, ItemSizes } from '../types';
+import type { AnimatedStyleProp } from '../integrations/reanimated';
+import type { ControlledDimensions, Dimensions, ItemSizes } from '../types';
+
+// A styled wrapper owns its full size unless the grid controls one axis.
+export function shouldMeasureWrapper(
+  style: AnimatedStyleProp,
+  { height, width }: ControlledDimensions
+) {
+  return !!style && !height && !width;
+}
 
 export const resolveDimension = (dimension: ItemSizes, key: string) => {
   'worklet';

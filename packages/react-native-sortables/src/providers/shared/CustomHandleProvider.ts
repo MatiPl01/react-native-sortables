@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import type { View } from 'react-native';
 import type { AnimatedRef, MeasuredDimensions } from 'react-native-reanimated';
 import { measure, runOnUI } from 'react-native-reanimated';
@@ -16,11 +16,16 @@ type CustomHandleProviderProps = {
   children?: ReactNode;
 };
 
-const { CustomHandleProvider, useCustomHandleContext } = createProvider(
-  'CustomHandle',
-  { guarded: false }
-)<CustomHandleProviderProps, CustomHandleContextType>(() => {
-  const { containerRef, itemLayoutPositions } = useCommonValuesContext();
+export const {
+  CustomHandleContext,
+  CustomHandleProvider,
+  useCustomHandleContext
+} = createProvider('CustomHandle', { guarded: false })<
+  CustomHandleProviderProps,
+  CustomHandleContextType
+>(() => {
+  const { activeItemKey, containerRef, itemLayoutPositions } =
+    useCommonValuesContext();
   const debounce = useAnimatedDebounce();
   // Only Paper moves a hidden item outside of the viewport (see ItemCell).
   // It is read here, because isPaper can't be called on the UI thread
@@ -62,17 +67,13 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
     (key: string) => {
       'worklet';
       const handleRef = handleRefs.value[key];
-      if (!handleRef) {
-        return;
-      }
+      const itemPosition = itemLayoutPositions.value[key];
+      if (!handleRef || !itemPosition) return;
 
       const handleMeasurements = measure(handleRef);
+      if (!handleMeasurements) return;
       const containerMeasurements = measure(containerRef);
-      const itemPosition = itemLayoutPositions.value[key];
-
-      if (!handleMeasurements || !containerMeasurements || !itemPosition) {
-        return;
-      }
+      if (!containerMeasurements) return;
 
       activeHandleMeasurements.value = handleMeasurements;
 
@@ -102,15 +103,23 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
     ]
   );
 
+  const onHandleLayout = useMemo(
+    () =>
+      runOnUI((key: string) => {
+        'worklet';
+        if (activeItemKey.value === key) updateActiveHandleMeasurements(key);
+      }),
+    [activeItemKey, updateActiveHandleMeasurements]
+  );
+
   return {
     value: {
       activeHandleMeasurements,
       activeHandleOffset,
       fixedItemKeys,
+      onHandleLayout,
       registerHandle,
       updateActiveHandleMeasurements
     }
   };
 });
-
-export { CustomHandleProvider, useCustomHandleContext };

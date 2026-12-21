@@ -3,8 +3,11 @@ export {
   CommonValuesContext,
   useCommonValuesContext
 } from './CommonValuesProvider';
-export { useCustomHandleContext } from './CustomHandleProvider';
-export { useDragOffsetContext } from './DragOffsetContext';
+export {
+  CustomHandleContext,
+  useCustomHandleContext
+} from './CustomHandleProvider';
+export { useDragLayoutContext } from './DragLayoutContext';
 export { useDragContext } from './DragProvider';
 export * from './hooks';
 export { ItemContextProvider, useItemContext } from './ItemContextProvider';
