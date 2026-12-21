@@ -1,57 +1,83 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { View } from 'react-native';
-import { runOnJS } from 'react-native-reanimated';
+import type { AnimatedRef } from 'react-native-reanimated';
+import { runOnJS, runOnUI } from 'react-native-reanimated';
 
 import { isFabric } from '../../../constants';
+import {
+  type HandleRequest,
+  measureHandle,
+  type OnHandleMeasured
+} from '../../../utils';
 import { useMeasurementsContext } from '../../shared';
+
+type Request = 'expand' | HandleRequest;
+
+type Cell = {
+  handle?: AnimatedRef<View>;
+  start: (request: Request) => void;
+};
 
 export type CollapseMeasurements = ReturnType<typeof useCollapseMeasurements>;
 
-export default function useCollapseMeasurements() {
+export default function useCollapseMeasurements(onMeasured: OnHandleMeasured) {
   const { handleItemMeasurement } = useMeasurementsContext();
 
   return useMemo(() => {
-    const requests = new Set<() => void>();
-    const measure = () => requests.forEach(request => request());
+    const cells = new Map<string, Cell>();
+    const finish = runOnUI(onMeasured);
 
-    const measureItems = () => {
+    function requestMeasurement(request?: HandleRequest) {
+      if (!request) return cells.forEach(cell => cell.start('expand'));
+      const cell = cells.get(request.key);
+      if (cell?.handle) cell.start(request);
+      else finish(request.id);
+    }
+
+    const measureItems = (request?: HandleRequest) => {
       'worklet';
-      runOnJS(measure)();
+      runOnJS(requestMeasurement)(request);
     };
 
     return {
+      cells,
+      finish,
       handleItemMeasurement,
-      measureItems: isFabric() ? measureItems : undefined,
-      requests
+      measureItems: isFabric() ? measureItems : undefined
     };
-  }, [handleItemMeasurement]);
+  }, [handleItemMeasurement, onMeasured]);
 }
 
 export function useItemMeasurement(
-  { handleItemMeasurement, measureItems, requests }: CollapseMeasurements,
+  { cells, finish, handleItemMeasurement, measureItems }: CollapseMeasurements,
   key?: string
 ) {
   const ref = useRef<View>(null);
-  const [measuring, setMeasuring] = useState(false);
+  const [request, setRequest] = useState<null | Request>(null);
 
   useLayoutEffect(() => {
     if (!measureItems || key === undefined) return;
-    const request = () => setMeasuring(true);
-    requests.add(request);
+    cells.set(key, { start: setRequest });
     return () => {
-      requests.delete(request);
+      cells.delete(key);
     };
-  }, [key, measureItems, requests]);
+  }, [key, measureItems, cells]);
 
-  // Restore shrinking before Fabric paints the measured size.
+  // Restore the card before Fabric paints the measured size.
   useLayoutEffect(() => {
-    if (!measuring) return;
-    if (ref.current && key !== undefined) {
+    if (!request) return;
+    if (request !== 'expand') {
+      const handle = cells.get(request.key)?.handle?.current;
+      finish(request.id, measureHandle(ref.current, handle, request));
+    } else if (ref.current && key !== undefined) {
       const { offsetHeight: height, offsetWidth: width } = ref.current;
       if (height && width) handleItemMeasurement(key, { height, width });
     }
-    setMeasuring(false);
-  }, [handleItemMeasurement, key, measuring]);
+    setRequest(null);
+  }, [cells, finish, handleItemMeasurement, key, request]);
 
-  return { measuring, ref };
+  const measuring = request === 'expand';
+  const probeStyle =
+    request && !measuring ? { [request.dimension]: request.limit } : undefined;
+  return { measuring, probeStyle, ref };
 }

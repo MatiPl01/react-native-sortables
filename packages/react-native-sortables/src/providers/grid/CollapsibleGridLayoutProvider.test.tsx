@@ -17,24 +17,30 @@ import type {
   SortableGridProps,
   SortStrategyFactory
 } from '../../types';
+import * as handleMeasurement from '../../utils/handleMeasurement';
 import {
   useCommonValuesContext,
+  useCustomHandleContext,
   useDragContext,
   useDragLayoutContext,
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
+import * as collapseMeasurements from './hooks/useCollapseMeasurements';
 
 const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
 const COLLAPSED = 40;
 
 let mockIsAndroid = false;
+let mockIsFabric = false;
 jest.mock('../../constants/platform', () => ({
   ...jest.requireActual<object>('../../constants/platform'),
   get IS_ANDROID() {
     return mockIsAndroid;
-  }
+  },
+  isFabric: () => mockIsFabric,
+  isPaper: () => !mockIsFabric
 }));
 
 const mockScrollOffset = makeMutable(0);
@@ -50,6 +56,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 let common: CommonValuesContextType;
+let handles: ReturnType<typeof useCustomHandleContext>;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
 let grid: ReturnType<typeof useGridLayoutContext>;
@@ -59,6 +66,7 @@ let adjustment: ReturnType<typeof useDragLayoutContext>;
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
+  handles = useCustomHandleContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
   adjustment = useDragLayoutContext(common.containerId);
@@ -112,12 +120,14 @@ type GridProps = Pick<
   | 'sortEnabled'
 > & {
   columns?: number;
+  customHandle?: boolean;
   keys?: Array<string>;
   scrollable?: boolean;
 };
 
 const Grid = ({
   columns = 1,
+  customHandle,
   keys = KEYS,
   scrollable,
   ...props
@@ -126,10 +136,19 @@ const Grid = ({
     <Sortable.Grid
       {...props}
       columns={columns}
+      customHandle={customHandle}
       data={keys}
-      renderItem={() => <View />}
       scrollableRef={scrollable ? scrollableRef : undefined}
       strategy={useCapturingStrategy}
+      renderItem={() =>
+        customHandle ? (
+          <Sortable.Handle>
+            <View />
+          </Sortable.Handle>
+        ) : (
+          <View />
+        )
+      }
     />
   </GestureHandlerRootView>
 );
@@ -182,9 +201,43 @@ const canStartDrag = () => {
 describe('Sortable.Grid collapseSize', () => {
   afterEach(() => {
     mockIsAndroid = false;
+    mockIsFabric = false;
+    jest.restoreAllMocks();
     mockScrollOffset.value = 0;
     jest.mocked(measure).mockReturnValue(null);
   });
+
+  it.each([false, true])(
+    'skips collapse measurements and cells in plain Grid and Flex (customHandle: %s)',
+    customHandle => {
+      mockIsFabric = true;
+      const gridMeasurements = jest.spyOn(collapseMeasurements, 'default');
+      const cellMeasurements = jest.spyOn(
+        collapseMeasurements,
+        'useItemMeasurement'
+      );
+      const content = <View testID='plain-item' />;
+      const item = customHandle ? (
+        <Sortable.Handle>{content}</Sortable.Handle>
+      ) : (
+        content
+      );
+      const { getAllByTestId } = render(
+        <GestureHandlerRootView>
+          <Sortable.Grid
+            columns={1}
+            customHandle={customHandle}
+            data={['a']}
+            renderItem={() => item}
+          />
+          <Sortable.Flex customHandle={customHandle}>{item}</Sortable.Flex>
+        </GestureHandlerRootView>
+      );
+      expect(getAllByTestId('plain-item')).toHaveLength(2);
+      expect(gridMeasurements).not.toHaveBeenCalled();
+      expect(cellMeasurements).not.toHaveBeenCalled();
+    }
+  );
 
   it('mounts the adjustment provider only with a collapse size', () => {
     const { rerender } = renderGrid({ collapseSize: undefined });
@@ -466,6 +519,118 @@ describe('Sortable.Grid collapseSize', () => {
       }
       expect(grid.additionalCrossOffset!.value).toBeNull();
       expect(getItemOffsets()).toEqual([0, 100, 200, 300]);
+    }
+  );
+
+  it.each([
+    { collapseSize: undefined, fabric: true },
+    { collapseSize: COLLAPSED, fabric: false }
+  ])(
+    'keeps live handle updates for size $collapseSize on Fabric: $fabric',
+    ({ collapseSize, fabric }) => {
+      mockIsFabric = fabric;
+      renderGrid({ collapseSize, customHandle: true });
+      startDrag('a', 10);
+      jest.mocked(measure).mockClear();
+      act(() => handles!.onHandleLayout!('b'));
+      advance(20);
+      expect(measure).not.toHaveBeenCalled();
+      act(() => handles!.onHandleLayout!('a'));
+      advance(20);
+      expect(measure).toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { end: 0, length: 40, origin: 0, pickup: false },
+    { end: 0, length: 40, origin: 30, pickup: false },
+    { end: 0, length: 40, origin: 60, pickup: false },
+    { end: 0, length: 40, origin: 30, pickup: true },
+    { end: 7, length: 24, origin: 41, pickup: true }
+  ])(
+    'tracks a handle from $origin to $end with final size $length (pickup: $pickup)',
+    ({ end, length, origin, pickup }) => {
+      mockIsFabric = true;
+      const read = jest
+        .spyOn(handleMeasurement, 'measureHandle')
+        .mockReturnValue({ length, offset: end });
+      const shift = origin - end + (40 - length) / 2;
+      jest.mocked(measure).mockImplementation(ref => ({
+        height: 40,
+        pageX: 0,
+        pageY: (ref as unknown) === common.containerRef ? 0 : origin,
+        width: 40,
+        x: 0,
+        y: 0
+      }));
+      renderGrid({
+        collapseOnPickup: pickup,
+        customHandle: true
+      });
+      expect(handles?.onHandleLayout).toBeUndefined();
+      const progress = startDrag('a', origin + 10);
+      const top = () => common.activeItemPosition.value!.y;
+      advance(400);
+      expect(read).toHaveBeenCalledTimes(1);
+      if (pickup) {
+        expect(top()).toBeCloseTo(10 - 20 + shift);
+        expect(common.activeItemBroughtToFront.value).toBe(false);
+      }
+      moveTo(origin + 18);
+      const snapped = 18 - 20;
+      expect(common.itemLayoutPositions.value.a!.y).toBeCloseTo(shift);
+      if (!pickup) {
+        advance(80);
+        const positions = common.itemCurrentPositions.value;
+        const height = positions.c!.value!.y - positions.b!.value!.y;
+        const fraction = (EXPANDED - height) / (EXPANDED - COLLAPSED);
+        expect(fraction).toBeGreaterThan(0);
+        expect(fraction).toBeLessThan(1);
+        expect(top()).toBeCloseTo(snapped + shift * fraction);
+      }
+      advance(400);
+      expect(top()).toBeCloseTo(snapped + shift);
+      if (!shift) expect(adjustment!.dragOffsets.value).toBeNull();
+      act(() => {
+        common.snapOffsetY.value = '25%';
+      });
+      advance(30);
+      expect(top()).toBeCloseTo(18 + origin - end - length / 4);
+      act(() => {
+        common.enableActiveItemSnap.value = false;
+      });
+      advance(30);
+      expect(top()).toBeCloseTo(18 - 10 + origin - end + (40 - length) / 4);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(common.indexToKey.value).toEqual(KEYS);
+      act(() => drag.handleDragEnd('a', progress));
+      advance(800);
+      expect(canStartDrag()).toBe(true);
+    }
+  );
+
+  it.each([
+    { collapseSize: EXPANDED, pickupMeasured: true, reads: 0 },
+    { collapseSize: COLLAPSED, pickupMeasured: false, reads: 0 },
+    { collapseSize: COLLAPSED, pickupMeasured: true, reads: 1 }
+  ])(
+    'continues without a collapsed handle offset (limit: $collapseSize, pickup measured: $pickupMeasured)',
+    ({ collapseSize, pickupMeasured, reads }) => {
+      mockIsFabric = true;
+      if (pickupMeasured) mockViewport(40, 0);
+      const read = jest
+        .spyOn(handleMeasurement, 'measureHandle')
+        .mockReturnValue(undefined);
+
+      renderGrid({ collapseSize, customHandle: true });
+      startDrag('a', 10);
+      moveTo(18);
+      advance(400);
+
+      expect(read).toHaveBeenCalledTimes(reads);
+      expect(grid.isLayoutPending?.()).toBe(false);
+      expect(common.activeItemDimensions.value?.height).toBe(collapseSize);
+      expect(adjustment!.dragOffsets.value).toBeNull();
     }
   );
 

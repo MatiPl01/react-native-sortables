@@ -1,7 +1,7 @@
-import { type PropsWithChildren, useCallback, useEffect } from 'react';
+import { type PropsWithChildren, useEffect } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { View } from 'react-native';
-import { runOnUI, useAnimatedRef } from 'react-native-reanimated';
+import { useAnimatedRef } from 'react-native-reanimated';
 
 import {
   useCustomHandleContext,
@@ -55,31 +55,22 @@ function CustomHandleComponent({
     );
   }
 
-  const { gesture, isActive, itemKey } = useItemContext();
+  const { gesture, itemKey } = useItemContext();
   const handleRef = useAnimatedRef<View>();
 
-  const { registerHandle, updateActiveHandleMeasurements } =
-    customHandleContext;
+  const { onHandleLayout, registerHandle } = customHandleContext;
 
   useEffect(() => {
     return registerHandle(itemKey, handleRef, mode === 'fixed-order');
   }, [handleRef, itemKey, registerHandle, mode]);
 
-  const onLayout = useCallback(() => {
-    'worklet';
-    if (isActive.value) {
-      updateActiveHandleMeasurements(itemKey);
-    }
-  }, [itemKey, isActive, updateActiveHandleMeasurements]);
+  const onLayout =
+    mode === 'draggable' && onHandleLayout
+      ? () => onHandleLayout(itemKey)
+      : undefined;
 
   const handle = (
-    <View
-      collapsable={false}
-      ref={handleRef}
-      style={style}
-      onLayout={() => {
-        runOnUI(onLayout)();
-      }}>
+    <View collapsable={false} ref={handleRef} style={style} onLayout={onLayout}>
       {children}
     </View>
   );
