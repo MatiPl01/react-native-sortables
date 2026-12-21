@@ -9,7 +9,7 @@ import {
   scrollTo
 } from 'react-native-reanimated';
 
-import Sortable, { type CustomHandleProps } from '../../index';
+import Sortable from '../../index';
 import type {
   CommonValuesContextType,
   DragContextType,
@@ -24,17 +24,20 @@ import {
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
+import * as handleMeasurement from './handleMeasurement';
 
 const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
 const COLLAPSED = 40;
 
 let mockIsAndroid = false;
+let mockIsFabric = false;
 jest.mock('../../constants/platform', () => ({
   ...jest.requireActual<object>('../../constants/platform'),
   get IS_ANDROID() {
     return mockIsAndroid;
-  }
+  },
+  isFabric: () => mockIsFabric
 }));
 
 const mockScrollOffset = makeMutable(0);
@@ -112,14 +115,14 @@ type GridProps = Pick<
   | 'sortEnabled'
 > & {
   columns?: number;
-  handle?: CustomHandleProps;
+  customHandle?: boolean;
   keys?: Array<string>;
   scrollable?: boolean;
 };
 
 const Grid = ({
   columns = 1,
-  handle,
+  customHandle,
   keys = KEYS,
   scrollable,
   ...props
@@ -128,13 +131,13 @@ const Grid = ({
     <Sortable.Grid
       {...props}
       columns={columns}
-      customHandle={!!handle}
+      customHandle={customHandle}
       data={keys}
       scrollableRef={scrollable ? scrollableRef : undefined}
       strategy={useCapturingStrategy}
       renderItem={() =>
-        handle ? (
-          <Sortable.Handle {...handle}>
+        customHandle ? (
+          <Sortable.Handle>
             <View />
           </Sortable.Handle>
         ) : (
@@ -193,6 +196,8 @@ const canStartDrag = () => {
 describe('Sortable.Grid collapseSize', () => {
   afterEach(() => {
     mockIsAndroid = false;
+    mockIsFabric = false;
+    jest.restoreAllMocks();
     mockScrollOffset.value = 0;
     jest.mocked(measure).mockReturnValue(null);
   });
@@ -481,14 +486,19 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it.each([
-    { alignment: undefined, origin: 5, pickup: false, shift: 0 },
-    { alignment: 'start' as const, origin: 5, pickup: false, shift: 0 },
-    { alignment: 'center' as const, origin: 30, pickup: false, shift: 30 },
-    { alignment: 'end' as const, origin: 60, pickup: false, shift: 60 },
-    { alignment: 'center' as const, origin: 30, pickup: true, shift: 30 }
+    { end: 0, length: 40, origin: 0, pickup: false },
+    { end: 0, length: 40, origin: 30, pickup: false },
+    { end: 0, length: 40, origin: 60, pickup: false },
+    { end: 0, length: 40, origin: 30, pickup: true },
+    { end: 7, length: 24, origin: 41, pickup: true }
   ])(
-    'keeps the handle under the finger during collapse (alignment: $alignment, pickup: $pickup)',
-    ({ alignment, origin, pickup, shift }) => {
+    'tracks a handle from $origin to $end with final size $length (pickup: $pickup)',
+    ({ end, length, origin, pickup }) => {
+      mockIsFabric = true;
+      const read = jest
+        .spyOn(handleMeasurement, 'measureHandle')
+        .mockReturnValue({ length, offset: end });
+      const shift = origin - end + (40 - length) / 2;
       jest.mocked(measure).mockImplementation(ref => ({
         height: 40,
         pageX: 0,
@@ -499,11 +509,12 @@ describe('Sortable.Grid collapseSize', () => {
       }));
       renderGrid({
         collapseOnPickup: pickup,
-        handle: { resizeAlignment: alignment }
+        customHandle: true
       });
       const progress = startDrag('a', origin + 10);
       const top = () => common.activeItemPosition.value!.y;
       advance(400);
+      expect(read).toHaveBeenCalledTimes(1);
       if (pickup) {
         expect(top()).toBeCloseTo(10 - 20 + shift);
         expect(common.activeItemBroughtToFront.value).toBe(false);
@@ -527,13 +538,41 @@ describe('Sortable.Grid collapseSize', () => {
         common.enableActiveItemSnap.value = false;
       });
       advance(30);
-      expect(top()).toBeCloseTo(18 - 10 + shift);
+      expect(top()).toBeCloseTo(18 - 10 + origin - end + (40 - length) / 4);
+      expect(read).toHaveBeenCalledTimes(1);
       expect(common.indexToKey.value).toEqual(KEYS);
       act(() => drag.handleDragEnd('a', progress));
       advance(800);
       expect(canStartDrag()).toBe(true);
     }
   );
+
+  it('skips the handle measurement if the card already fits', () => {
+    mockIsFabric = true;
+    const read = jest.spyOn(handleMeasurement, 'measureHandle');
+    renderGrid({ collapseSize: EXPANDED, customHandle: true });
+    startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+    expect(read).not.toHaveBeenCalled();
+    expect(adjustment!.dragOffsets.value).toBeNull();
+    expect(grid.isLayoutPending?.()).toBe(false);
+  });
+
+  it('continues a drag when the collapsed handle cannot be measured', () => {
+    mockIsFabric = true;
+    const read = jest
+      .spyOn(handleMeasurement, 'measureHandle')
+      .mockReturnValue(undefined);
+    renderGrid({ customHandle: true });
+    startDrag('a', 10);
+    moveTo(18);
+    advance(400);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(grid.isLayoutPending?.()).toBe(false);
+    expect(common.activeItemDimensions.value?.height).toBe(COLLAPSED);
+    expect(adjustment!.dragOffsets.value).toBeNull();
+  });
 
   it('uses the collapsed bounds for asymmetric overscroll and restores the layout on drop', async () => {
     const viewport = 120;

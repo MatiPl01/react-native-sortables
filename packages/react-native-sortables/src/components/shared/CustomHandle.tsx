@@ -4,22 +4,18 @@ import { View } from 'react-native';
 import { runOnUI, useAnimatedRef } from 'react-native-reanimated';
 
 import {
+  useCommonValuesContext,
   useCustomHandleContext,
+  useDragLayoutContext,
   useIsInPortalOutlet,
   useItemContext
 } from '../../providers';
 import { error } from '../../utils';
 import SortableGestureDetector from './SortableGestureDetector';
 
-const RESIZE_RATIO = { center: 0.5, end: 1, start: 0 } as const;
-
 /** Props for the Sortable Handle component */
 export type CustomHandleProps = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
-  /** Where a fixed-size handle stays along the grid's resizing axis.
-   * Match the card layout when using collapseSize.
-   */
-  resizeAlignment?: keyof typeof RESIZE_RATIO;
   /** Controls how the item behaves in the sortable component
    * - 'draggable': Item can be dragged and moves with reordering (default)
    * - 'non-draggable': Item cannot be dragged but moves with reordering
@@ -29,20 +25,29 @@ export type CustomHandleProps = PropsWithChildren<{
   mode?: 'draggable' | 'fixed-order' | 'non-draggable';
 }>;
 
-export default function CustomHandle(props: CustomHandleProps) {
+export default function CustomHandle({
+  children,
+  mode,
+  style
+}: CustomHandleProps) {
+  // The item is teleported when it is rendered within the PortalOutlet
+  // component
   const isTeleported = useIsInPortalOutlet();
 
+  // In case of teleported handle items, we want to render just the
+  // handle component without any functionality
   return isTeleported ? (
-    <View style={props.style}>{props.children}</View>
+    <View style={style}>{children}</View>
   ) : (
-    <CustomHandleComponent {...props} />
+    <CustomHandleComponent mode={mode} style={style}>
+      {children}
+    </CustomHandleComponent>
   );
 }
 
 function CustomHandleComponent({
   children,
   mode = 'draggable',
-  resizeAlignment,
   style
 }: CustomHandleProps) {
   const customHandleContext = useCustomHandleContext();
@@ -53,15 +58,27 @@ function CustomHandleComponent({
   }
 
   const { gesture, isActive, itemKey } = useItemContext();
+  const { containerId } = useCommonValuesContext();
+  const handleRefs = useDragLayoutContext(containerId)?.handleRefs;
   const handleRef = useAnimatedRef<View>();
 
   const { registerHandle, updateActiveHandleMeasurements } =
     customHandleContext;
 
   useEffect(() => {
-    const ratio = RESIZE_RATIO[resizeAlignment ?? 'start'];
-    return registerHandle(itemKey, handleRef, mode === 'fixed-order', ratio);
-  }, [handleRef, itemKey, registerHandle, mode, resizeAlignment]);
+    const unregister = registerHandle(
+      itemKey,
+      handleRef,
+      mode === 'fixed-order'
+    );
+    if (!handleRefs) return unregister;
+
+    handleRefs.set(itemKey, handleRef);
+    return () => {
+      handleRefs.delete(itemKey);
+      unregister();
+    };
+  }, [handleRef, handleRefs, itemKey, registerHandle, mode]);
 
   const onLayout = useCallback(() => {
     'worklet';
@@ -75,7 +92,7 @@ function CustomHandleComponent({
       collapsable={false}
       ref={handleRef}
       style={style}
-      onLayout={resizeAlignment ? undefined : () => runOnUI(onLayout)()}>
+      onLayout={handleRefs ? undefined : () => runOnUI(onLayout)()}>
       {children}
     </View>
   );

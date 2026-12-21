@@ -46,6 +46,7 @@ import {
   type GridLayoutSettings
 } from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
+import { getHandleRatios, type OnHandleMeasured } from './handleMeasurement';
 import useCollapseMeasurements from './hooks/useCollapseMeasurements';
 
 const CommonValues = getContextProvider(CommonValuesContext);
@@ -68,7 +69,14 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
 type StateContextType = {
   phase: 'idle' | 'resetting' | 'resizing';
   dropSizes?: ItemSizes;
-  anchor?: { length: number; offset: Vector; ratio: number };
+  anchor?: {
+    length: number;
+    offset: Vector;
+    ratio: number;
+    snapRatio?: number;
+  };
+  pendingHandle?: { length: number; offset: Vector; delta: number };
+  handleRequestId: number;
   measureTimeoutId: number;
   droppedItem: null | { offset: number; size: number };
 };
@@ -133,6 +141,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
 
     const context = useMutableValue<StateContextType>({
       droppedItem: null,
+      handleRequestId: 0,
       measureTimeoutId: -1,
       phase: 'idle'
     });
@@ -143,14 +152,52 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
     const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
     const expandedSizes = common[sizeKey];
-    const measurements = useCollapseMeasurements();
-    const { measureItems } = measurements;
+
+    const onHandleMeasured = useCallback<OnHandleMeasured>(
+      (id, grip) => {
+        'worklet';
+        const ctx = context.value;
+        const pending = ctx.pendingHandle;
+        if (!pending || ctx.handleRequestId !== id) return;
+
+        const { delta, length, offset } = pending;
+        const ratios = getHandleRatios(
+          activeHandleOffset?.value?.[axis],
+          activeHandleMeasurements?.value?.[dimension],
+          grip,
+          delta,
+          offset[axis],
+          snapOffset.value
+        );
+        const anchor = ratios && { length, offset, ...ratios };
+        context.value = { ...ctx, anchor, pendingHandle: undefined };
+      },
+      [
+        activeHandleMeasurements,
+        activeHandleOffset,
+        axis,
+        context,
+        dimension,
+        snapOffset
+      ]
+    );
+
+    const measurements = useCollapseMeasurements(
+      customHandle ? onHandleMeasured : undefined
+    );
+    const { handleRefs, measureCollapsedHandle, measureItems } = measurements;
 
     // With pickup enabled, the first move must not invalidate the layout.
     const waitForDrag = collapseOnPickup ? undefined : hasDragged;
     const layoutSizes = useDerivedValue(() => {
       const sizes = expandedSizes.value;
-      if (activeItemDropped.value || waitForDrag?.value === false) return sizes;
+      if (
+        activeItemDropped.value ||
+        waitForDrag?.value === false ||
+        context.value.pendingHandle
+      ) {
+        return sizes;
+      }
       return context.value.dropSizes ?? limitSizes(sizes, collapseSize);
     });
 
@@ -162,8 +209,11 @@ const { CollapsibleGridLayoutProvider } = createProvider(
 
     const isLayoutPending = useCallback(() => {
       'worklet';
-      return !isCollapsed() && layoutSizes.value !== expandedSizes.value;
-    }, [expandedSizes, isCollapsed, layoutSizes]);
+      return (
+        !!context.value.pendingHandle ||
+        (!isCollapsed() && layoutSizes.value !== expandedSizes.value)
+      );
+    }, [context, expandedSizes, isCollapsed, layoutSizes]);
 
     const getLayoutTiming = useCallback(() => {
       'worklet';
@@ -203,26 +253,48 @@ const { CollapsibleGridLayoutProvider } = createProvider(
     const setDragAnchor = useCallback(
       (size: Dimensions, offset: Vector) => {
         'worklet';
-        context.value.dropSizes = undefined;
+        const ctx = context.value;
+        ctx.dropSizes = undefined;
         const length = size[dimension];
-        let ratio = length ? offset[axis] / length : 0;
-        if (customHandle) {
-          ratio = activeHandleMeasurements?.value?.resizeRatio ?? 0;
-          if (!ratio) return;
+        if (!customHandle) {
+          ctx.anchor = {
+            length,
+            offset,
+            ratio: length ? offset[axis] / length : 0
+          };
+          return;
         }
 
-        context.value.anchor = { length, offset, ratio };
+        const key = activeItemKey.value;
+        if (key === null || length <= collapseSize) return;
+        if (!measureCollapsedHandle) return;
+        ctx.pendingHandle = { delta: collapseSize - length, length, offset };
+        measureCollapsedHandle({
+          dimension,
+          id: ++ctx.handleRequestId,
+          key,
+          limit: collapseSize
+        });
       },
-      [activeHandleMeasurements, axis, context, customHandle, dimension]
+      [
+        activeItemKey,
+        axis,
+        collapseSize,
+        context,
+        customHandle,
+        dimension,
+        measureCollapsedHandle
+      ]
     );
 
     const getAnchorShift = useCallback(
       (delta: number) => {
         'worklet';
         if (!delta) return 0;
-        if (!enableActiveItemSnap.value || customHandle) {
+        if (!enableActiveItemSnap.value) {
           return delta * (context.value.anchor?.ratio ?? 0);
         }
+        if (customHandle) return delta * (context.value.anchor?.snapRatio ?? 0);
         const offset = snapOffset.value;
         return typeof offset === 'number'
           ? 0
@@ -255,8 +327,9 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         activeHandleMeasurements?.value ?? size,
         activeHandleOffset?.value
       );
-      const target = customHandle ? shift(snap, touchShift) : snap;
-      const current = shift(target, getAnchorShift(delta * (progress - 1)));
+      const snapShift = getAnchorShift(delta);
+      const target = customHandle ? shift(snap, snapShift) : snap;
+      const current = shift(target, snapShift * (progress - 1));
       return { current, target, touch };
     });
 
@@ -271,6 +344,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         if (isActive) return;
 
         ctx.anchor = undefined;
+        ctx.pendingHandle = undefined;
         if (!isCollapsed() || ctx.phase === 'resetting') return;
 
         if (!dropped) {
@@ -480,6 +554,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         containerId,
         dragOffsets,
         getLayoutTiming,
+        handleRefs,
         isDragBlocked: isCollapsed,
         setDragAnchor
       }

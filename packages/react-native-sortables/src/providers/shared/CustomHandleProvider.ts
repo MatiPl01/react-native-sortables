@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback } from 'react';
 import type { View } from 'react-native';
-import type { AnimatedRef } from 'react-native-reanimated';
+import type { AnimatedRef, MeasuredDimensions } from 'react-native-reanimated';
 import { measure, runOnUI } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET, isPaper } from '../../constants';
@@ -8,11 +8,7 @@ import {
   useAnimatedDebounce,
   useMutableValue
 } from '../../integrations/reanimated';
-import type {
-  CustomHandleContextType,
-  HandleMeasurements,
-  Vector
-} from '../../types';
+import type { CustomHandleContextType, Vector } from '../../types';
 import { createProvider } from '../utils';
 import { useCommonValuesContext } from './CommonValuesProvider';
 
@@ -31,19 +27,17 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   const hidesOffScreen = isPaper();
 
   const fixedItemKeys = useMutableValue<Record<string, boolean>>({});
-  const handles = useMutableValue<
-    Record<string, { ref: AnimatedRef<View>; resizeRatio: number }>
-  >({});
-  const activeHandleMeasurements = useMutableValue<HandleMeasurements | null>(
+  const handleRefs = useMutableValue<Record<string, AnimatedRef<View>>>({});
+  const activeHandleMeasurements = useMutableValue<MeasuredDimensions | null>(
     null
   );
   const activeHandleOffset = useMutableValue<null | Vector>(null);
 
   const registerHandle = useCallback(
-    (key: string, ref: AnimatedRef<View>, fixed: boolean, resizeRatio = 0) => {
+    (key: string, handleRef: AnimatedRef<View>, fixed: boolean) => {
       runOnUI(() => {
         'worklet';
-        handles.value[key] = { ref, resizeRatio };
+        handleRefs.value[key] = handleRef;
         if (fixed) {
           fixedItemKeys.value[key] = true;
           debounce.schedule(fixedItemKeys.modify, 100);
@@ -52,7 +46,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
       const unregister = () => {
         'worklet';
-        delete handles.value[key];
+        delete handleRefs.value[key];
         if (fixed) {
           fixedItemKeys.value[key] = false;
           debounce.schedule(fixedItemKeys.modify, 100);
@@ -61,18 +55,18 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
       return runOnUI(unregister);
     },
-    [debounce, fixedItemKeys, handles]
+    [debounce, fixedItemKeys, handleRefs]
   );
 
   const updateActiveHandleMeasurements = useCallback(
     (key: string) => {
       'worklet';
-      const handle = handles.value[key];
-      if (!handle) {
+      const handleRef = handleRefs.value[key];
+      if (!handleRef) {
         return;
       }
 
-      const handleMeasurements = measure(handle.ref);
+      const handleMeasurements = measure(handleRef);
       const containerMeasurements = measure(containerRef);
       const itemPosition = itemLayoutPositions.value[key];
 
@@ -80,9 +74,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
         return;
       }
 
-      activeHandleMeasurements.value = handle.resizeRatio
-        ? { ...handleMeasurements, resizeRatio: handle.resizeRatio }
-        : handleMeasurements;
+      activeHandleMeasurements.value = handleMeasurements;
 
       const { x: itemX, y: itemY } = itemPosition;
       const { pageX: handleX, pageY: handleY } = handleMeasurements;
@@ -104,7 +96,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
       activeHandleMeasurements,
       activeHandleOffset,
       containerRef,
-      handles,
+      handleRefs,
       hidesOffScreen,
       itemLayoutPositions
     ]

@@ -31,7 +31,7 @@ export default function CollapsibleItem({
   style,
   ...props
 }: CollapsibleItemProps) {
-  const { measuring, ref } = useItemMeasurement(
+  const { measuring, probeStyle, ref } = useItemMeasurement(
     measurements,
     onLayout ? itemKey : undefined
   );
@@ -56,13 +56,13 @@ export default function CollapsibleItem({
       <Animated.View
         {...props}
         ref={ref}
-        style={[style, row, !measuring && styles.shrink]}>
+        style={[style, row, !measuring && styles.shrink, probeStyle]}>
         {children}
         {onLayout && (
           <AnimatedOnLayoutView
             pointerEvents='none'
             style={[StyleSheet.absoluteFill, measurementStyle]}
-            onLayout={onLayout}
+            onLayout={probeStyle ? undefined : onLayout}
           />
         )}
       </Animated.View>

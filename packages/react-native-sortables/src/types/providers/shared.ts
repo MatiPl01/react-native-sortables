@@ -193,17 +193,14 @@ export type LayerContextType = {
 
 // CUSTOM HANDLE
 
-export type HandleMeasurements = MeasuredDimensions & { resizeRatio?: number };
-
 export type CustomHandleContextType = {
   fixedItemKeys: SharedValue<Record<string, boolean>>;
-  activeHandleMeasurements: SharedValue<HandleMeasurements | null>;
+  activeHandleMeasurements: SharedValue<MeasuredDimensions | null>;
   activeHandleOffset: SharedValue<null | Vector>;
   registerHandle: (
     key: string,
     handleRef: AnimatedRef<View>,
-    fixed: boolean,
-    resizeRatio?: number
+    fixed: boolean
   ) => () => void;
   updateActiveHandleMeasurements: (key: string) => void;
 };

@@ -2,10 +2,16 @@ import { useCallback, useMemo } from 'react';
 import type { View } from 'react-native';
 
 import { useMeasurementsContext } from '../../shared';
+import type { HandleRefs } from '../../shared/DragLayoutContext';
+import {
+  type HandleRequest,
+  measureHandle,
+  type OnHandleMeasured
+} from '../handleMeasurement';
 
 export type CollapseMeasurements = ReturnType<typeof useCollapseMeasurements>;
 
-export default function useCollapseMeasurements() {
+export default function useCollapseMeasurements(onMeasured?: OnHandleMeasured) {
   const { handleItemMeasurement } = useMeasurementsContext();
 
   return useMemo(() => {
@@ -25,8 +31,35 @@ export default function useCollapseMeasurements() {
       }
     };
 
-    return { measureItems, views };
-  }, [handleItemMeasurement]);
+    const handleRefs: HandleRefs | undefined = onMeasured && new Map();
+    const measureCollapsedHandle = ({
+      dimension,
+      id,
+      key,
+      limit
+    }: HandleRequest) => {
+      const view = views.get(key);
+      const handle = handleRefs?.get(key)?.current;
+      if (!view || !handle) return onMeasured?.(id);
+
+      const previous = view.style[dimension];
+      let measurement;
+      try {
+        view.style[dimension] = `${limit}px`;
+        measurement = measureHandle(view, handle, dimension);
+      } finally {
+        view.style[dimension] = previous;
+      }
+      onMeasured?.(id, measurement);
+    };
+
+    return {
+      handleRefs,
+      measureCollapsedHandle: handleRefs && measureCollapsedHandle,
+      measureItems,
+      views
+    };
+  }, [handleItemMeasurement, onMeasured]);
 }
 
 export function useItemMeasurement(
@@ -42,5 +75,5 @@ export function useItemMeasurement(
     [key, views]
   );
 
-  return { measuring: false, ref };
+  return { measuring: false, probeStyle: undefined, ref };
 }

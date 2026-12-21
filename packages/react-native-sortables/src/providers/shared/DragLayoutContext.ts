@@ -1,10 +1,14 @@
-import { createContext, useContext } from 'react';
+import { createContext, type RefObject, useContext } from 'react';
+import type { View } from 'react-native';
 import type { SharedValue, WithTimingConfig } from 'react-native-reanimated';
 
 import type { Dimensions, Vector } from '../../types';
 
+export type HandleRefs = Map<string, RefObject<null | View>>;
+
 export type DragLayoutContextType = {
   containerId: number;
+  handleRefs?: HandleRefs;
   getLayoutTiming: () => undefined | WithTimingConfig;
   isDragBlocked: () => boolean;
   setDragAnchor: (size: Dimensions, offset: Vector) => void;
