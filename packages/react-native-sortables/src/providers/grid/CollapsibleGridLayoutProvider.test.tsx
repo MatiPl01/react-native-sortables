@@ -26,6 +26,7 @@ import {
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
+import * as collapseMeasurements from './hooks/useCollapseMeasurements';
 
 const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
@@ -205,6 +206,38 @@ describe('Sortable.Grid collapseSize', () => {
     mockScrollOffset.value = 0;
     jest.mocked(measure).mockReturnValue(null);
   });
+
+  it.each([false, true])(
+    'skips collapse measurements and cells in plain Grid and Flex (customHandle: %s)',
+    customHandle => {
+      mockIsFabric = true;
+      const gridMeasurements = jest.spyOn(collapseMeasurements, 'default');
+      const cellMeasurements = jest.spyOn(
+        collapseMeasurements,
+        'useItemMeasurement'
+      );
+      const content = <View testID='plain-item' />;
+      const item = customHandle ? (
+        <Sortable.Handle>{content}</Sortable.Handle>
+      ) : (
+        content
+      );
+      const { getAllByTestId } = render(
+        <GestureHandlerRootView>
+          <Sortable.Grid
+            columns={1}
+            customHandle={customHandle}
+            data={['a']}
+            renderItem={() => item}
+          />
+          <Sortable.Flex customHandle={customHandle}>{item}</Sortable.Flex>
+        </GestureHandlerRootView>
+      );
+      expect(getAllByTestId('plain-item')).toHaveLength(2);
+      expect(gridMeasurements).not.toHaveBeenCalled();
+      expect(cellMeasurements).not.toHaveBeenCalled();
+    }
+  );
 
   it('mounts the adjustment provider only with a collapse size', () => {
     const { rerender } = renderGrid({ collapseSize: undefined });
@@ -558,6 +591,11 @@ describe('Sortable.Grid collapseSize', () => {
       advance(400);
       expect(top()).toBeCloseTo(snapped + shift);
       if (!shift) expect(adjustment!.dragOffsets.value).toBeNull();
+      act(() => {
+        common.snapOffsetY.value = '25%';
+      });
+      advance(30);
+      expect(top()).toBeCloseTo(18 + origin - end - length / 4);
       act(() => {
         common.enableActiveItemSnap.value = false;
       });
