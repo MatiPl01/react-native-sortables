@@ -19,6 +19,7 @@ import type {
 } from '../../types';
 import {
   useCommonValuesContext,
+  useCustomHandleContext,
   useDragContext,
   useDragLayoutContext,
   useMeasurementsContext
@@ -37,7 +38,8 @@ jest.mock('../../constants/platform', () => ({
   get IS_ANDROID() {
     return mockIsAndroid;
   },
-  isFabric: () => mockIsFabric
+  isFabric: () => mockIsFabric,
+  isPaper: () => !mockIsFabric
 }));
 
 const mockScrollOffset = makeMutable(0);
@@ -53,6 +55,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 let common: CommonValuesContextType;
+let handles: ReturnType<typeof useCustomHandleContext>;
 let drag: DragContextType;
 let measurements: MeasurementsContextType;
 let grid: ReturnType<typeof useGridLayoutContext>;
@@ -62,6 +65,7 @@ let adjustment: ReturnType<typeof useDragLayoutContext>;
 // hand the internal shared values and drag handlers over to the test
 const useCapturingStrategy: SortStrategyFactory = () => {
   common = useCommonValuesContext();
+  handles = useCustomHandleContext();
   drag = useDragContext();
   measurements = useMeasurementsContext();
   adjustment = useDragLayoutContext(common.containerId);
@@ -486,6 +490,23 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it.each([
+    { collapseSize: undefined, fabric: true },
+    { collapseSize: COLLAPSED, fabric: false }
+  ])(
+    'keeps live handle updates for size $collapseSize on Fabric: $fabric',
+    ({ collapseSize, fabric }) => {
+      mockIsFabric = fabric;
+      renderGrid({ collapseSize, customHandle: true });
+      expect(handles?.getHandleView).toBeUndefined();
+      startDrag('a', 10);
+      jest.mocked(measure).mockClear();
+      act(() => handles!.onHandleLayout!('a'));
+      advance(20);
+      expect(measure).toHaveBeenCalled();
+    }
+  );
+
+  it.each([
     { end: 0, length: 40, origin: 0, pickup: false },
     { end: 0, length: 40, origin: 30, pickup: false },
     { end: 0, length: 40, origin: 60, pickup: false },
@@ -511,6 +532,7 @@ describe('Sortable.Grid collapseSize', () => {
         collapseOnPickup: pickup,
         customHandle: true
       });
+      expect(handles?.onHandleLayout).toBeUndefined();
       const progress = startDrag('a', origin + 10);
       const top = () => common.activeItemPosition.value!.y;
       advance(400);

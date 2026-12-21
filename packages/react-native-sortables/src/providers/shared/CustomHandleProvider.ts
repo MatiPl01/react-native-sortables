@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import type { View } from 'react-native';
 import type { AnimatedRef, MeasuredDimensions } from 'react-native-reanimated';
 import { measure, runOnUI } from 'react-native-reanimated';
@@ -14,19 +14,28 @@ import { useCommonValuesContext } from './CommonValuesProvider';
 
 type CustomHandleProviderProps = {
   children?: ReactNode;
+  measureOnLayout?: boolean;
 };
 
 const { CustomHandleProvider, useCustomHandleContext } = createProvider(
   'CustomHandle',
   { guarded: false }
-)<CustomHandleProviderProps, CustomHandleContextType>(() => {
-  const { containerRef, itemLayoutPositions } = useCommonValuesContext();
+)<CustomHandleProviderProps, CustomHandleContextType>(({
+  measureOnLayout = true
+}) => {
+  const { activeItemKey, containerRef, itemLayoutPositions } =
+    useCommonValuesContext();
   const debounce = useAnimatedDebounce();
   // Only Paper moves a hidden item outside of the viewport (see ItemCell).
   // It is read here, because isPaper can't be called on the UI thread
   const hidesOffScreen = isPaper();
 
   const fixedItemKeys = useMutableValue<Record<string, boolean>>({});
+  // Layouts that measure handles directly need the JS view as well as the UI ref.
+  const views = useMemo(
+    () => (measureOnLayout ? undefined : new Map<string, AnimatedRef<View>>()),
+    [measureOnLayout]
+  );
   const handleRefs = useMutableValue<Record<string, AnimatedRef<View>>>({});
   const activeHandleMeasurements = useMutableValue<MeasuredDimensions | null>(
     null
@@ -35,6 +44,7 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
 
   const registerHandle = useCallback(
     (key: string, handleRef: AnimatedRef<View>, fixed: boolean) => {
+      views?.set(key, handleRef);
       runOnUI(() => {
         'worklet';
         handleRefs.value[key] = handleRef;
@@ -53,9 +63,14 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
         }
       };
 
-      return runOnUI(unregister);
+      const remove = runOnUI(unregister);
+      if (!views) return remove;
+      return () => {
+        views.delete(key);
+        remove();
+      };
     },
-    [debounce, fixedItemKeys, handleRefs]
+    [debounce, fixedItemKeys, handleRefs, views]
   );
 
   const updateActiveHandleMeasurements = useCallback(
@@ -102,8 +117,22 @@ const { CustomHandleProvider, useCustomHandleContext } = createProvider(
     ]
   );
 
+  const layout = useMemo(() => {
+    if (views) {
+      return { getHandleView: (key: string) => views.get(key)?.current };
+    }
+
+    return {
+      onHandleLayout: runOnUI((key: string) => {
+        'worklet';
+        if (activeItemKey.value === key) updateActiveHandleMeasurements(key);
+      })
+    };
+  }, [activeItemKey, updateActiveHandleMeasurements, views]);
+
   return {
     value: {
+      ...layout,
       activeHandleMeasurements,
       activeHandleOffset,
       fixedItemKeys,

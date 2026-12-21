@@ -66,6 +66,7 @@ export default function SharedProvider({
   hapticsEnabled,
   layoutProviders,
   measureDebounceDelay,
+  measureHandlesOnLayout,
   onActiveItemDropped,
   onDragEnd,
   onDragMove,
@@ -76,7 +77,10 @@ export default function SharedProvider({
   scrollableRef,
   sortEnabled,
   ...rest
-}: SharedProviderProps & { layoutProviders: Array<false | JSX.Element> }) {
+}: SharedProviderProps & {
+  layoutProviders: Array<false | JSX.Element>;
+  measureHandlesOnLayout?: boolean;
+}) {
   const inMultiZone = !!useMultiZoneContext();
 
   if (__DEV__) {
@@ -115,7 +119,9 @@ export default function SharedProvider({
       />
     ),
     // Provider used for custom handle component related values
-    customHandle && <CustomHandleProvider />,
+    customHandle && (
+      <CustomHandleProvider measureOnLayout={measureHandlesOnLayout} />
+    ),
     ...layoutProviders,
     // Provider used for dragging and item swapping logic
     <DragProvider

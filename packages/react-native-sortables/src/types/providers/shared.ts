@@ -197,6 +197,8 @@ export type CustomHandleContextType = {
   fixedItemKeys: SharedValue<Record<string, boolean>>;
   activeHandleMeasurements: SharedValue<MeasuredDimensions | null>;
   activeHandleOffset: SharedValue<null | Vector>;
+  getHandleView?: (key: string) => null | undefined | View;
+  onHandleLayout?: (key: string) => void;
   registerHandle: (
     key: string,
     handleRef: AnimatedRef<View>,

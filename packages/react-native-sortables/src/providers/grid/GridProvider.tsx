@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 
+import { isPaper } from '../../constants';
 import type {
   GridCollapseSettings,
   ReorderTriggerOrigin,
@@ -50,7 +51,10 @@ export default function GridProvider({
   ];
 
   return (
-    <SharedProvider {...sharedProps} layoutProviders={layoutProviders}>
+    <SharedProvider
+      {...sharedProps}
+      layoutProviders={layoutProviders}
+      measureHandlesOnLayout={collapseSize === undefined || isPaper()}>
       {children}
     </SharedProvider>
   );

@@ -3,66 +3,61 @@ import type { View } from 'react-native';
 import { runOnJS, runOnUI } from 'react-native-reanimated';
 
 import { isFabric } from '../../../constants';
-import { useMeasurementsContext } from '../../shared';
-import type { HandleRefs } from '../../shared/DragLayoutContext';
+import { useCustomHandleContext, useMeasurementsContext } from '../../shared';
 import {
   type HandleRequest,
   measureHandle,
   type OnHandleMeasured
 } from '../handleMeasurement';
 
-type Request = 'expand' | HandleRequest | null;
+type Request = 'expand' | HandleRequest;
 export type CollapseMeasurements = ReturnType<typeof useCollapseMeasurements>;
 
-export default function useCollapseMeasurements(onMeasured?: OnHandleMeasured) {
+export default function useCollapseMeasurements(onMeasured: OnHandleMeasured) {
   const { handleItemMeasurement } = useMeasurementsContext();
+  const getHandleView = useCustomHandleContext()?.getHandleView;
 
   return useMemo(() => {
     const requests = new Map<string, (request: Request) => void>();
-    const handleRefs: HandleRefs | undefined =
-      isFabric() && onMeasured ? new Map() : undefined;
-    const finish = handleRefs && onMeasured && runOnUI(onMeasured);
-    const measure = () => requests.forEach(request => request('expand'));
+    const finish = getHandleView && runOnUI(onMeasured);
 
-    const measureItems = () => {
-      'worklet';
-      runOnJS(measure)();
+    const measureGrip = (request: HandleRequest, view: null | View) => {
+      const grip = getHandleView?.(request.key);
+      finish?.(request.id, measureHandle(view, grip, request));
     };
 
-    const requestHandle = (request: HandleRequest) => {
-      const setRequest = requests.get(request.key);
-      if (setRequest) setRequest(request);
+    function requestMeasurement(request?: HandleRequest) {
+      if (!request) return requests.forEach(start => start('expand'));
+      const start = requests.get(request.key);
+      if (start) start(request);
       else finish?.(request.id);
-    };
+    }
 
-    const measureCollapsedHandle = (request: HandleRequest) => {
+    const measureItems = (request?: HandleRequest) => {
       'worklet';
-      runOnJS(requestHandle)(request);
+      runOnJS(requestMeasurement)(request);
     };
 
     return {
-      finish,
       handleItemMeasurement,
-      handleRefs,
-      measureCollapsedHandle: handleRefs && measureCollapsedHandle,
+      measureGrip,
       measureItems: isFabric() ? measureItems : undefined,
       requests
     };
-  }, [handleItemMeasurement, onMeasured]);
+  }, [getHandleView, handleItemMeasurement, onMeasured]);
 }
 
 export function useItemMeasurement(
   {
-    finish,
     handleItemMeasurement,
-    handleRefs,
+    measureGrip,
     measureItems,
     requests
   }: CollapseMeasurements,
   key?: string
 ) {
   const ref = useRef<View>(null);
-  const [request, setRequest] = useState<Request>(null);
+  const [request, setRequest] = useState<null | Request>(null);
 
   useLayoutEffect(() => {
     if (!measureItems || key === undefined) return;
@@ -75,23 +70,14 @@ export function useItemMeasurement(
   // Restore the card before Fabric paints the measured size.
   useLayoutEffect(() => {
     if (!request) return;
-    const view = ref.current;
-    if (request === 'expand') {
-      if (view && key !== undefined) {
-        const { offsetHeight: height, offsetWidth: width } = view;
-        if (height && width) handleItemMeasurement(key, { height, width });
-      }
-    } else {
-      const handle = handleRefs?.get(request.key)?.current;
-      finish?.(
-        request.id,
-        view && handle
-          ? measureHandle(view, handle, request.dimension)
-          : undefined
-      );
+    if (request !== 'expand') {
+      measureGrip(request, ref.current);
+    } else if (ref.current && key !== undefined) {
+      const { offsetHeight: height, offsetWidth: width } = ref.current;
+      if (height && width) handleItemMeasurement(key, { height, width });
     }
     setRequest(null);
-  }, [finish, handleItemMeasurement, handleRefs, key, request]);
+  }, [measureGrip, handleItemMeasurement, key, request]);
 
   const measuring = request === 'expand';
   const probeStyle =
