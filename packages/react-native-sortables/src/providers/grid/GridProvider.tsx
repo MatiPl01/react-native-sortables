@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-key */
 import type { PropsWithChildren } from 'react';
 
 import type {
@@ -8,13 +7,13 @@ import type {
 } from '../../types';
 import type { SharedProviderProps } from '../shared';
 import { SharedProvider } from '../shared';
-import { CollapsibleItemsProvider } from './CollapsibleItemsProvider';
-import type { GridLayoutProviderProps } from './GridLayoutProvider';
+import { CollapsibleGridLayoutProvider } from './CollapsibleGridLayoutProvider';
+import type { GridLayoutSettings } from './GridLayoutProvider';
 import { GridLayoutProvider } from './GridLayoutProvider';
 
 export type GridProviderProps = PropsWithChildren<
   GridCollapseSettings &
-    GridLayoutProviderProps &
+    GridLayoutSettings &
     SharedProviderProps & {
       strategy: SortableGridStrategy;
       reorderTriggerOrigin: ReorderTriggerOrigin;
@@ -33,21 +32,17 @@ export default function GridProvider({
   strategy,
   ...sharedProps
 }: GridProviderProps) {
+  const layout = { columnGap, isVertical, numGroups, rowGap, rowHeight };
   const layoutProviders = [
-    collapseSize !== undefined && (
-      <CollapsibleItemsProvider
+    collapseSize === undefined ? (
+      <GridLayoutProvider {...layout} />
+    ) : (
+      <CollapsibleGridLayoutProvider
+        {...layout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
         collapseSize={collapseSize}
-        isVertical={isVertical}
       />
-    ),
-    <GridLayoutProvider
-      columnGap={columnGap}
-      isVertical={isVertical}
-      numGroups={numGroups}
-      rowGap={rowGap}
-      rowHeight={rowHeight}
-    />
+    )
   ];
 
   return (
