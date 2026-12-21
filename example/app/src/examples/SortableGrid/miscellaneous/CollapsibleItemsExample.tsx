@@ -1,10 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type { ViewStyle } from 'react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  LinearTransition,
-  useAnimatedRef
-} from 'react-native-reanimated';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
 
@@ -39,49 +36,17 @@ type ExampleProps = {
 };
 
 function Example({ horizontal }: ExampleProps) {
-  const [collapsed, setCollapsed] = useState(false);
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
   const dimension = horizontal ? 'width' : 'height';
 
   const renderItem = useCallback<SortableGridRenderItem<string>>(
-    ({ item }) => {
-      if (IS_WEB) {
-        return (
-          // The height/width of the outermost item container must be changed immediately
-          // to the new final value so we set it here as well and change without animation
-          <View style={[{ [dimension]: collapsed ? sizes.lg : sizes.xxxl }]}>
-            <Animated.View
-              style={[
-                styles.card,
-                {
-                  [dimension]: collapsed ? sizes.lg : sizes.xxxl,
-                  // Uses Reanimated 4 CSS transitions
-                  transitionDuration: 300
-                }
-              ]}>
-              <Text style={styles.text}>{item}</Text>
-            </Animated.View>
-          </View>
-        );
-      }
-
-      const layoutTransition = LinearTransition.delay(collapsed ? 0 : 50);
-
-      return (
-        <Animated.View
-          layout={layoutTransition}
-          style={[
-            styles.card,
-            { [dimension]: collapsed ? sizes.lg : sizes.xxxl }
-          ]}>
-          <Animated.Text layout={layoutTransition} style={styles.text}>
-            {item}
-          </Animated.Text>
-        </Animated.View>
-      );
-    },
-    [collapsed, dimension]
+    ({ item }) => (
+      <View style={[styles.card, { [dimension]: sizes.xxxl }]}>
+        <Text style={styles.text}>{item}</Text>
+      </View>
+    ),
+    [dimension]
   );
 
   const props = horizontal
@@ -114,18 +79,12 @@ function Example({ horizontal }: ExampleProps) {
         {...props}
         activeItemScale={1.05}
         autoScrollMaxVelocity={750}
+        collapseSize={sizes.lg}
         data={DATA}
         dimensionsAnimationType='worklet'
         overflow='visible'
         renderItem={renderItem}
         scrollableRef={scrollableRef}
-        autoAdjustOffsetDuringDrag
-        onActiveItemDropped={() => {
-          setCollapsed(false);
-        }}
-        onDragStart={() => {
-          setCollapsed(true);
-        }}
       />
 
       <Group style={groupStyle} withMargin={false} bordered center>
@@ -140,6 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#36877F',
     borderRadius: radius.md,
+    flexShrink: 1,
     height: sizes.xl,
     justifyContent: 'center'
   },

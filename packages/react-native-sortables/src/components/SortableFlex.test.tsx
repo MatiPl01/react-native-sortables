@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react-native';
-import type { ViewStyle } from 'react-native';
-import { View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import Sortable from '../index';
@@ -33,16 +32,20 @@ function TestFlex({ itemStyle }: { itemStyle: ViewStyle }) {
   );
 }
 
-it('applies itemStyle to every sortable item wrapper', () => {
-  const itemStyle = { width: '100%' as const };
+it('measures each styled wrapper once, including its padding and border', () => {
+  const itemStyle = { borderWidth: 2, padding: 5, width: '100%' as const };
   const view = render(<TestFlex itemStyle={itemStyle} />);
-
   const cells = view.UNSAFE_root.findAllByType(ItemCell);
   expect(cells).toHaveLength(2);
-  expect(cells.map(cell => (cell.props as ItemCellProps).baseStyle)).toEqual([
-    itemStyle,
-    itemStyle
-  ]);
+  for (const cell of cells) {
+    const measured = cell.findAll(
+      node => typeof node.type === 'string' && !!node.props.onLayout
+    );
+    expect(measured).toHaveLength(1);
+    expect(StyleSheet.flatten(measured[0]!.props.style)).toMatchObject(
+      itemStyle
+    );
+  }
 });
 
 it('does not re-render items when an equal inline itemStyle is passed', () => {
@@ -56,8 +59,6 @@ it('does not re-render items when an equal inline itemStyle is passed', () => {
 
 it('re-renders items when itemStyle changes', () => {
   const view = render(<TestFlex itemStyle={{ width: '100%' }} />);
-  mockItemCellRender.mockClear();
-
   view.rerender(<TestFlex itemStyle={{ width: '50%' }} />);
 
   const cells = view.UNSAFE_root.findAllByType(ItemCell);

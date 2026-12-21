@@ -73,13 +73,17 @@ type SortableFlexInnerProps = PropsWithDefaults<
   onDragEnd: DragEndCallback;
 };
 
-const SortableFlexInner = memo(
-  SortableFlexInnerComponent,
-  ({ itemStyle: prev, ...prevProps }, { itemStyle: next, ...nextProps }) =>
-    haveEqualPropValues(prevProps, nextProps) &&
-    (prev === next ||
-      haveEqualPropValues(StyleSheet.flatten(prev), StyleSheet.flatten(next)))
-);
+const SortableFlexInner = memo(SortableFlexInnerComponent, (prev, next) => {
+  if (prev.itemStyle === next.itemStyle) return haveEqualPropValues(prev, next);
+  const { itemStyle: prevStyle, ...prevProps } = prev;
+  const { itemStyle: nextStyle, ...nextProps } = next;
+  return (
+    haveEqualPropValues(
+      StyleSheet.flatten(prevStyle),
+      StyleSheet.flatten(nextStyle)
+    ) && haveEqualPropValues(prevProps, nextProps)
+  );
+});
 
 function SortableFlexInnerComponent({
   alignContent,

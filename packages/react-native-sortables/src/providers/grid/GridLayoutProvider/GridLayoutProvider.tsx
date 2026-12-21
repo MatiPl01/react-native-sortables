@@ -2,7 +2,7 @@ import { type PropsWithChildren, useCallback, useRef } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAnimatedReaction } from 'react-native-reanimated';
 
-import { IS_ANDROID, IS_WEB } from '../../../constants';
+import { IS_WEB } from '../../../constants';
 import { useDebugContext } from '../../../debug';
 import {
   setAnimatedTimeout,
@@ -15,7 +15,6 @@ import type {
 } from '../../../types';
 import { areValuesDifferent, reconcilePositions } from '../../../utils';
 import {
-  useAutoOffsetAdjustmentContext,
   useAutoScrollContext,
   useCommonValuesContext,
   useItemsCount,
@@ -34,26 +33,41 @@ const DEBUG_COLORS = {
   borderColor: '#825500'
 };
 
-export type GridLayoutProviderProps = PropsWithChildren<{
+export type GridLayoutSettings = {
   numGroups: number;
   isVertical: boolean;
   rowGap: SharedValue<number>;
   columnGap: SharedValue<number>;
   rowHeight?: number;
-}>;
+};
+
+type GridLayoutProviderProps = Pick<
+  GridLayoutContextType,
+  'additionalCrossOffset' | 'isLayoutPending'
+> &
+  PropsWithChildren<GridLayoutSettings> & {
+    adaptLayoutProps?: (
+      props: GridLayoutProps,
+      prevProps: GridLayoutProps | null
+    ) => GridLayoutProps;
+    layoutRequestId?: SharedValue<number>;
+  };
 
 const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   'GridLayout'
 )<GridLayoutProviderProps, GridLayoutContextType>(({
+  adaptLayoutProps,
+  additionalCrossOffset,
   columnGap,
+  isLayoutPending,
   isVertical,
+  layoutRequestId,
   numGroups,
   rowGap,
   rowHeight
 }) => {
   const {
     containerHeight,
-    containerId,
     containerWidth,
     indexToKey,
     itemHeights,
@@ -63,8 +77,6 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
     shouldAnimateLayout
   } = useCommonValuesContext();
   const { applyControlledContainerDimensions } = useMeasurementsContext();
-  const { adaptLayoutProps, layoutRequestId } =
-    useAutoOffsetAdjustmentContext(containerId) ?? {};
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
 
@@ -187,26 +199,17 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
       }
 
       const { scrollAdjustment } = adaptedProps;
-      const previous = itemLayoutPositions.value;
-      const positions = reconcilePositions(previous, layout.itemPositions);
+      itemLayoutPositions.value = reconcilePositions(
+        itemLayoutPositions.value,
+        layout.itemPositions
+      );
 
-      // Android applies the scroll before the next transform update. On iOS
-      // the new transforms are already visible when the next frame starts.
-      if (IS_ANDROID && scrollAdjustment !== undefined) {
-        scrollBy?.(scrollAdjustment, false);
-        requestAnimationFrame(() => {
-          if (itemLayoutPositions.value === previous) {
-            itemLayoutPositions.value = positions;
-          }
-        });
-      } else {
-        itemLayoutPositions.value = positions;
-        if (scrollAdjustment !== undefined) {
-          const scheduleScroll = IS_WEB
-            ? setAnimatedTimeout
-            : requestAnimationFrame;
-          scheduleScroll(() => scrollBy?.(scrollAdjustment, false));
-        }
+      if (scrollAdjustment !== undefined) {
+        // Scroll once the compensating item positions can appear on screen.
+        const scheduleScroll = IS_WEB
+          ? setAnimatedTimeout
+          : requestAnimationFrame;
+        scheduleScroll(() => scrollBy?.(scrollAdjustment, false));
       }
 
       // Update controlled container dimensions
@@ -256,7 +259,9 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
 
   return {
     value: {
+      additionalCrossOffset,
       crossGap,
+      isLayoutPending,
       isVertical,
       mainGap,
       mainGroupSize,

@@ -7,6 +7,7 @@ import Animated, {
 
 import { EMPTY_OBJECT, IS_WEB } from '../../constants';
 import { DebugOutlet } from '../../debug';
+import { usePreventScrollDuringDrag } from '../../integrations/gesture-handler';
 import type { AnimatedStyleProp } from '../../integrations/reanimated';
 import { useCommonValuesContext, useItemsContext } from '../../providers';
 import type {
@@ -52,6 +53,8 @@ export default function SortableContainer({
     shouldAnimateLayout,
     usesAbsoluteLayout
   } = useCommonValuesContext();
+
+  usePreventScrollDuringDrag(activeItemKey);
 
   const animateWorklet = dimensionsAnimationType === 'worklet';
   const animateLayout = dimensionsAnimationType === 'layout';

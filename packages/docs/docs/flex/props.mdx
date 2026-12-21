@@ -258,14 +258,14 @@ Horizontal padding of the flex container.
 
 Style applied to the view that wraps each item. Use it to give items a **percentage size**, for example `{ width: '100%' }` for rows that follow the container width without waiting for a measurement (see [Full-width items](./usage#full-width-items)).
 
-| type                   | default | required |
-| ---------------------- | ------- | -------- |
-| `StyleProp<ViewStyle>` | NO      | NO       |
+| type                   | default     | required |
+| ---------------------- | ----------- | -------- |
+| `StyleProp<ViewStyle>` | `undefined` | NO       |
 
 :::info
 Percentages are resolved against the **whole container**, including its padding. To keep a space around full-width items, put the padding on a view that wraps `Sortable.Flex` instead of using the `padding` props.
 
-The position, transform and `zIndex` of the wrapper are managed by the library and must not be set.
+The library controls the wrapper's position, transform, opacity and `zIndex`. Apply visual effects to your child view instead.
 :::
 
 ---

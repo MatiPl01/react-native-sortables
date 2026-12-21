@@ -64,24 +64,13 @@ export type SortableGridRenderItem<I> = RenderItem<I>;
  */
 export type SortableGridStrategy = 'insert' | 'swap' | SortStrategyFactory;
 
-export type AutoAdjustOffsetSettings = {
-  /** Whether to automatically adjust positions of items when their size changes during drag.
-   * @default false
+export type GridCollapseSettings = {
+  /** Maximum height (vertical grid) or width (horizontal grid) during a drag.
+   * Use flexShrink: 1 on the item's root view. Smaller items keep their size.
    */
-  autoAdjustOffsetDuringDrag: boolean;
-  /** Timeout in milliseconds to wait for layout updates after the active item is released.
-   *
-   * This timeout is needed because React's state changes happen asynchronously after the drag end
-   * callback is called. During this period, the item might no longer be marked as active when
-   * the layout update arrives, but we must still consider the previously active item as active
-   * to prevent content jumps and ensure smooth visual transitions.
-   *
-   * @default 1000
-   */
-  autoAdjustOffsetResetTimeout: number;
-  /** Padding to add when adjusting the scroll offset after the active item is released.
-   * @note This takes effect only if autoAdjustOffsetDuringDrag is true and the scrollableRef is provided.
-   * @note When null, the scrollable container will not automatically scroll to keep the released item visible with padding from the container edges.
+  collapseSize?: number;
+  /** Padding around the released item when scrolling it into view.
+   * Requires scrollableRef and collapseSize. Pass null to skip this scroll.
    * @default 25
    */
   autoAdjustOffsetScrollPadding: [number, number] | null | number;
@@ -90,7 +79,7 @@ export type AutoAdjustOffsetSettings = {
 /** Props for the SortableGrid component */
 export type SortableGridProps<I> = Simplify<
   Omit<SharedProps, 'onDragEnd'> &
-    Partial<AutoAdjustOffsetSettings> &
+    Partial<GridCollapseSettings> &
     SortableGridLayoutSettings & {
       /** Array of items to render in the grid */
       data: Array<I>;
@@ -143,6 +132,6 @@ type ExcludedFromDefaultGridProps = 'data' | 'onDragEnd' | 'renderItem';
 
 export type DefaultSortableGridProps = DefaultProps<
   Omit<SortableGridProps<unknown>, keyof DefaultSharedProps>,
-  'rowHeight' | 'rows',
+  'collapseSize' | 'rowHeight' | 'rows',
   ExcludedFromDefaultGridProps
 >;

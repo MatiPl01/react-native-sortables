@@ -1,38 +1,36 @@
-import type { PropsWithChildren } from 'react';
-import {
-  type LayoutChangeEvent,
-  Platform,
-  StyleSheet,
-  type ViewStyle
-} from 'react-native';
-import type {
-  AnimatedStyle,
-  SharedValue,
-  TransformArrayItem
-} from 'react-native-reanimated';
-import { useAnimatedStyle } from 'react-native-reanimated';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
+import type { SharedValue, TransformArrayItem } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET, IS_WEB, isPaper } from '../../../constants';
-import type {
-  AnimatedStyleProp,
-  LayoutAnimation
-} from '../../../integrations/reanimated';
+import type { AnimatedStyleProp } from '../../../integrations/reanimated';
 import { useCommonValuesContext, useItemDecoration } from '../../../providers';
-import AnimatedOnLayoutView from '../AnimatedOnLayoutView';
+import type { ItemContentProps } from '../../../types';
+import AnimatedOnLayoutView, {
+  getVisibleLayoutHandler
+} from '../AnimatedOnLayoutView';
 
 type TransformsArray = Array<TransformArrayItem>;
 
-export type ItemCellProps = PropsWithChildren<{
-  itemKey: string;
+export type ItemCellProps = ItemContentProps & {
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
   baseStyle: AnimatedStyleProp;
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
-  entering?: LayoutAnimation;
-  exiting?: LayoutAnimation;
-  onLayout?: (event: LayoutChangeEvent) => void;
-}>;
+};
+
+function renderDefaultItemContent(props: ItemContentProps) {
+  return (
+    <AnimatedOnLayoutView
+      entering={props.entering}
+      exiting={props.exiting}
+      style={[styles.inner, props.style]}
+      onLayout={props.onLayout}>
+      {props.children}
+    </AnimatedOnLayoutView>
+  );
+}
 
 export default function ItemCell({
   activationAnimationProgress,
@@ -46,10 +44,13 @@ export default function ItemCell({
   layoutStyleValue,
   onLayout
 }: ItemCellProps) {
-  const { controlledItemDimensions, overriddenCellDimensions } =
-    useCommonValuesContext();
+  const {
+    controlledItemDimensions,
+    overriddenCellDimensions,
+    renderItemContent = renderDefaultItemContent
+  } = useCommonValuesContext();
 
-  // Include wrapper padding and borders when both dimensions come from layout.
+  // Styled Flex items include wrapper padding and borders in their measured size.
   const measureWrapper =
     !!baseStyle &&
     !controlledItemDimensions.width &&
@@ -72,31 +73,30 @@ export default function ItemCell({
     ...(hidden && measureWrapper && { opacity: 0 })
   }));
 
-  let innerAnimatedStyle: AnimatedStyle<ViewStyle> | undefined;
+  let webDimensionsStyle;
   if (IS_WEB) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    innerAnimatedStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
+    webDimensionsStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
   }
 
+  const contentProps = {
+    children,
+    entering,
+    exiting,
+    itemKey,
+    onLayout: measureWrapper ? undefined : onLayout,
+    style: [
+      webDimensionsStyle,
+      hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
+    ]
+  };
+
   return (
-    <AnimatedOnLayoutView
+    <Animated.View
       style={[baseStyle, styles.decoration, animatedCellStyle]}
-      onLayout={measureWrapper ? onLayout : undefined}>
-      <AnimatedOnLayoutView
-        entering={entering}
-        exiting={exiting}
-        style={[
-          styles.inner,
-          innerAnimatedStyle,
-          hidden && {
-            left: isPaper() ? HIDDEN_X_OFFSET : undefined,
-            opacity: 0
-          }
-        ]}
-        onLayout={measureWrapper ? undefined : onLayout}>
-        {children}
-      </AnimatedOnLayoutView>
-    </AnimatedOnLayoutView>
+      onLayout={measureWrapper ? getVisibleLayoutHandler(onLayout) : undefined}>
+      {renderItemContent(contentProps)}
+    </Animated.View>
   );
 }
 
@@ -113,8 +113,5 @@ const styles = StyleSheet.create({
       shadowRadius: 5
     }
   }),
-  inner: Platform.select<ViewStyle>({
-    default: {},
-    web: { flex: 1 }
-  })
+  inner: Platform.select<ViewStyle>({ default: {}, web: { flex: 1 } })
 });
