@@ -6,8 +6,7 @@ import {
   makeMutable,
   runOnUI,
   useAnimatedReaction,
-  useDerivedValue,
-  withTiming
+  useDerivedValue
 } from 'react-native-reanimated';
 
 import {
@@ -19,7 +18,8 @@ import {
 import {
   interpolateVector,
   useAnimatedDebounce,
-  useMutableValue
+  useMutableValue,
+  withResizeTiming
 } from '../../../integrations/reanimated';
 import type { Vector } from '../../../types';
 import { areVectorsDifferent } from '../../../utils';
@@ -167,10 +167,10 @@ export default function useItemLayout(
     activeItemKey,
     activeItemPosition,
     animateLayoutOnReorderOnly,
+    getResizeDuration,
     itemCurrentPositions,
     itemLayoutPositions,
-    shouldAnimateLayout,
-    withResizeTiming = withTiming
+    shouldAnimateLayout
   } = useCommonValuesContext();
 
   const zIndex = useItemZIndex(key, activationAnimationProgress);
@@ -258,9 +258,12 @@ export default function useItemLayout(
         return;
       }
 
+      const resizeDuration = getResizeDuration?.();
       if (
         shouldAnimateLayout.value &&
-        (!animateLayoutOnReorderOnly.value || activeItemKey.value !== null)
+        (resizeDuration !== undefined ||
+          !animateLayoutOnReorderOnly.value ||
+          activeItemKey.value !== null)
       ) {
         // Skip when already at the target and it did not just change. A
         // re-order that flips the target back must re-animate even while the
@@ -273,7 +276,7 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withResizeTiming(layoutPos);
+        position.value = withResizeTiming(layoutPos, resizeDuration);
       } else {
         position.value = layoutPos;
       }

@@ -1,14 +1,16 @@
 import { memo, useSyncExternalStore } from 'react';
 import Animated, {
   LinearTransition,
-  useAnimatedStyle,
-  withTiming
+  useAnimatedStyle
 } from 'react-native-reanimated';
 
 import { EMPTY_OBJECT, IS_WEB } from '../../constants';
 import { DebugOutlet } from '../../debug';
 import { usePreventScrollDuringDrag } from '../../integrations/gesture-handler';
-import type { AnimatedStyleProp } from '../../integrations/reanimated';
+import {
+  type AnimatedStyleProp,
+  withResizeTiming
+} from '../../integrations/reanimated';
 import { useCommonValuesContext, useItemsContext } from '../../providers';
 import type {
   DimensionsAnimation,
@@ -50,9 +52,9 @@ export default function SortableContainer({
     containerRef,
     containerWidth,
     controlledContainerDimensions,
+    getResizeDuration,
     shouldAnimateLayout,
-    usesAbsoluteLayout,
-    withResizeTiming = withTiming
+    usesAbsoluteLayout
   } = useCommonValuesContext();
 
   usePreventScrollDuringDrag(activeItemKey);
@@ -67,7 +69,7 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withResizeTiming(value)
+        ? withResizeTiming(value, getResizeDuration?.())
         : value;
 
     return {

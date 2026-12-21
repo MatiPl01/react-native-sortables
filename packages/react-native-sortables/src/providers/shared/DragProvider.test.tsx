@@ -202,6 +202,13 @@ describe('DragProvider', () => {
       const layout = jest.spyOn(gridLayout, 'calculateLayout');
       const metrics = jest.spyOn(gridLayout, 'calculateGridMetrics');
       const commits = jest.fn();
+      const sort = jest.fn();
+      const useInsert = GRID_STRATEGIES.insert;
+      jest
+        .spyOn(GRID_STRATEGIES, 'insert')
+        .mockImplementation(function useTrackedInsert() {
+          return sort.mockImplementation(useInsert());
+        });
       const grid = renderGrid(
         {
           collapseAnimationDuration: duration,
@@ -220,6 +227,8 @@ describe('DragProvider', () => {
       commits.mockClear();
 
       moveTo(20);
+      expect(sort).toHaveBeenCalled();
+      sort.mockClear();
       advance(duration + 100);
       expect(itemStyle(grid, 'b')).toEqual({ width: 60 });
       expect(layout).toHaveBeenCalledTimes(1);
@@ -234,6 +243,7 @@ describe('DragProvider', () => {
         expect(updates).toBeGreaterThan(2);
       }
       expect(layout).toHaveBeenCalledTimes(2);
+      expect(sort).not.toHaveBeenCalled();
       // The insert strategy also measures the grid without the active item.
       expect(metrics).toHaveBeenCalled();
       expect(metrics.mock.calls.length).toBeLessThanOrEqual(5);
@@ -256,11 +266,9 @@ describe('DragProvider', () => {
     advance(470);
     schedule.mockClear();
     advance(300);
-    expect(
-      schedule.mock.calls.filter(([, delay]) => delay === 50)
-    ).toHaveLength(0);
+    expect(schedule).not.toHaveBeenCalledWith(expect.any(Function), 50);
     advance(500);
-    expect(schedule.mock.calls.some(([, delay]) => delay === 50)).toBe(true);
+    expect(schedule).toHaveBeenCalledWith(expect.any(Function), 50);
     expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
   });
 

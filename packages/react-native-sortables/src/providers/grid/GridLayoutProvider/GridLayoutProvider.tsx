@@ -21,7 +21,6 @@ import {
   useMeasurementsContext
 } from '../../shared';
 import { createProvider } from '../../utils';
-import { useCollapsibleItemsContext } from '../CollapsibleItemsProvider';
 import { calculateLayout, shouldUpdateContainerDimensions } from './utils';
 
 type UpdateShouldAnimateWeb = (
@@ -34,26 +33,41 @@ const DEBUG_COLORS = {
   borderColor: '#825500'
 };
 
-export type GridLayoutProviderProps = PropsWithChildren<{
+export type GridLayoutSettings = {
   numGroups: number;
   isVertical: boolean;
   rowGap: SharedValue<number>;
   columnGap: SharedValue<number>;
   rowHeight?: number;
-}>;
+};
+
+type GridLayoutProviderProps = Pick<
+  GridLayoutContextType,
+  'additionalCrossOffset' | 'isLayoutPending'
+> &
+  PropsWithChildren<GridLayoutSettings> & {
+    adaptLayoutProps?: (
+      props: GridLayoutProps,
+      prevProps: GridLayoutProps | null
+    ) => GridLayoutProps;
+    layoutRequestId?: SharedValue<number>;
+  };
 
 const { GridLayoutProvider, useGridLayoutContext } = createProvider(
   'GridLayout'
 )<GridLayoutProviderProps, GridLayoutContextType>(({
+  adaptLayoutProps,
+  additionalCrossOffset,
   columnGap,
+  isLayoutPending,
   isVertical,
+  layoutRequestId,
   numGroups,
   rowGap,
   rowHeight
 }) => {
   const {
     containerHeight,
-    containerId,
     containerWidth,
     indexToKey,
     itemHeights,
@@ -62,12 +76,6 @@ const { GridLayoutProvider, useGridLayoutContext } = createProvider(
     overriddenCellDimensions,
     shouldAnimateLayout
   } = useCommonValuesContext();
-  const {
-    adaptLayoutProps,
-    additionalCrossOffset,
-    isLayoutPending,
-    layoutRequestId
-  } = useCollapsibleItemsContext(containerId) ?? {};
   const { applyControlledContainerDimensions } = useMeasurementsContext();
   const { contentBounds, scrollBy } = useAutoScrollContext() ?? {};
   const debugContext = useDebugContext();
