@@ -254,6 +254,34 @@ Horizontal padding of the flex container.
 
 ---
 
+### itemStyle
+
+Styles every item in the list. For full-width rows, set `width='fill'` on the list and `width: '100%'` on the items. Rows follow the container during window resizing and device rotation without measuring the parent in JavaScript.
+
+| type                   | default     | required |
+| ---------------------- | ----------- | -------- |
+| `StyleProp<ViewStyle>` | `undefined` | NO       |
+
+```tsx
+<Sortable.Flex
+  flexDirection='column'
+  flexWrap='nowrap'
+  itemStyle={{ width: '100%' }}
+  width='fill'>
+  {items.map(item => (
+    <Text key={item.id}>{item.label}</Text>
+  ))}
+</Sortable.Flex>
+```
+
+Padding and borders in `itemStyle` count toward each item's size. Percentage widths use the whole list width, so apply any outer padding to a parent view.
+
+Use the list's `alignItems` and `gap` props for alignment and spacing. The sortable layout controls item positions, so avoid `alignSelf`, margins and absolute positioning in `itemStyle`.
+
+For nested values such as `shadowOffset` or `transform`, reuse the same object or array between renders to avoid re-rendering every item.
+
+---
+
 ### dimensionsAnimationType
 
 Whether the height of the flex component should be animated when the items are reordered.
