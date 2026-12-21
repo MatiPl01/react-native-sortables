@@ -69,6 +69,16 @@ export type GridCollapseSettings = {
    * Use flexShrink: 1 on the item's root view. Smaller items keep their size.
    */
   collapseSize?: number;
+  /** Duration in milliseconds for each collapse and expansion.
+   * Set to 0 for instant resizing.
+   * @default 300
+   */
+  collapseAnimationDuration: number;
+  /** Collapse on pickup, before the pointer reaches dragActivationDistance.
+   * Requires collapseSize. Drag callbacks still use dragActivationDistance.
+   * @default false
+   */
+  collapseOnPickup: boolean;
   /** Padding around the released item when scrolling it into view.
    * Requires scrollableRef and collapseSize. Pass null to skip this scroll.
    * @default 25

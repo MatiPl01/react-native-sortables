@@ -23,6 +23,8 @@ export type GridProviderProps = PropsWithChildren<
 export default function GridProvider({
   autoAdjustOffsetScrollPadding,
   children,
+  collapseAnimationDuration,
+  collapseOnPickup,
   collapseSize,
   columnGap,
   isVertical,
@@ -40,6 +42,8 @@ export default function GridProvider({
       <CollapsibleGridLayoutProvider
         {...layout}
         autoAdjustOffsetScrollPadding={autoAdjustOffsetScrollPadding}
+        collapseAnimationDuration={collapseAnimationDuration}
+        collapseOnPickup={collapseOnPickup}
         collapseSize={collapseSize}
       />
     )

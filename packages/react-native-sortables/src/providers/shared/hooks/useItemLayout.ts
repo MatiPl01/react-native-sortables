@@ -24,6 +24,7 @@ import {
 import type { Vector } from '../../../types';
 import { areVectorsDifferent } from '../../../utils';
 import { useCommonValuesContext } from '../CommonValuesProvider';
+import { useDragLayoutContext } from '../DragLayoutContext';
 import useItemZIndex from './useItemZIndex';
 
 const RELATIVE_STYLE: ViewStyle = {
@@ -92,6 +93,7 @@ function useItemLayoutPaper(
  */
 function useItemLayoutFabric(
   position: SharedValue<null | Vector>,
+  layoutPosition: SharedValue<null | Vector>,
   zIndex: SharedValue<number>
 ): SharedValue<ViewStyle> {
   const {
@@ -107,11 +109,17 @@ function useItemLayoutFabric(
     () => ({ current: position.value, dropped: activeItemDropped.value }),
     ({ current, dropped }) => {
       transformStartPosition.value ??= current;
-      if (dropped) {
-        debounce.schedule(() => {
+      if (!dropped || !current) return;
+
+      // Wait for the item to settle before switching back to layout.
+      const target = layoutPosition.value;
+      if (target && areVectorsDifferent(current, target, 1)) return;
+
+      debounce.schedule(() => {
+        if (activeItemDropped.value && position.value === current) {
           transformStartPosition.value = null;
-        }, 50);
-      }
+        }
+      }, 50);
     }
   );
 
@@ -160,13 +168,15 @@ export default function useItemLayout(
     activeItemKey,
     activeItemPosition,
     animateLayoutOnReorderOnly,
+    containerId,
     itemCurrentPositions,
     itemLayoutPositions,
     shouldAnimateLayout
   } = useCommonValuesContext();
 
+  const getLayoutTiming = useDragLayoutContext(containerId)?.getLayoutTiming;
   const zIndex = useItemZIndex(key, activationAnimationProgress);
-  const layoutPosition = useDerivedValue(
+  const layoutPosition = useDerivedValue<null | Vector>(
     () => itemLayoutPositions.value[key] ?? null
   );
 
@@ -250,9 +260,12 @@ export default function useItemLayout(
         return;
       }
 
+      const timing = getLayoutTiming?.();
       if (
         shouldAnimateLayout.value &&
-        (!animateLayoutOnReorderOnly.value || activeItemKey.value !== null)
+        (timing ||
+          !animateLayoutOnReorderOnly.value ||
+          activeItemKey.value !== null)
       ) {
         // Skip when already at the target and it did not just change. A
         // re-order that flips the target back must re-animate even while the
@@ -265,7 +278,7 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withTiming(layoutPos);
+        position.value = withTiming(layoutPos, timing);
       } else {
         position.value = layoutPos;
       }
@@ -274,7 +287,7 @@ export default function useItemLayout(
 
   return isFabric() || IS_WEB
     ? // eslint-disable-next-line react-hooks/rules-of-hooks
-      useItemLayoutFabric(position, zIndex)
+      useItemLayoutFabric(position, layoutPosition, zIndex)
     : // eslint-disable-next-line react-hooks/rules-of-hooks
       useItemLayoutPaper(position, zIndex);
 }

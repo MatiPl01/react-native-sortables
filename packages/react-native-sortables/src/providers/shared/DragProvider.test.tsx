@@ -1,10 +1,13 @@
 import { act, render } from '@testing-library/react-native';
+import { Profiler } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import type { GestureTouchEvent } from 'react-native-gesture-handler';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { makeMutable } from 'react-native-reanimated';
 
+import * as platform from '../../constants/platform';
 import Sortable from '../../index';
+import * as animatedTimeout from '../../integrations/reanimated/utils/animatedTimeout';
 import type {
   CommonValuesContextType,
   DragContextType,
@@ -14,6 +17,7 @@ import type {
 } from '../../types';
 import { FLEX_STRATEGIES } from '../flex/FlexLayoutProvider';
 import { GRID_STRATEGIES } from '../grid/GridLayoutProvider';
+import * as gridLayout from '../grid/GridLayoutProvider/utils/layout';
 import { useCommonValuesContext } from './CommonValuesProvider';
 import { useDragContext } from './DragProvider';
 import { useMeasurementsContext } from './MeasurementsProvider';
@@ -35,6 +39,7 @@ jest.mock('../../constants/platform', () => ({
 }));
 
 afterEach(() => {
+  jest.restoreAllMocks();
   mockIsWeb = false;
 });
 
@@ -58,6 +63,8 @@ const advance = (ms: number) =>
 
 type GridProps = Pick<
   SortableGridProps<string>,
+  | 'collapseAnimationDuration'
+  | 'collapseOnPickup'
   | 'collapseSize'
   | 'dragActivationDistance'
   | 'enableActiveItemSnap'
@@ -83,8 +90,17 @@ function Grid({ horizontal, ...props }: GridProps) {
   );
 }
 
-function renderGrid(props: GridProps = {}) {
-  const view = render(<Grid {...props} />);
+function renderGrid(props: GridProps = {}, onRender?: () => void) {
+  const grid = <Grid {...props} />;
+  const view = render(
+    onRender ? (
+      <Profiler id='grid' onRender={onRender}>
+        {grid}
+      </Profiler>
+    ) : (
+      grid
+    )
+  );
   act(() => {
     measurements.handleContainerMeasurement(300, 100);
     KEYS.forEach(key =>
@@ -166,6 +182,95 @@ describe('DragProvider', () => {
       expect(drag.triggerOriginPosition.value).toBe(origin);
     }
   );
+
+  it('applies the cap immediately at zero duration and restores automatic sizing', () => {
+    const grid = renderGrid({ collapseAnimationDuration: 0, collapseSize: 60 });
+    const activation = activate('a');
+    advance(400);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+    moveTo(20);
+    advance(1);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 60 });
+    act(() => drag.handleDragEnd('a', activation));
+    advance(320);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 'auto' });
+  });
+
+  it.each([0, 300, 700])(
+    'updates item positions without recalculating the grid each frame at %i ms',
+    duration => {
+      const layout = jest.spyOn(gridLayout, 'calculateLayout');
+      const metrics = jest.spyOn(gridLayout, 'calculateGridMetrics');
+      const commits = jest.fn();
+      const sort = jest.fn();
+      const useInsert = GRID_STRATEGIES.insert;
+      jest
+        .spyOn(GRID_STRATEGIES, 'insert')
+        .mockImplementation(function useTrackedInsert() {
+          return sort.mockImplementation(useInsert());
+        });
+      const grid = renderGrid(
+        {
+          collapseAnimationDuration: duration,
+          collapseSize: 60,
+          horizontal: true
+        },
+        commits
+      );
+      const activation = activate('a');
+      advance(400);
+      const position = common.itemCurrentPositions.value.b!;
+      let updates = 0;
+      position.addListener(1, () => updates++);
+      layout.mockClear();
+      metrics.mockClear();
+      commits.mockClear();
+
+      moveTo(20);
+      expect(sort).toHaveBeenCalled();
+      sort.mockClear();
+      advance(duration + 100);
+      expect(itemStyle(grid, 'b')).toEqual({ width: 60 });
+      expect(layout).toHaveBeenCalledTimes(1);
+
+      act(() => drag.handleDragEnd('a', activation));
+      advance(duration + 500);
+      position.removeListener(1);
+      expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
+      if (duration === 0) {
+        expect(updates).toBe(2);
+      } else {
+        expect(updates).toBeGreaterThan(2);
+      }
+      expect(layout).toHaveBeenCalledTimes(2);
+      expect(sort).not.toHaveBeenCalled();
+      // The insert strategy also measures the grid without the active item.
+      expect(metrics).toHaveBeenCalled();
+      expect(metrics.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(commits).not.toHaveBeenCalled();
+    }
+  );
+
+  it('only schedules position cleanup near the end of expansion', () => {
+    jest.spyOn(platform, 'isFabric').mockReturnValue(true);
+    const schedule = jest.spyOn(animatedTimeout, 'setAnimatedTimeout');
+    const grid = renderGrid({
+      collapseAnimationDuration: 700,
+      collapseSize: 60,
+      horizontal: true
+    });
+    const activation = activate('a');
+    moveTo(20);
+    advance(800);
+    act(() => drag.handleDragEnd('a', activation));
+    advance(470);
+    schedule.mockClear();
+    advance(300);
+    expect(schedule).not.toHaveBeenCalledWith(expect.any(Function), 50);
+    advance(500);
+    expect(schedule).toHaveBeenCalledWith(expect.any(Function), 50);
+    expect(itemStyle(grid, 'b')).toEqual({ width: 'auto' });
+  });
 
   it('keeps the sort target fixed while pickup and resize overlap', () => {
     const grid = renderGrid({ collapseSize: 40 });
@@ -354,6 +459,61 @@ describe('DragProvider', () => {
     expect(drag.triggerOriginPosition.value?.x).toBe(55);
   });
 
+  it('collapses on pickup without starting a drag or reordering on release', () => {
+    const callback = jest.fn();
+    const grid = renderGrid({
+      collapseOnPickup: true,
+      collapseSize: 40,
+      onActiveItemDropped: callback,
+      onDragEnd: callback,
+      onDragMove: callback,
+      onDragStart: callback,
+      onOrderChange: callback
+    });
+    const activation = makeMutable(0);
+    act(() => drag.handleTouchStart(touchEvent, 'b', activation, noop, noop));
+    advance(100);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    advance(500);
+    expect(itemStyle(grid, 'a')).toEqual({ height: 40 });
+    expect(itemStyle(grid, 'b')).toEqual({ height: 40 });
+    moveTo(14);
+    expect(drag.triggerOriginPosition.value).toBeNull();
+    act(() => drag.handleDragEnd('b', activation));
+    advance(900);
+    expect(callback).not.toHaveBeenCalled();
+    expect(common.indexToKey.value).toEqual(KEYS);
+    expect(itemStyle(grid, 'b')).toEqual({ height: 'auto' });
+    activate('a');
+    expect(common.activeItemKey.value).toBe('a');
+  });
+
+  it.each([0, 300])(
+    'keeps the collapsed layout when movement starts after pickup at %i ms',
+    duration => {
+      const onDragStart = jest.fn();
+      const grid = renderGrid({
+        collapseAnimationDuration: duration,
+        collapseOnPickup: true,
+        collapseSize: 40,
+        horizontal: true,
+        onDragStart
+      });
+      const activation = activate('a');
+      advance(400);
+      const widths = common.itemWidths.value;
+      expect(itemStyle(grid, 'a')).toEqual({ width: 40 });
+      expect(onDragStart).not.toHaveBeenCalled();
+      moveTo(16);
+      advance(50);
+      expect(onDragStart).toHaveBeenCalledTimes(1);
+      expect(common.itemWidths.value).toBe(widths);
+      act(() => drag.handleDragEnd('a', activation));
+      advance(900);
+      expect(itemStyle(grid, 'a')).toEqual({ width: 'auto' });
+    }
+  );
+
   it('ignores a stationary hold and finger jitter', () => {
     const callback = jest.fn();
     renderGrid({
@@ -406,8 +566,8 @@ describe('DragProvider', () => {
 
   it.each(['native', 'web'])(
     'reports the final %s order even if the reverse lookup is one frame behind',
-    platform => {
-      mockIsWeb = platform === 'web';
+    platformName => {
+      mockIsWeb = platformName === 'web';
       const onDragEnd = jest.fn();
       renderGrid({ dragActivationDistance: 1, onDragEnd });
       const progress = activate('b');
