@@ -5,7 +5,6 @@ import type {
   TouchData
 } from 'react-native-gesture-handler';
 import type {
-  AnimatableValue,
   AnimatedRef,
   MeasuredDimensions,
   SharedValue
@@ -114,7 +113,6 @@ export type CommonValuesContextType =
       containerRef: AnimatedRef<View>;
       sortEnabled: SharedValue<boolean>;
       usesAbsoluteLayout: SharedValue<boolean>;
-      withResizeTiming?: <T extends AnimatableValue>(target: T) => T;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
       customHandle: boolean;

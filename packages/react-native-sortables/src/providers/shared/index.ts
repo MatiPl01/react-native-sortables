@@ -4,7 +4,7 @@ export {
   useCommonValuesContext
 } from './CommonValuesProvider';
 export { useCustomHandleContext } from './CustomHandleProvider';
-export { useDragOffsetContext } from './DragOffsetContext';
+export { useDragLayoutContext } from './DragLayoutContext';
 export { useDragContext } from './DragProvider';
 export * from './hooks';
 export { ItemContextProvider, useItemContext } from './ItemContextProvider';

@@ -1,19 +1,19 @@
 import { type PropsWithChildren, useCallback, useMemo } from 'react';
 import {
-  type AnimatableValue,
   clamp,
   measure,
-  type SharedValue,
   useAnimatedReaction,
-  useDerivedValue,
-  withTiming
+  useDerivedValue
 } from 'react-native-reanimated';
 
 import CollapsibleItem from '../../components/grid/CollapsibleItem';
+import { IS_WEB } from '../../constants';
 import {
   clearAnimatedTimeout,
   setAnimatedTimeout,
-  useMutableValue
+  useAnimatableValue,
+  useMutableValue,
+  withResizeTiming
 } from '../../integrations/reanimated';
 import type {
   CommonValuesContextType,
@@ -23,7 +23,6 @@ import type {
   ItemSizes,
   Vector
 } from '../../types';
-import { GridLayoutPhase } from '../../types';
 import {
   calculateSnapOffset,
   error,
@@ -38,11 +37,14 @@ import {
   useCommonValuesContext
 } from '../shared';
 import {
-  DragOffsetContext,
-  type DragOffsetContextType,
-  useDragOffsetContext
-} from '../shared/DragOffsetContext';
+  DragLayoutContext,
+  type DragLayoutContextType
+} from '../shared/DragLayoutContext';
 import { createProvider } from '../utils';
+import {
+  GridLayoutProvider,
+  type GridLayoutSettings
+} from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 import useCollapseMeasurements from './hooks/useCollapseMeasurements';
 
@@ -63,50 +65,46 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
   return capped ?? sizes;
 }
 
+enum LayoutPhase {
+  NORMAL,
+  RESIZING,
+  RESETTING
+}
+
 type StateContextType = {
-  phase: GridLayoutPhase;
+  phase: LayoutPhase;
   dropSizes?: ItemSizes;
   anchor?: { length: number; offset: Vector; ratio: number };
   resetTimeoutId: number;
   droppedItem: null | { offset: number; size: number };
 };
 
-type CollapsibleItemsProviderProps = PropsWithChildren<
-  Required<GridCollapseSettings> & { isVertical: boolean }
+type CollapsibleGridLayoutProviderProps = PropsWithChildren<
+  GridLayoutSettings & Required<GridCollapseSettings>
 >;
 
-type CollapsibleItemsContextType = DragOffsetContextType & {
-  adaptLayoutProps?: (
-    props: GridLayoutProps,
-    prevProps: GridLayoutProps | null
-  ) => GridLayoutProps;
-  additionalCrossOffset?: SharedValue<null | number>;
-  isLayoutPending?: () => boolean;
-  layoutRequestId?: SharedValue<number>;
-};
-
-export function useCollapsibleItemsContext(
-  containerId: number
-): CollapsibleItemsContextType | null {
-  return useDragOffsetContext(containerId);
-}
-
-const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
-  guarded: false
-})<CollapsibleItemsProviderProps, CollapsibleItemsContextType>(
+const { CollapsibleGridLayoutProvider } = createProvider(
+  'CollapsibleGridLayout',
+  {
+    guarded: false
+  }
+)<CollapsibleGridLayoutProviderProps, DragLayoutContextType>(
   ({
     autoAdjustOffsetScrollPadding: padding,
     children,
-    collapseAnimationDuration: duration,
+    collapseAnimationDuration,
     collapseOnPickup,
     collapseSize,
-    isVertical: vertical
+    ...layout
   }) => {
     if (!Number.isFinite(collapseSize) || collapseSize <= 0) {
       throw error('collapseSize must be a positive number');
     }
 
-    if (!Number.isFinite(duration) || duration < 0) {
+    if (
+      !Number.isFinite(collapseAnimationDuration) ||
+      collapseAnimationDuration < 0
+    ) {
       throw error('collapseAnimationDuration must be a non-negative number');
     }
 
@@ -129,6 +127,8 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     const { scrollableRef, scrollBy, scrollOffset } =
       useAutoScrollContext() ?? {};
 
+    const resizeProgress = useMutableValue(0);
+    const duration = useAnimatableValue(collapseAnimationDuration);
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
 
@@ -139,17 +139,18 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
 
     const context = useMutableValue<StateContextType>({
       droppedItem: null,
-      phase: GridLayoutPhase.NORMAL,
+      phase: LayoutPhase.NORMAL,
       resetTimeoutId: -1
     });
 
+    const vertical = layout.isVertical;
     const dimension = vertical ? 'height' : 'width';
     const axis = vertical ? 'y' : 'x';
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
     const sizeKey = vertical ? 'itemHeights' : 'itemWidths';
     const expandedSizes = common[sizeKey];
-    const { getItemRef, measureItems, wrapContent } =
-      useCollapseMeasurements(dimension);
+    const measurements = useCollapseMeasurements(dimension);
+    const { measureItems } = measurements;
 
     // With pickup enabled, the first move must not invalidate the layout.
     const waitForDrag = collapseOnPickup ? undefined : hasDragged;
@@ -158,14 +159,6 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       if (activeItemDropped.value || waitForDrag?.value === false) return sizes;
       return context.value.dropSizes ?? limitSizes(sizes, collapseSize);
     });
-
-    const resize = useCallback(
-      <T extends AnimatableValue>(target: T) => {
-        'worklet';
-        return duration === 0 ? target : withTiming(target, { duration });
-      },
-      [duration]
-    );
 
     const isLayoutPending = useCallback(() => {
       'worklet';
@@ -181,8 +174,28 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       return additionalCrossOffset.value !== null;
     }, [additionalCrossOffset]);
 
-    const resizeProgress = useDerivedValue<number>(() =>
-      resize(additionalCrossOffset.value === null ? 0 : 1)
+    const getResizeDuration = useCallback(() => {
+      'worklet';
+      return context.value.phase === LayoutPhase.RESIZING
+        ? duration.value
+        : undefined;
+    }, [context, duration]);
+
+    const startResize = useCallback(
+      (target: 0 | 1) => {
+        'worklet';
+        context.value.phase = LayoutPhase.RESIZING;
+        const milliseconds = duration.value;
+        // On native, instant sizes need one more frame to land with the new positions.
+        const schedule =
+          !IS_WEB && milliseconds === 0
+            ? setAnimatedTimeout
+            : requestAnimationFrame;
+        schedule(() => {
+          resizeProgress.value = withResizeTiming(target, milliseconds);
+        });
+      },
+      [context, duration, resizeProgress]
     );
 
     const collapsedSizes = useDerivedValue(() =>
@@ -252,9 +265,9 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       'worklet';
       const ctx = context.value;
       clearAnimatedTimeout(ctx.resetTimeoutId);
-      ctx.phase = GridLayoutPhase.RESIZING;
+      startResize(0);
       additionalCrossOffset.value = null;
-    }, [additionalCrossOffset, context]);
+    }, [additionalCrossOffset, context, startResize]);
 
     useAnimatedReaction(
       () => ({
@@ -268,7 +281,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
         ctx.anchor = undefined;
         if (
           additionalCrossOffset.value === null ||
-          ctx.phase === GridLayoutPhase.RESETTING
+          ctx.phase === LayoutPhase.RESETTING
         ) {
           return;
         }
@@ -290,7 +303,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
 
         // If all items now fit, no size change will trigger a layout reset.
         ctx.resetTimeoutId = setAnimatedTimeout(() => {
-          if (ctx.phase === GridLayoutPhase.RESETTING) return;
+          if (ctx.phase === LayoutPhase.RESETTING) return;
           resetOffset();
           layoutRequestId.value++;
         });
@@ -331,17 +344,16 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       ): GridLayoutProps => {
         'worklet';
         const ctx = context.value;
-        if (ctx.phase === GridLayoutPhase.RESIZING) {
-          ctx.phase = GridLayoutPhase.NORMAL;
-        }
+        // The next layout may be a reorder while the cards are still resizing.
+        if (ctx.phase === LayoutPhase.RESIZING) ctx.phase = LayoutPhase.NORMAL;
 
         const offset = additionalCrossOffset.value;
         const released = activeItemKey.value === null;
         if (released && offset === null) return props;
-        if (!collapseOnPickup && !hasDragged.value) return props;
+        if (waitForDrag?.value === false) return props;
 
         const itemKey = activeItemKey.value ?? prevActiveItemKey.value;
-        if (ctx.phase === GridLayoutPhase.RESETTING || itemKey === null) {
+        if (ctx.phase === LayoutPhase.RESETTING || itemKey === null) {
           // Wait for the scroll adjustment before checking the visible bounds.
           if (ctx.droppedItem) setAnimatedTimeout(keepDroppedItemInView);
           resetOffset();
@@ -392,7 +404,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
           if (scrollPadding && itemCrossSize !== null) {
             ctx.droppedItem = { offset: itemCrossOffset, size: itemCrossSize };
           }
-          ctx.phase = GridLayoutPhase.RESETTING;
+          ctx.phase = LayoutPhase.RESETTING;
           return {
             ...props,
             gaps: prevProps?.gaps ?? gaps,
@@ -421,7 +433,7 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
           oldOffset - itemCrossOffset + anchorShift
         );
 
-        if (offset === null) ctx.phase = GridLayoutPhase.RESIZING;
+        if (offset === null) startResize(1);
         additionalCrossOffset.value = startCrossOffset;
 
         return { ...props, startCrossOffset };
@@ -432,19 +444,20 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
         activeItemKey,
         additionalCrossOffset,
         axis,
-        collapseOnPickup,
+        context,
         dimension,
+        getAnchorShift,
         keepDroppedItemInView,
         resetOffset,
-        getAnchorShift,
+        startResize,
         hasDragged,
         itemLayoutPositions,
         prevActiveItemKey,
         scrollPadding,
         scrollOffset,
         sizeKey,
-        context,
-        scrollableRef
+        scrollableRef,
+        waitForDrag
       ]
     );
 
@@ -457,51 +470,47 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
             collapsedSizes={collapsedSizes}
             dimension={dimension}
             expandedSizes={expandedSizes}
-            getItemRef={getItemRef}
-            progress={resizeProgress}>
-            {props.onLayout && wrapContent
-              ? wrapContent(props.itemKey, props.children)
-              : props.children}
-          </CollapsibleItem>
+            measurements={measurements}
+            progress={resizeProgress}
+          />
         ),
-        [sizeKey]: layoutSizes,
-        withResizeTiming(target) {
-          'worklet';
-          return context.value.phase === GridLayoutPhase.RESIZING
-            ? resize(target)
-            : withTiming(target);
-        }
+        [sizeKey]: layoutSizes
       }),
       [
-        common,
-        context,
-        dimension,
-        getItemRef,
-        layoutSizes,
-        resizeProgress,
-        resize,
-        expandedSizes,
         collapsedSizes,
-        wrapContent,
+        common,
+        dimension,
+        expandedSizes,
+        layoutSizes,
+        measurements,
+        resizeProgress,
         sizeKey
       ]
     );
 
     return {
-      children: <CommonValues value={itemValues}>{children}</CommonValues>,
+      children: (
+        <CommonValues value={itemValues}>
+          <GridLayoutProvider
+            {...layout}
+            adaptLayoutProps={adaptLayoutProps}
+            additionalCrossOffset={additionalCrossOffset}
+            isLayoutPending={isLayoutPending}
+            layoutRequestId={layoutRequestId}>
+            {children}
+          </GridLayoutProvider>
+        </CommonValues>
+      ),
       value: {
-        adaptLayoutProps,
-        additionalCrossOffset,
         containerId,
         dragOffsets,
+        getResizeDuration,
         isDragBlocked,
-        isLayoutPending,
-        layoutRequestId,
         setDragAnchor
       }
     };
   },
-  DragOffsetContext
+  DragLayoutContext
 );
 
-export { CollapsibleItemsProvider };
+export { CollapsibleGridLayoutProvider };
