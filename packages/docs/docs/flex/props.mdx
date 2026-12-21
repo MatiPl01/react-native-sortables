@@ -256,7 +256,7 @@ Horizontal padding of the flex container.
 
 ### itemStyle
 
-Style applied to the view around each item. Use a percentage width to keep rows aligned with the list when the window resizes or the device rotates.
+Styles every item in the list. For full-width rows, set `width='fill'` on the list and `width: '100%'` on the items. Rows follow the container during window resizing and device rotation without measuring the parent in JavaScript.
 
 | type                   | default     | required |
 | ---------------------- | ----------- | -------- |
@@ -274,8 +274,7 @@ Style applied to the view around each item. Use a percentage width to keep rows 
 </Sortable.Flex>
 ```
 
-- **Spacing** — Percentages include the container's padding. For inset rows, put the padding on a parent view around `Sortable.Flex`.
-- **Appearance** — Apply opacity and transforms to the child so they don't interfere with drag animations.
+Use `gap` for space between items. Padding and borders in `itemStyle` count toward each item's size. Percentage widths use the whole list width, so apply any outer padding to a parent view.
 
 ---
 

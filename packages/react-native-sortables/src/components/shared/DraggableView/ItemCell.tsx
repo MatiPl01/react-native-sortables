@@ -13,10 +13,24 @@ type TransformsArray = Array<TransformArrayItem>;
 export type ItemCellProps = ItemContentProps & {
   isActive: SharedValue<boolean>;
   activationAnimationProgress: SharedValue<number>;
-  baseStyle: AnimatedStyleProp;
+  baseStyle?: { cell: AnimatedStyleProp; content?: AnimatedStyleProp };
   layoutStyleValue: SharedValue<ViewStyle>;
   hidden?: boolean;
 };
+
+function renderDefaultItemContent(props: ItemContentProps) {
+  return (
+    <Animated.View style={props.cellStyle}>
+      <AnimatedOnLayoutView
+        entering={props.entering}
+        exiting={props.exiting}
+        style={[styles.inner, props.style]}
+        onLayout={props.onLayout}>
+        {props.children}
+      </AnimatedOnLayoutView>
+    </Animated.View>
+  );
+}
 
 export default function ItemCell({
   activationAnimationProgress,
@@ -31,15 +45,9 @@ export default function ItemCell({
   onLayout
 }: ItemCellProps) {
   const {
-    controlledItemDimensions,
     overriddenCellDimensions,
-    renderItemContent
+    renderItemContent = renderDefaultItemContent
   } = useCommonValuesContext();
-
-  const measureCell =
-    !!baseStyle &&
-    !controlledItemDimensions.width &&
-    !controlledItemDimensions.height;
 
   const decorationStyleValue = useItemDecoration(
     itemKey,
@@ -54,8 +62,7 @@ export default function ItemCell({
       ...((layoutStyleValue.value.transform ?? []) as TransformsArray),
       ...((decorationStyleValue.value.transform ?? []) as TransformsArray)
     ],
-    ...(!IS_WEB && overriddenCellDimensions.value),
-    ...(hidden && measureCell && { opacity: 0 })
+    ...(!IS_WEB && overriddenCellDimensions.value)
   }));
 
   let webDimensionsStyle;
@@ -64,40 +71,19 @@ export default function ItemCell({
     webDimensionsStyle = useAnimatedStyle(() => overriddenCellDimensions.value);
   }
 
-  const cellStyle = [baseStyle, styles.decoration, animatedCellStyle];
-  const style = [
-    webDimensionsStyle,
-    hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
-  ];
-
-  if (renderItemContent) {
-    return renderItemContent({
-      cellStyle,
-      children,
-      entering,
-      exiting,
-      itemKey,
-      onLayout,
-      style
-    });
-  }
-
-  const onCellLayout = measureCell ? onLayout : undefined;
-  const onContentLayout = measureCell ? undefined : onLayout;
-  const Cell = onCellLayout ? AnimatedOnLayoutView : Animated.View;
-  const Content = onContentLayout ? AnimatedOnLayoutView : Animated.View;
-
-  return (
-    <Cell style={cellStyle} onLayout={onCellLayout}>
-      <Content
-        entering={entering}
-        exiting={exiting}
-        style={[styles.inner, style]}
-        onLayout={onContentLayout}>
-        {children}
-      </Content>
-    </Cell>
-  );
+  return renderItemContent({
+    cellStyle: [baseStyle?.cell, styles.decoration, animatedCellStyle],
+    children,
+    entering,
+    exiting,
+    itemKey,
+    onLayout,
+    style: [
+      baseStyle?.content,
+      webDimensionsStyle,
+      hidden && { left: isPaper() ? HIDDEN_X_OFFSET : undefined, opacity: 0 }
+    ]
+  });
 }
 
 const styles = StyleSheet.create({
