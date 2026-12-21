@@ -2,6 +2,7 @@ import { type PropsWithChildren, useCallback, useMemo } from 'react';
 import {
   clamp,
   measure,
+  type SharedValue,
   useAnimatedReaction,
   useDerivedValue,
   withTiming
@@ -36,13 +37,10 @@ import {
 } from '../shared';
 import {
   DragOffsetContext,
-  type DragOffsetContextType
+  type DragOffsetContextType,
+  useDragOffsetContext
 } from '../shared/DragOffsetContext';
 import { createProvider } from '../utils';
-import {
-  GridLayoutProvider,
-  type GridLayoutSettings
-} from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 
 const CommonValues = getContextProvider(CommonValuesContext);
@@ -70,17 +68,33 @@ type StateContextType = {
 };
 
 type CollapsibleItemsProviderProps = PropsWithChildren<
-  Required<GridCollapseSettings> & { layout: GridLayoutSettings }
+  Required<GridCollapseSettings> & { isVertical: boolean }
 >;
+
+type CollapsibleItemsContextType = DragOffsetContextType & {
+  adaptLayoutProps?: (
+    props: GridLayoutProps,
+    prevProps: GridLayoutProps | null
+  ) => GridLayoutProps;
+  additionalCrossOffset?: SharedValue<null | number>;
+  isLayoutPending?: () => boolean;
+  layoutRequestId?: SharedValue<number>;
+};
+
+export function useCollapsibleItemsContext(
+  containerId: number
+): CollapsibleItemsContextType | null {
+  return useDragOffsetContext(containerId);
+}
 
 const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
   guarded: false
-})<CollapsibleItemsProviderProps, DragOffsetContextType>(
+})<CollapsibleItemsProviderProps, CollapsibleItemsContextType>(
   ({
     autoAdjustOffsetScrollPadding: padding,
     children,
     collapseSize,
-    layout
+    isVertical: vertical
   }) => {
     if (!Number.isFinite(collapseSize) || collapseSize <= 0) {
       throw error('collapseSize must be a positive number');
@@ -118,7 +132,6 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
       resetting: false
     });
 
-    const vertical = layout.isVertical;
     const dimension = vertical ? 'height' : 'width';
     const axis = vertical ? 'y' : 'x';
     const snapOffset = vertical ? snapOffsetY : snapOffsetX;
@@ -412,19 +425,17 @@ const { CollapsibleItemsProvider } = createProvider('CollapsibleItems', {
     );
 
     return {
-      children: (
-        <CommonValues value={itemValues}>
-          <GridLayoutProvider
-            {...layout}
-            adaptLayoutProps={adaptLayoutProps}
-            additionalCrossOffset={additionalCrossOffset}
-            isLayoutPending={isLayoutPending}
-            layoutRequestId={layoutRequestId}>
-            {children}
-          </GridLayoutProvider>
-        </CommonValues>
-      ),
-      value: { containerId, dragOffsets, isDragBlocked, setDragAnchor }
+      children: <CommonValues value={itemValues}>{children}</CommonValues>,
+      value: {
+        adaptLayoutProps,
+        additionalCrossOffset,
+        containerId,
+        dragOffsets,
+        isDragBlocked,
+        isLayoutPending,
+        layoutRequestId,
+        setDragAnchor
+      }
     };
   },
   DragOffsetContext

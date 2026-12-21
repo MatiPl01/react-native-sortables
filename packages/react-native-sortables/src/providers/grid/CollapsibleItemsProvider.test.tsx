@@ -195,6 +195,21 @@ describe('Sortable.Grid collapseSize', () => {
     expect(adjustment).toBeNull();
   });
 
+  it('keeps item values stable when only scroll padding changes', () => {
+    const { rerender } = renderGrid({ scrollable: true });
+    const itemValues = common;
+
+    rerender(
+      <Grid
+        autoAdjustOffsetScrollPadding={[12, 24]}
+        collapseSize={COLLAPSED}
+        scrollable
+      />
+    );
+
+    expect(common).toBe(itemValues);
+  });
+
   it('reuses the settled offsets as the pointer moves', () => {
     renderGrid();
     startDrag('a', 10);
@@ -252,6 +267,8 @@ describe('Sortable.Grid collapseSize', () => {
       </GestureHandlerRootView>
     );
     expect(adjustment).toBeNull();
+    expect(grid.additionalCrossOffset).toBeUndefined();
+    expect(grid.isLayoutPending).toBeUndefined();
   });
 
   it('leaves normal layout changes alone before the first movement', () => {
