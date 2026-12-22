@@ -51,12 +51,10 @@ export type SharedProviderProps = PropsWithChildren<
 >;
 
 export default function SharedProvider({
-  animateScrollTo,
   autoScrollActivationOffset,
   autoScrollDirection,
   autoScrollEnabled,
   autoScrollExtrapolation,
-  autoScrollInterval,
   autoScrollMaxOverscroll,
   autoScrollMaxVelocity,
   bringToFrontWhenActive,
@@ -103,12 +101,10 @@ export default function SharedProvider({
     // edge of the container
     scrollableRef && (
       <AutoScrollProvider
-        animateScrollTo={animateScrollTo}
         autoScrollActivationOffset={autoScrollActivationOffset}
         autoScrollDirection={autoScrollDirection}
         autoScrollEnabled={autoScrollEnabled}
         autoScrollExtrapolation={autoScrollExtrapolation}
-        autoScrollInterval={autoScrollInterval}
         autoScrollMaxOverscroll={autoScrollMaxOverscroll}
         autoScrollMaxVelocity={autoScrollMaxVelocity}
         scrollableRef={scrollableRef}

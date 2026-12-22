@@ -134,19 +134,6 @@ export type AutoScrollSettings = {
    * @default 1000
    */
   autoScrollMaxVelocity: [number, number] | number;
-  /** Interval between scrollTo calls in milliseconds.
-   *
-   * @default 0
-   */
-  autoScrollInterval: number;
-  /** Whether to animate scrollTo calls.
-   *
-   * The main purpose of this prop is to ensure that scroll position changes
-   * are animated when the autoScrollInterval is set to a large value.
-   *
-   * @default false
-   */
-  animateScrollTo: boolean;
 };
 
 export type DropIndicatorSettings = {
