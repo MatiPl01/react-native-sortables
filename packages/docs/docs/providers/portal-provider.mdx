@@ -59,21 +59,25 @@ This approach ensures a smooth transition between the item rendered within the s
 
 ## Remarks
 
-### Active Item Copy
+### Keeping item state during a drag
 
-The portal renders the active item on a different layer, within a different parent component than the item is normally rendered in. As a result, the copy of the active item is mounted (not re-rendered) while the old component within the sortable container is still rendered but invisible.
+The portal mounts a copy of the active item. The original stays hidden to keep handling the gesture. Each copy has its own React state and native views, so an uncontrolled text input can appear empty during a drag.
 
-This means there are 2 instances of the active item component rendered at the same time until it is dropped.
+Use `useItemState` for temporary UI state that should follow the item, such as a draft or a favorite flag.
 
-### Component State
+```tsx
+import { TextInput } from 'react-native';
+import { useItemState } from 'react-native-sortables';
 
-Since the teleported component is a separate instance from the original one, any local state (like `useState` or fetched data) will not be shared between the two instances.
+function DraftInput() {
+  const [text, setText] = useItemState('draft', '');
+  return <TextInput value={text} onChangeText={setText} />;
+}
+```
 
-For components that need to maintain state during dragging, consider using:
-
-- Context providers to share state
-- External store or state management library
-- Lifting state up to a parent component (but it may lead to performance issues if not implemented correctly)
+- Give each field a stable name, unique within the item. Values follow the item's key when reordered and reset when it leaves the list.
+- During a drag, only the portal copy receives edits. The original catches up when it becomes visible.
+- Keep changes that affect the item's size in the list data so the hidden item can still be measured. Use the same approach for values you need to save.
 
 ### Layout Animations
 

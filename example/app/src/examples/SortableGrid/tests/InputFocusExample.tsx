@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -8,7 +7,7 @@ import {
 } from 'react-native';
 import { TextInput } from 'react-native-gesture-handler';
 import type { SortableGridRenderItem } from 'react-native-sortables';
-import Sortable from 'react-native-sortables';
+import Sortable, { useItemState } from 'react-native-sortables';
 
 import { ScrollScreen } from '@/components';
 import { IS_IOS } from '@/constants';
@@ -19,24 +18,29 @@ const DATA = Array.from({ length: 20 }, (_, index) => ({
   name: `Exercise ${index + 1}`
 }));
 
-export default function InputFocusExample() {
-  const renderExerciseItem = useCallback<
-    SortableGridRenderItem<(typeof DATA)[0]>
-  >(
-    ({ item }) => (
-      <View style={styles.card}>
-        <Text style={styles.label}>{item.name}</Text>
-        <TextInput
-          keyboardType='numeric'
-          placeholder={`Enter value for ${item.name}`}
-          placeholderTextColor={colors.foreground3}
-          style={styles.input}
-        />
-      </View>
-    ),
-    []
-  );
+function ExerciseInput({ name }: { name: string }) {
+  const [value, setValue] = useItemState('value', '');
 
+  return (
+    <View style={styles.card}>
+      <Text style={styles.label}>{name}</Text>
+      <TextInput
+        keyboardType='numeric'
+        placeholder={`Enter value for ${name}`}
+        placeholderTextColor={colors.foreground3}
+        style={styles.input}
+        value={value}
+        onChangeText={setValue}
+      />
+    </View>
+  );
+}
+
+const renderExerciseItem: SortableGridRenderItem<(typeof DATA)[number]> = ({
+  item
+}) => <ExerciseInput name={item.name} />;
+
+export default function InputFocusExample() {
   return (
     <KeyboardAvoidingView
       behavior={IS_IOS ? 'height' : 'padding'}

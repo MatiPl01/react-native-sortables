@@ -1,9 +1,9 @@
 import type { PropsWithChildren, RefObject } from 'react';
-import { useMemo, useReducer, useRef, useState } from 'react';
+import { useMemo, useReducer, useRef } from 'react';
 import { Text, TurboModuleRegistry, View } from 'react-native';
 import type { ManualGesture } from 'react-native-gesture-handler';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Sortable, { useItemContext } from 'react-native-sortables';
+import Sortable, { useItemContext, useItemState } from 'react-native-sortables';
 import * as Menu from 'zeego/context-menu';
 
 import { FlexCell, GridCard, ScrollScreen, Section } from '@/components';
@@ -93,7 +93,7 @@ type FruitMenuProps = {
 };
 
 function FruitMenu({ dismissRef, flex, label }: FruitMenuProps) {
-  const [favorite, setFavorite] = useState(false);
+  const [favorite, setFavorite] = useItemState('favorite', false);
   const title = `${favorite ? '★' : '☆'} ${label}`;
 
   return (

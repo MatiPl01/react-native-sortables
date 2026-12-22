@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
 
-import type { RenderItem } from '../../../types';
+import type {
+  ItemsContextType,
+  ItemStateField,
+  RenderItem
+} from '../../../types';
 import { areArraysDifferent } from '../../../utils';
 
-export type Store<I> = {
-  getKeys: () => Array<string>;
-  subscribeKeys: (listener: () => void) => () => void;
-
-  getNode: (key: string) => ReactNode | undefined;
-  subscribeItem: (key: string, listener: () => void) => () => void;
-
+export type Store<I> = ItemsContextType & {
   update: (
     entries: Array<[key: string, item: I]>,
     renderItem?: RenderItem<I>
@@ -23,6 +21,31 @@ export function createItemsStore<I>(
   let keys: Array<string> = [];
   const nodes = new Map<string, ReactNode>();
   const meta = new Map<string, { item: I; index: number }>();
+
+  let itemStates: Map<string, Map<string, ItemStateField>> | undefined;
+
+  const syncItemState = (key: string) =>
+    itemStates?.get(key)?.forEach(field => field.syncSource());
+
+  const getItemState = <T extends ItemStateField>(
+    key: string,
+    field: string,
+    create: () => T
+  ) => {
+    itemStates ??= new Map();
+    let fields = itemStates.get(key);
+    if (!fields) {
+      fields = new Map();
+      itemStates.set(key, fields);
+    }
+
+    const existing = fields.get(field);
+    if (existing) return existing as T;
+
+    const state = create();
+    fields.set(field, state);
+    return state;
+  };
 
   const keyListeners = new Set<() => void>();
   const itemListeners = new Map<string, Set<() => void>>();
@@ -65,6 +88,7 @@ export function createItemsStore<I>(
       const nextSet = new Set(nextKeys);
       for (const k of keys) {
         if (!nextSet.has(k)) {
+          itemStates?.delete(k);
           meta.delete(k);
           nodes.delete(k);
         }
@@ -107,5 +131,13 @@ export function createItemsStore<I>(
   const update: Store<I>['update'] = (entries, renderItem) =>
     apply(entries, renderItem, true);
 
-  return { getKeys, getNode, subscribeItem, subscribeKeys, update };
+  return {
+    getItemState,
+    getKeys,
+    getNode,
+    subscribeItem,
+    subscribeKeys,
+    syncItemState,
+    update
+  };
 }

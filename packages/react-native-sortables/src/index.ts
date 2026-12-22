@@ -10,7 +10,7 @@ import { MultiZoneProvider, PortalProvider } from './providers';
 
 export type { CustomHandleProps, SortableLayerProps } from './components';
 export * from './constants/layoutAnimations';
-export { useItemContext } from './providers';
+export { useItemContext, useItemState } from './providers';
 export {
   useAutoScrollContext,
   useCommonValuesContext,

@@ -83,14 +83,14 @@ function DraggableView({
     [handleItemMeasurement, key]
   );
 
-  const renderItemCell = (hidden = false) => {
+  const renderItemCell = () => {
     const innerComponent = (
       <ItemCell
         activationAnimationProgress={activationAnimationProgress}
         baseStyle={itemStyles}
         entering={itemEntering ?? undefined}
         exiting={itemExiting ?? undefined}
-        hidden={hidden}
+        hidden={isHidden}
         isActive={isActive}
         itemKey={key}
         layoutStyleValue={layoutStyleValue}
@@ -130,7 +130,7 @@ function DraggableView({
     <Fragment>
       {/* We cannot unmount this item as its gesture detector must be still
       mounted to continue handling the pan gesture */}
-      {renderItemCell(isHidden)}
+      {renderItemCell()}
       <ActiveItemPortal
         activationAnimationProgress={activationAnimationProgress}
         baseStyle={itemStyles}

@@ -1,10 +1,15 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { Profiler } from 'react';
 import { Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET } from '../../../constants';
-import Sortable, { useItemContext } from '../../../index';
+import Sortable, {
+  useIsInPortalOutlet,
+  useItemContext,
+  useItemState
+} from '../../../index';
 import { usePortalContext } from '../../../providers';
 import * as ActiveItemPortal from './ActiveItemPortal';
 import ItemCell, { type ItemCellProps } from './ItemCell';
@@ -200,6 +205,74 @@ it('updates item content without re-rendering the portal', async () => {
   expect(renderPortal).not.toHaveBeenCalled();
   renderPortal.mockRestore();
 });
+
+it.each(['drop', 'disable'])(
+  'reveals portal edits in the first visible commit on %s',
+  async action => {
+    const renders = jest.fn();
+    const visibleValues: Array<number> = [];
+    let source: null | Root = null;
+
+    function Counter() {
+      const [count, setCount] = useItemState('count', 0);
+      renders(useIsInPortalOutlet(), count);
+      return <Text onPress={() => setCount(n => n + 1)}>{count}</Text>;
+    }
+
+    const recordCommit = () => {
+      if (source && !source.props.hidden) {
+        visibleValues.push(source.findByType(Text).props.children as number);
+      }
+    };
+
+    const item = <Counter key='a' />;
+    const list = (enabled: boolean) => (
+      <Profiler id='portal' onRender={recordCommit}>
+        <GestureHandlerRootView>
+          <Sortable.PortalProvider enabled={enabled}>
+            <Sortable.Flex>{item}</Sortable.Flex>
+          </Sortable.PortalProvider>
+        </GestureHandlerRootView>
+      </Profiler>
+    );
+    const { rerender, UNSAFE_root: root } = render(list(true));
+    await activateTeleport(root);
+    source = getSourceCells(root)[0]!;
+    renders.mockClear();
+
+    const counter = getTeleportedCell(root).findByType(Text);
+    fireEvent.press(counter);
+    fireEvent.press(counter);
+    expect(renders.mock.calls).toEqual([
+      [true, 1],
+      [true, 2]
+    ]);
+
+    const progress = getActivationProgress(root);
+    const drop = async () => {
+      await act(async () => {
+        progress.value = 0;
+        jest.runAllTimers();
+        await flushMicrotasks();
+      });
+    };
+    if (action === 'drop') await drop();
+    else rerender(list(false));
+
+    expect(visibleValues).toEqual([2]);
+    expect(renders.mock.calls.slice(2)).toEqual([[false, 2]]);
+
+    if (action === 'drop') {
+      await activateTeleport(root);
+      renders.mockClear();
+      await drop();
+      expect(renders).not.toHaveBeenCalled();
+    }
+
+    fireEvent.press(source.findByType(Text));
+    expect(source.findByType(Text).props.children).toBe(3);
+  }
+);
 
 it('teleports exactly one copy and hides the in-grid source', async () => {
   const tree = renderGridWithPortal();

@@ -25,10 +25,12 @@ const { ItemsContext, ItemsProvider, useItemsContext } = createProvider(
 
   return {
     value: {
+      getItemState: store.getItemState,
       getKeys: store.getKeys,
       getNode: store.getNode,
       subscribeItem: store.subscribeItem,
-      subscribeKeys: store.subscribeKeys
+      subscribeKeys: store.subscribeKeys,
+      syncItemState: store.syncItemState
     }
   };
 });
