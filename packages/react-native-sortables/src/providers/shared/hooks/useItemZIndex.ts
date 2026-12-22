@@ -10,18 +10,16 @@ export default function useItemZIndex(
   const {
     activeItemBroughtToFront,
     activeItemKey,
-    indexToKey,
     isStackingOrderDesc,
+    itemCount,
     keyToIndex,
     prevActiveItemKey
   } = useCommonValuesContext();
 
   return useDerivedValue<number>(() => {
-    const itemCount = indexToKey.value.length;
+    const count = itemCount.value;
     const realIndex = keyToIndex.value[key] ?? 0;
-    const orderZIndex = isStackingOrderDesc
-      ? itemCount - realIndex - 1
-      : realIndex;
+    const orderZIndex = isStackingOrderDesc ? count - realIndex - 1 : realIndex;
 
     const isActive = activeItemKey.value === key;
     const isDropped = prevActiveItemKey.value === key;
@@ -33,11 +31,11 @@ export default function useItemZIndex(
     }
 
     if (isActive) {
-      return 2 * itemCount + 1;
+      return 2 * count + 1;
     }
 
     if (activationAnimationProgress.value > 0) {
-      return isDropped ? 2 * itemCount : itemCount + orderZIndex;
+      return isDropped ? 2 * count : count + orderZIndex;
     }
 
     return orderZIndex;

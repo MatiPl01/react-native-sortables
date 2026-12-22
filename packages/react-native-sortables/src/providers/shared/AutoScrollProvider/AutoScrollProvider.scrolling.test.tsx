@@ -7,8 +7,9 @@ import type { Vector } from '../../../types';
 import { AutoScrollProvider, useAutoScrollContext } from './AutoScrollProvider';
 
 let mockIsAndroid = false;
+let frameDuration = 16;
 const mockScrollOffset = makeMutable(0);
-const mockScroll = jest.fn((y: number) => {
+const mockScroll = jest.fn((y: number, _animated: boolean) => {
   mockScrollOffset.value = Math.min(Math.max(y, 0), 1400);
 });
 const mockCommonValues = {
@@ -30,7 +31,8 @@ jest.mock('react-native-reanimated', () => {
       height: 600,
       pageY: ref === mockCommonValues.containerRef ? -mockScrollOffset.value : 0
     }),
-    scrollTo: (_: unknown, __: number, y: number) => mockScroll(y),
+    scrollTo: (_: unknown, __: number, y: number, animated: boolean) =>
+      mockScroll(y, animated),
     useScrollViewOffset: () => mockScrollOffset
   };
 });
@@ -47,19 +49,17 @@ jest.mock('../CommonValuesProvider', () => ({
   useCommonValuesContext: () => mockCommonValues
 }));
 
-// The jest preset runs frames 1ms apart, use 60fps instead
+// Control the time between frames independently of the Jest preset.
 global.requestAnimationFrame = callback => {
-  setTimeout(() => callback(jest.now()), 16);
+  setTimeout(() => callback(jest.now()), frameDuration);
   return 0;
 };
 
 const props = {
-  animateScrollTo: false,
   autoScrollActivationOffset: 75,
   autoScrollDirection: 'vertical',
   autoScrollEnabled: true,
   autoScrollExtrapolation: 'extend',
-  autoScrollInterval: 0,
   autoScrollMaxOverscroll: 50,
   autoScrollMaxVelocity: 1000,
   scrollableRef: { current: null }
@@ -106,7 +106,25 @@ async function startDrag(scrollOffset: number) {
 describe('AutoScrollProvider', () => {
   beforeEach(() => {
     mockIsAndroid = false;
+    frameDuration = 16;
   });
+
+  it.each([8, 16, 32])(
+    'scrolls at the same speed with %i ms frames on Android',
+    async ms => {
+      mockIsAndroid = true;
+      frameDuration = ms;
+      await startDrag(0);
+      await dragTo(600);
+      const start = mockScrollOffset.value;
+      mockScroll.mockClear();
+
+      // At 1000 px/s the scroll offset should increase by 64 px in 64 ms.
+      await advance(64);
+      expect(mockScroll).toHaveBeenCalledTimes(64 / ms);
+      expect(mockScroll).toHaveBeenLastCalledWith(start + 64, false);
+    }
+  );
 
   it('waits for Android scroll feedback and stops sending commands on release', async () => {
     mockIsAndroid = true;

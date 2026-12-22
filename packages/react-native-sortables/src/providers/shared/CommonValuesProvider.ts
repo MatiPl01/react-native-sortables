@@ -75,6 +75,8 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
 
     // ORDER
     const indexToKey = useMutableValue<Array<string>>(getKeys());
+    // Reading the full order in a cell layout would rebuild its style on every swap.
+    const itemCount = useDerivedValue(() => indexToKey.value.length);
     const keyToIndex = useDerivedValue(() => getKeyToIndex(indexToKey.value));
 
     // POSITIONS
@@ -182,6 +184,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
         inactiveItemScale,
         indexToKey,
         isStackingOrderDesc: stackingOrder === 'desc',
+        itemCount,
         itemCurrentPositions,
         itemHeights,
         itemLayoutPositions,
