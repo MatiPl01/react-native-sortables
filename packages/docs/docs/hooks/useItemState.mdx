@@ -1,37 +1,33 @@
 ---
 sidebar_position: 2
-description: Keep a sortable item's state visible when it moves into a portal.
+description: Keep state changes visible in the teleported item.
 ---
 
 # useItemState
 
-Use `useItemState` to keep a draft, a vote count or a favorite star visible while dragging a card with the [Portal Provider](../providers/portal-provider.mdx).
+Use `useItemState` to keep state changes visible in the teleported item.
 
 ## Usage
 
-Call the hook inside a sortable item. It returns the current value and a setter, just like `useState`.
+Call `useItemState` inside a sortable item. Like `useState`, it returns the current value and a setter.
 
 ```tsx
 import { useItemState } from 'react-native-sortables';
 
 const [votes, setVotes] = useItemState('votes', 0);
-const [favorite, setFavorite] = useItemState('favorite', false);
 ```
 
 ### Why name the field?
 
-React tracks hook order within one component. The portal mounts a separate copy of the card. To match a value across both copies, Sortables uses two things.
+The [Portal Provider](../providers/portal-provider.mdx) mounts a second copy of the item. React tracks hooks separately in each copy. The item key tells Sortables **which item** you're dragging. The field name tells both copies **which value** to share.
 
-- The **item key** identifies the card, like Apple or Mango. Sortables already knows this key.
-- The **field name** identifies the value on that card, like `'votes'` or `'favorite'`.
-
-Every card can use `'votes'`. Two calls with the same name on the **same card** share a value, even in different child components. Give independent fields distinct, stable names.
+Every item can use `'votes'` and keep its own count. Within one item, calls with the same name share a value, even in different child components. Give each independent value a unique, stable name.
 
 ## Example
 
-Tap **+1 vote** on **Apple** a few times. Both counters go up. Press and hold the name **Apple**, then drag the card past **Mango**.
+Tap **+1 vote** on **Apple** a few times. Both counters go up. Press and hold **Apple** by its name, then drag it past **Mango**.
 
-- `useState` shows **0** while you drag. The original count returns on drop.
+- `useState` shows **0** during the drag. The original count returns on drop.
 - `useItemState` keeps the count visible throughout the drag.
 
 import InteractiveExample from '@site/src/components/InteractiveExample';
@@ -47,10 +43,11 @@ import ItemStateCode from '!!raw-loader!@site/src/examples/ItemState';
 <details>
   <summary>Updating and resetting item state</summary>
 
-- You can pass an initial value or a function that creates it. Reordering keeps the value. Removing the item resets it.
-- During a drag, only the portal copy receives edits. The original catches up on drop. Use `setVotes(count => count + 1)` to update the latest count from either copy.
+- Pass an initial value or a function that creates it. The value stays with the item until you remove it from the list.
+- During a drag, only the portal copy receives edits. The original catches up on drop.
+- Use `setVotes(count => count + 1)` to update the latest count from either copy.
 - Both copies can run effects. Use `useIsInPortalOutlet()` to skip duplicate timers or subscriptions.
-- Keep values that affect the card's size or need to be saved in the list data.
-- A nested list has its own state. Keep values that should follow the outer card on that card or in your data.
+- Store values in the list data if they affect the item's size or you need to save them.
+- Nested lists have their own state. Store values that need to follow the outer item in that item or in your list data.
 
 </details>

@@ -59,9 +59,9 @@ When you pick up a card, the portal shows a copy above the list. The original st
 
 ### Keeping item state during a drag
 
-The copy starts with its own React state. For example, a favorite star set with `useState` can disappear during a drag and return on drop. Use [`useItemState`](../hooks/useItemState.mdx) to keep it visible.
+The teleported copy starts with its own React state. Use [`useItemState`](../hooks/useItemState.mdx) to keep the original item's state visible during the drag.
 
-[Compare both hooks in the interactive example](../hooks/useItemState.mdx#example).
+[Compare `useState` and `useItemState` in the interactive example](../hooks/useItemState.mdx#example).
 
 ### Layout Animations
 
