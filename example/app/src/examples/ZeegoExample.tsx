@@ -1,32 +1,75 @@
-import type { RefObject } from 'react';
-import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
-import { Text } from 'react-native';
-import type { SortableGridRenderItem } from 'react-native-sortables';
-import Sortable from 'react-native-sortables';
+import type { PropsWithChildren, RefObject } from 'react';
+import { useMemo, useReducer, useRef, useState } from 'react';
+import { Text, TurboModuleRegistry, View } from 'react-native';
+import type { ManualGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Sortable, { useItemContext } from 'react-native-sortables';
 import * as Menu from 'zeego/context-menu';
 
 import { FlexCell, GridCard, ScrollScreen, Section } from '@/components';
-import { IS_ANDROID } from '@/constants';
+import { IS_IOS } from '@/constants';
 import { sizes, spacing, text } from '@/theme';
 
 const FRUITS = ['Apple', 'Mango', 'Plum', 'Orange', 'Peach', 'Kiwi'];
 
-const INSTRUCTIONS = IS_ANDROID
-  ? 'Hold still to open the menu. Lift and tap to choose an action, or drag to close the menu and reorder.'
-  : 'Hold still to open the menu. To reorder, move the item as soon as it lifts, before the menu opens.';
+const INSTRUCTIONS = IS_IOS
+  ? 'Drag when the item lifts to reorder. Keep holding still to open the menu.'
+  : 'Hold still to open the menu. Lift and tap to choose an action, or drag to close the menu and reorder.';
+
+const SORTABLE_PROPS = IS_IOS
+  ? {
+      activeItemScale: 1.04,
+      activeItemShadowOpacity: 0,
+      // Match the movement allowance of iOS activateAfterLongPress.
+      dragActivationDistance: 10,
+      enableActiveItemSnap: false,
+      inactiveItemOpacity: 1
+    }
+  : {};
 
 const increment = (count: number) => count + 1;
 
-type FruitMenuProps = {
-  dismissRef: RefObject<(() => void) | null>;
-  label: string;
-  flex?: boolean;
-};
+type DismissRef = RefObject<(() => void) | null>;
 
-function FruitMenu({ dismissRef, flex, label }: FruitMenuProps) {
+function IOSMenu({ children }: PropsWithChildren) {
+  const { gesture: dragGesture } = useItemContext();
+  const menuRef = useRef<{ presentMenu: () => Promise<void> }>(null);
+
+  // A pan measures movement in screen coordinates, even while the card settles.
+  const menuGesture = usePanGesture({
+    activateAfterLongPress: 650,
+    block: dragGesture as ManualGesture,
+    onActivate: () => {
+      // Release bundles can defer the JSI bindings needed by presentMenu.
+      TurboModuleRegistry.get('RNIUtilitiesModule');
+      void menuRef.current?.presentMenu();
+    },
+    runOnJS: true
+  });
+
+  // The native trigger would take the touch before its menu becomes visible.
+  const menuProps = {
+    __unsafeIosProps: {
+      ref: menuRef,
+      shouldWaitForMenuToHideBeforeFiringOnPressMenuItem: false
+    },
+    children
+  };
+
+  return (
+    <GestureDetector gesture={menuGesture}>
+      <View pointerEvents='box-only'>
+        <Menu.Root {...menuProps} />
+      </View>
+    </GestureDetector>
+  );
+}
+
+function AndroidMenu({
+  children,
+  dismissRef
+}: PropsWithChildren<{ dismissRef: DismissRef }>) {
   const [menuKey, dismissMenu] = useReducer(increment, 0);
-  const [favorite, setFavorite] = useState(false);
-  const title = `${favorite ? '★' : '☆'} ${label}`;
 
   // Zeego has no Android dismiss command, so remount only the open menu.
   function handleOpenChange(open: boolean) {
@@ -35,9 +78,26 @@ function FruitMenu({ dismissRef, flex, label }: FruitMenuProps) {
   }
 
   return (
-    <Menu.Root
-      key={menuKey}
-      onOpenChange={IS_ANDROID ? handleOpenChange : undefined}>
+    <Menu.Root key={menuKey} onOpenChange={handleOpenChange}>
+      {children}
+    </Menu.Root>
+  );
+}
+
+const MenuRoot = IS_IOS ? IOSMenu : AndroidMenu;
+
+type FruitMenuProps = {
+  dismissRef: DismissRef;
+  label: string;
+  flex?: boolean;
+};
+
+function FruitMenu({ dismissRef, flex, label }: FruitMenuProps) {
+  const [favorite, setFavorite] = useState(false);
+  const title = `${favorite ? '★' : '☆'} ${label}`;
+
+  return (
+    <MenuRoot dismissRef={dismissRef}>
       <Menu.Trigger>
         {flex ? (
           <FlexCell active={favorite} size='large'>
@@ -56,36 +116,57 @@ function FruitMenu({ dismissRef, flex, label }: FruitMenuProps) {
           </Menu.ItemTitle>
         </Menu.Item>
       </Menu.Content>
-    </Menu.Root>
+    </MenuRoot>
   );
 }
 
-export default function ZeegoExample() {
+export function ZeegoGridExample() {
+  return <ZeegoExample layout='Grid' />;
+}
+
+export function ZeegoFlexExample() {
+  return <ZeegoExample layout='Flex' />;
+}
+
+function ZeegoExample({ layout }: { layout: 'Flex' | 'Grid' }) {
   const [starts, countStart] = useReducer(increment, 0);
   const [ends, countEnd] = useReducer(increment, 0);
-  const dismissRef = useRef<(() => void) | null>(null);
+  const dismissRef: DismissRef = useRef(null);
 
-  const callbacks = {
-    onDragEnd: countEnd,
-    onDragStart: () => {
-      dismissRef.current?.();
-      dismissRef.current = null;
-      countStart();
+  const sortable = useMemo(() => {
+    const props = {
+      ...SORTABLE_PROPS,
+      onDragEnd: countEnd,
+      onDragStart: () => {
+        dismissRef.current?.();
+        dismissRef.current = null;
+        countStart();
+      }
+    };
+
+    if (layout === 'Grid') {
+      return (
+        <Sortable.Grid
+          {...props}
+          columnGap={spacing.xs}
+          columns={3}
+          data={FRUITS}
+          rowGap={spacing.xs}
+          renderItem={({ item }) => (
+            <FruitMenu dismissRef={dismissRef} label={item} />
+          )}
+        />
+      );
     }
-  };
 
-  const renderGridItem = useCallback<SortableGridRenderItem<string>>(
-    ({ item }) => <FruitMenu dismissRef={dismissRef} label={item} />,
-    []
-  );
-
-  const flexItems = useMemo(
-    () =>
-      FRUITS.map(label => (
-        <FruitMenu dismissRef={dismissRef} key={label} label={label} flex />
-      )),
-    []
-  );
+    return (
+      <Sortable.Flex {...props} gap={spacing.xs}>
+        {FRUITS.map(label => (
+          <FruitMenu dismissRef={dismissRef} key={label} label={label} flex />
+        ))}
+      </Sortable.Flex>
+    );
+  }, [layout]);
 
   return (
     <ScrollScreen includeNavBarHeight>
@@ -94,21 +175,7 @@ export default function ZeegoExample() {
           onDragStart {starts} · onDragEnd {ends}
         </Text>
       </Section>
-      <Section title='Sortable Grid'>
-        <Sortable.Grid
-          columnGap={spacing.xs}
-          columns={3}
-          data={FRUITS}
-          renderItem={renderGridItem}
-          rowGap={spacing.xs}
-          {...callbacks}
-        />
-      </Section>
-      <Section title='Sortable Flex'>
-        <Sortable.Flex gap={spacing.xs} {...callbacks}>
-          {flexItems}
-        </Sortable.Flex>
-      </Section>
+      <Section title={`Sortable ${layout}`}>{sortable}</Section>
     </ScrollScreen>
   );
 }

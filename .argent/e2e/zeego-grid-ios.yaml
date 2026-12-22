@@ -1,0 +1,42 @@
+version: 1
+requires:
+  platform: ios
+executionPrerequisite: >
+  Launch with a production JS bundle on a portrait iPhone 17 or 18 Pro
+  simulator with default text size. Open Sortable Grid → Zeego Menus first.
+  Start with Apple and Mango unstarred in the first two cells.
+steps:
+  - await: { visible: { text: ☆ Apple } }
+  - await: { visible: { text: ☆ Mango, after: { text: ☆ Apple } } }
+  - await: { visible: { text: onDragStart 0 · onDragEnd 0 } }
+  - echo: Hold Apple still for 510 ms, then drag it over Mango without lifting.
+  - tool: gesture-custom
+    args:
+      events:
+        - { type: Down, x: 0.2, y: 0.401 }
+        - { type: Move, x: 0.23, y: 0.401, delayMs: 510 }
+        - { type: Move, x: 0.31, y: 0.401, delayMs: 68 }
+        - { type: Move, x: 0.402, y: 0.401, delayMs: 68 }
+        - { type: Move, x: 0.5, y: 0.401, delayMs: 68 }
+        - { type: Up, x: 0.5, y: 0.401, delayMs: 130 }
+  - await: { visible: { text: ☆ Apple, after: { text: ☆ Mango } } }
+  - await: { idle: true }
+  - echo: Hold Mango with slight drift. Move after 950 ms and expect its menu.
+  - tool: gesture-custom
+    args:
+      events:
+        - { type: Down, x: 0.2, y: 0.401 }
+        - { type: Move, x: 0.203, y: 0.401, delayMs: 290 }
+        - { type: Move, x: 0.23, y: 0.401, delayMs: 660 }
+        - { type: Move, x: 0.31, y: 0.401, delayMs: 68 }
+        - { type: Move, x: 0.402, y: 0.401, delayMs: 68 }
+        - { type: Move, x: 0.5, y: 0.401, delayMs: 68 }
+        - { type: Up, x: 0.5, y: 0.401, delayMs: 130 }
+  - await: { visible: { text: Star Mango } }
+  - await: { idle: true }
+  - echo: Star Mango and verify it stays ahead of Apple.
+  - tap: { text: Star Mango }
+  - await: { hidden: { text: Star Mango } }
+  - await: { visible: { text: ★ Mango } }
+  - await: { visible: { text: ☆ Apple, after: { text: ★ Mango } } }
+  - await: { visible: { text: onDragStart 1 · onDragEnd 1 } }

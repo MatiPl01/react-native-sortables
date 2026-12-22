@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Sortable from 'react-native-sortables';
 
 import { RouteCard, ScrollScreen, Stagger } from '@/components';
-import { IS_WEB } from '@/constants';
+import { IS_IOS, IS_WEB, MAX_CONTENT_WIDTH } from '@/constants';
+import { useContentWidth } from '@/hooks';
 import {
   BottomNavBarHeightProvider,
   BottomNavBarSettingsProvider,
@@ -25,6 +26,7 @@ const StackNavigator =
 
 const BackButton = memo(function BackButton() {
   const navigation = useNavigation();
+  const width = useContentWidth();
   const [prevRoute, setPrevRoute] = useState<string | undefined>(() => {
     const state = navigation.getState();
     return state?.routes[state.index - 1]?.name;
@@ -43,15 +45,19 @@ const BackButton = memo(function BackButton() {
     return null;
   }
 
+  const title = getScreenTitle(prevRoute);
   return (
     <Pressable
+      accessibilityLabel={`Back to ${title}`}
       hitSlop={spacing.md}
       style={styles.backButton}
       onPress={() => {
         navigation.goBack();
       }}>
       <FontAwesomeIcon color={colors.primary} icon={faChevronLeft} />
-      <Text style={styles.backButtonText}>{getScreenTitle(prevRoute)}</Text>
+      {(!IS_WEB || width >= MAX_CONTENT_WIDTH) && (
+        <Text style={styles.backButtonText}>{title}</Text>
+      )}
     </Pressable>
   );
 });
@@ -64,7 +70,7 @@ function createStackNavigator(routes: Routes): React.ComponentType {
       () => (
         <StackNavigator.Navigator
           screenOptions={{
-            headerLeft: () => <BackButton />,
+            headerLeft: IS_IOS ? undefined : () => <BackButton />,
             headerTitleAlign: 'center'
           }}>
           {createNavigationScreens(routes, 'Examples', ['Examples'])}
@@ -216,7 +222,12 @@ function createNavigationScreens(
           component={value.Component}
           key={key}
           name={newPath}
-          options={{ contentStyle: styles.content, title: value.name }}
+          options={{
+            contentStyle: styles.content,
+            // Keep swipe-back near the screen edge so it cannot interrupt a drag.
+            gestureResponseDistance: { end: 32 },
+            title: value.name
+          }}
         />
       );
     })

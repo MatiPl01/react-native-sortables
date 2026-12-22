@@ -1,57 +1,45 @@
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Sortable from 'react-native-sortables';
 
 import { ScrollScreen } from '@/components';
-import { MAX_CONTENT_WIDTH } from '@/constants';
+import { IS_WEB } from '@/constants';
+import { useContentWidth } from '@/hooks';
+import { colors } from '@/theme';
 
-const CONTAINER_WIDTH = Math.min(
-  Dimensions.get('window').width,
-  MAX_CONTENT_WIDTH
-);
 const PADDING = 20;
 const GAP = 15;
-const COLUMN_WIDTH = (CONTAINER_WIDTH - 2 * PADDING - GAP) / 2;
 
 export default function ComplexLayoutExample() {
+  const [tileOrder, setTileOrder] = useState([0, 1, 2, 3]);
+  const width = useContentWidth() - 2 * PADDING;
+  const columnWidth = Math.floor((width - GAP) / 2);
+  const square = { height: columnWidth, width: columnWidth };
+  const wide = { height: Math.round(columnWidth / 2), width };
+  const tileSizes = [square, square, wide, wide];
+
   return (
     <ScrollScreen>
       <Sortable.Flex
         activeItemScale={1.05}
         enableActiveItemSnap={false}
         justifyContent='space-between'
+        key={IS_WEB ? width : undefined}
         padding={PADDING}
         rowGap={GAP}
-        debug>
-        <SingleColumnTile />
-        <SingleColumnTile />
-        <TwoColumnsTile />
-        <TwoColumnsTile />
+        debug
+        onDragEnd={({ order }) => setTileOrder(order(tileOrder))}>
+        {tileOrder.map(id => (
+          <View key={id} style={[styles.tile, tileSizes[id]]} />
+        ))}
       </Sortable.Flex>
     </ScrollScreen>
   );
 }
 
-function SingleColumnTile() {
-  return <View style={[styles.tile, styles.singleColumnTile]} />;
-}
-
-function TwoColumnsTile() {
-  return <View style={[styles.tile, styles.twoColumnsTile]} />;
-}
-
 const styles = StyleSheet.create({
-  singleColumnTile: {
-    width: COLUMN_WIDTH
-  },
   tile: {
-    alignItems: 'center',
-    backgroundColor: '#36877F',
-    borderRadius: 10,
-    height: COLUMN_WIDTH,
-    justifyContent: 'center'
-  },
-  twoColumnsTile: {
-    height: COLUMN_WIDTH / 2,
-    width: 2 * COLUMN_WIDTH + GAP
+    backgroundColor: colors.primary,
+    borderRadius: 10
   }
 });

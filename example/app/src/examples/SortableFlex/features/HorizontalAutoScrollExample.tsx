@@ -1,15 +1,12 @@
-import { Dimensions, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import Sortable from 'react-native-sortables';
 
 import { FlexCell, ScrollScreen, Section } from '@/components';
-import { IS_WEB, MAX_CONTENT_WIDTH } from '@/constants';
+import { IS_WEB } from '@/constants';
+import { useContentWidth } from '@/hooks';
 import { spacing } from '@/theme';
 import { getCategories } from '@/utils';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const MANY_CATEGORIES_FLEX_WIDTH =
-  1.5 * Math.min(SCREEN_WIDTH, MAX_CONTENT_WIDTH);
 
 const FEW_CATEGORIES = getCategories(10);
 const MANY_CATEGORIES = getCategories(IS_WEB ? 30 : 20);
@@ -58,6 +55,7 @@ function NoWrapExample() {
 }
 
 function WrapExample() {
+  const width = 1.5 * useContentWidth();
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
   return (
@@ -77,7 +75,7 @@ function WrapExample() {
           autoScrollDirection='horizontal'
           gap={spacing.xs}
           scrollableRef={scrollableRef}
-          width={MANY_CATEGORIES_FLEX_WIDTH}>
+          width={width}>
           {MANY_CATEGORIES.map(item => (
             <FlexCell key={item} size='large'>
               {item}

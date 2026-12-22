@@ -1,11 +1,12 @@
 import { useCallback } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable from 'react-native-sortables';
 
 import { GridCard, Group, ScrollScreen, Section } from '@/components';
-import { IS_WEB, MAX_CONTENT_WIDTH } from '@/constants';
+import { IS_WEB } from '@/constants';
+import { useContentWidth } from '@/hooks';
 import { spacing, text } from '@/theme';
 
 const DATA = Array.from({ length: 18 }, (_, index) => `Item ${index + 1}`);
@@ -15,8 +16,6 @@ const ROWS = 3;
 const ROW_HEIGHT = 75;
 
 // Vertical grid
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const VERTICAL_GRID_WIDTH = 1.1 * Math.min(SCREEN_WIDTH, MAX_CONTENT_WIDTH);
 const COLUMNS = 4;
 
 const getRandomWidth = () => 50 + Math.random() * (IS_WEB ? 175 : 100);
@@ -124,6 +123,7 @@ function HorizontalDifferentSizeItems() {
 }
 
 function VerticalSameSizeItems() {
+  const width = 1.1 * useContentWidth();
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
 
   const renderItem = useCallback<SortableGridRenderItem<string>>(
@@ -137,7 +137,7 @@ function VerticalSameSizeItems() {
         contentContainerStyle={styles.container}
         ref={scrollableRef}
         horizontal>
-        <View style={styles.verticalContainer}>
+        <View style={{ width }}>
           <Sortable.Grid
             autoScrollDirection='horizontal'
             columnGap={10}
@@ -161,8 +161,5 @@ const styles = StyleSheet.create({
     ...text.subHeading2,
     marginLeft: spacing.md,
     marginTop: spacing.sm
-  },
-  verticalContainer: {
-    width: VERTICAL_GRID_WIDTH
   }
 });

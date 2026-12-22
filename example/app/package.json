@@ -56,7 +56,7 @@
   },
   "react-native": "index.ts",
   "scripts": {
-    "circular-dependency-check": "yarn madge --extensions js,jsx,ts,tsx --circular src",
+    "circular-dependency-check": "yarn madge --ts-config tsconfig.json --extensions js,jsx,ts,tsx --circular src",
     "format": "prettier --write .",
     "lint": "eslint .",
     "test": "jest",

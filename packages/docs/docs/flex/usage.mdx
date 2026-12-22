@@ -35,7 +35,7 @@ export default function Flex() {
       {/* You can render anything within the Sortable.Flex component */}
       {DATA.map(item => (
         <View style={styles.cell} key={item}>
-          <Text>{item}</Text>
+          <Text numberOfLines={1}>{item}</Text>
         </View>
       ))}
     </Sortable.Flex>

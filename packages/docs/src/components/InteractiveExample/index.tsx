@@ -79,8 +79,6 @@ export default function InteractiveExample({
 }: Props) {
   const { colorMode } = useColorMode();
   const [key, setKey] = useState(0);
-  const [splitPosition, setSplitPosition] = useState(50); // percentage for the code side
-  const [isDragging, setIsDragging] = useState(false);
   const [isCodeCollapsed, setIsCodeCollapsed] = useState(true); // Default collapsed on mobile
   const [isWrapped, setIsWrapped] = useState(false); // Default unwrapped
   const [isCopied, setIsCopied] = useState(false);
@@ -132,58 +130,22 @@ export default function InteractiveExample({
     setKey(prev => prev + 1);
   };
 
-  const startDragging = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  }, []);
+  const resizeDemo = (event: React.PointerEvent<HTMLDivElement>) => {
+    const divider = event.currentTarget;
+    const container = containerRef.current;
+    if (!container || !divider.hasPointerCapture(event.pointerId)) return;
 
-  const stopDragging = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const onMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isDragging || !containerRef.current) return;
-
-      const containerRect = containerRef.current.getBoundingClientRect();
-      const newPosition =
-        ((e.clientX - containerRect.left) / containerRect.width) * 100;
-
-      // Pixel constraints
-      const minCodeWidthPx = 300;
-      const minDemoWidthPx = 320;
-      const minCodePercent = (minCodeWidthPx / containerRect.width) * 100;
-      const maxCodePercent = 100 - (minDemoWidthPx / containerRect.width) * 100;
-
-      if (newPosition >= minCodePercent && newPosition <= maxCodePercent) {
-        setSplitPosition(newPosition);
-      }
-    },
-    [isDragging]
-  );
-
-  useEffect(() => {
-    if (isDragging) {
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', stopDragging);
-    } else {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', stopDragging);
-    }
-
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', stopDragging);
-    };
-  }, [isDragging, onMouseMove, stopDragging]);
+    const { right } = container.getBoundingClientRect();
+    const width = right - event.clientX - divider.offsetWidth / 2;
+    container.style.setProperty('--demo-width', `${Math.max(0, width)}px`);
+  };
 
   useEffect(() => {
     if (!containerRef.current) return;
 
     const resizeObserver = new ResizeObserver(entries => {
       for (const entry of entries) {
-        // Safe resizing: if container is narrower than 750px, switch to mobile stack
-        setIsMobile(entry.contentRect.width < 750 || window.innerWidth < 996);
+        setIsMobile(entry.contentRect.width < 770 || window.innerWidth < 996);
       }
     });
 
@@ -198,13 +160,7 @@ export default function InteractiveExample({
     <div className={styles.wrapper}>
       <div
         className={clsx(styles.container, isMobile && styles.mobileLayout)}
-        ref={containerRef}
-        style={{
-          // Split view styling with CSS Grid (stays inline as it's dynamic)
-          gridTemplateColumns: isMobile
-            ? undefined
-            : `${splitPosition}% 8px 1fr`
-        }}>
+        ref={containerRef}>
         {/* Left Side: Code */}
         <div className={styles.codeSection}>
           {/* Absolute wrapper to separate height contribution */}
@@ -261,9 +217,13 @@ export default function InteractiveExample({
 
         {/* Resizable Divider (Desktop only) */}
         <div
-          className={clsx(styles.divider, isDragging && styles.dragging)}
+          className={styles.divider}
           title='Drag to resize'
-          onMouseDown={startDragging}>
+          onPointerMove={resizeDemo}
+          onPointerDown={event => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}>
           <div className={styles.dividerHandle} />
         </div>
 
