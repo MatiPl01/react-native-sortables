@@ -50,9 +50,9 @@ export type ItemsContextType = {
   getItemState: <T extends ItemStateField>(
     key: string,
     field: string,
-    create: () => T
+    create: (isTeleported: () => boolean) => T
   ) => T;
-  syncItemState: (key: string) => void;
+  setItemTeleported: (key: string, teleported: boolean) => void;
   getKeys: () => Array<string>;
   subscribeKeys: (callback: () => void) => () => void;
   getNode: (key: string) => ReactNode | undefined;

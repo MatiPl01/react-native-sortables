@@ -1,25 +1,23 @@
-import type { SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { useSyncExternalStore } from 'react';
 
 import { useItemContext } from '../ItemContextProvider';
 import { useItemsContext } from '../ItemsProvider';
 import { useIsInPortalOutlet } from '../PortalOutletProvider';
 
+type InitialState<T> = (() => T) | T;
 type Listener = () => void;
 
-function subscribeTo(listeners: Set<Listener>, onEmpty?: Listener) {
+function subscribeTo(listeners: Set<Listener>) {
   return (listener: Listener) => {
     listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-      if (!listeners.size) onEmpty?.();
-    };
+    return () => listeners.delete(listener);
   };
 }
 
-function createState<T>(initial: T) {
-  let value = initial;
-  let sourceValue = initial;
+function createState<T>(initial: InitialState<T>, isTeleported: () => boolean) {
+  let value = typeof initial === 'function' ? (initial as () => T)() : initial;
+  let sourceValue = value;
   const source = new Set<Listener>();
   const portal = new Set<Listener>();
 
@@ -35,26 +33,31 @@ function createState<T>(initial: T) {
     if (Object.is(value, next)) return;
 
     value = next;
-    if (portal.size) portal.forEach(notify => notify());
-    else syncSource();
+    portal.forEach(notify => notify());
+    if (!isTeleported()) syncSource();
   };
 
   return {
     getPortalSnapshot: () => value,
     getSourceSnapshot: () => sourceValue,
     setValue,
-    subscribePortal: subscribeTo(portal, syncSource),
+    subscribePortal: subscribeTo(portal),
     subscribeSource: subscribeTo(source),
     syncSource
   };
 }
 
 /** Local UI state shared by an item and its active portal copy. */
-export default function useItemState<T>(field: string, initial: T) {
+export default function useItemState<T>(
+  field: string,
+  initial: InitialState<T>
+): [T, Dispatch<SetStateAction<T>>] {
   const { itemKey } = useItemContext();
   const { getItemState } = useItemsContext();
   const inPortal = useIsInPortalOutlet();
-  const state = getItemState(itemKey, field, () => createState(initial));
+  const state = getItemState(itemKey, field, isTeleported =>
+    createState(initial, isTeleported)
+  );
   const getSnapshot = inPortal
     ? state.getPortalSnapshot
     : state.getSourceSnapshot;
@@ -64,5 +67,5 @@ export default function useItemState<T>(field: string, initial: T) {
     getSnapshot
   );
 
-  return [value, state.setValue] as const;
+  return [value, state.setValue];
 }

@@ -75,9 +75,14 @@ function DraftInput() {
 }
 ```
 
-- Give each field a stable name, unique within the item. Values follow the item's key when reordered and reset when it leaves the list.
-- During a drag, only the portal copy receives edits. The original catches up when it becomes visible.
-- Keep changes that affect the item's size in the list data so the hidden item can still be measured. Use the same approach for values you need to save.
+- Give each field a stable name, unique within the item. The two copies use it to find the same value.
+- As with `useState`, you can pass an initial value or a function that creates it. Reordering and pickup reuse the stored value. Removing the item resets it.
+- During a drag, only the portal copy receives edits. Use an updater like `setStarred(value => !value)` to read the latest value from either copy.
+- Keep values that affect the item's size or need to be saved in the list data.
+
+Each list owns its state. If a card contains a nested list, dragging the card mounts a new copy of that list. Keep values that need to follow the card in the outer item or your data.
+
+Both copies can run effects during a drag. Use `useIsInPortalOutlet()` to skip duplicate timers or subscriptions. Effects in the original see edits on drop.
 
 ### Layout Animations
 

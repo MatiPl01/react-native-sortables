@@ -28,9 +28,9 @@ const { ItemsContext, ItemsProvider, useItemsContext } = createProvider(
       getItemState: store.getItemState,
       getKeys: store.getKeys,
       getNode: store.getNode,
+      setItemTeleported: store.setItemTeleported,
       subscribeItem: store.subscribeItem,
-      subscribeKeys: store.subscribeKeys,
-      syncItemState: store.syncItemState
+      subscribeKeys: store.subscribeKeys
     }
   };
 });

@@ -71,18 +71,25 @@ describe('createItemsStore', () => {
       ['b', 2]
     ]);
     const second = createItemsStore([['a', 1]]);
-    const create = () => ({ syncSource: jest.fn() });
+    const create = (isTeleported: () => boolean) => ({
+      isTeleported,
+      syncSource: jest.fn()
+    });
     const field = first.getItemState('a', 'text', create);
     const other = first.getItemState('b', 'text', create);
     const star = first.getItemState('a', 'star', create);
 
+    first.setItemTeleported('a', true);
     first.update([
       ['b', 2],
       ['a', 3]
     ]);
     expect(first.getItemState('a', 'text', create)).toBe(field);
     expect(second.getItemState('a', 'text', create)).not.toBe(field);
-    first.syncItemState('a');
+    expect(field.isTeleported()).toBe(true);
+    expect(other.isTeleported()).toBe(false);
+    first.setItemTeleported('a', false);
+    expect(field.isTeleported()).toBe(false);
     expect(field.syncSource).toHaveBeenCalledTimes(1);
     expect(star.syncSource).toHaveBeenCalledTimes(1);
     expect(other.syncSource).not.toHaveBeenCalled();

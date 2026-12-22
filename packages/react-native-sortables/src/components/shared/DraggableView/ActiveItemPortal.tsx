@@ -43,10 +43,11 @@ export default function ActiveItemPortal({
 
   useEffect(() => {
     if (!teleported) return;
+    items.setItemTeleported(itemKey, true);
     onTeleport(true);
     return () => {
       // Apply edits in the same commit that reveals the original item.
-      items.syncItemState(itemKey);
+      items.setItemTeleported(itemKey, false);
       onTeleport(false);
     };
   }, [itemKey, items, onTeleport, teleported]);
