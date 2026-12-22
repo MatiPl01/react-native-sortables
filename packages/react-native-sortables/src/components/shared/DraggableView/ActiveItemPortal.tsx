@@ -41,13 +41,16 @@ export default function ActiveItemPortal({
   const teleportEnabled = useMutableValue(false);
   const [teleported, setTeleported] = useState(false);
 
-  // Hide the source item while teleported. Keyed on `teleported` only, so a
-  // collapsing item re-rendering its teleported cell never toggles the source.
   useEffect(() => {
     if (!teleported) return;
+    items.setItemTeleported(itemKey, true);
     onTeleport(true);
-    return () => onTeleport(false);
-  }, [teleported, onTeleport]);
+    return () => {
+      // Apply edits in the same commit that reveals the original item.
+      items.setItemTeleported(itemKey, false);
+      onTeleport(false);
+    };
+  }, [itemKey, items, onTeleport, teleported]);
 
   useAnimatedReaction(
     () => activationAnimationProgress.value,

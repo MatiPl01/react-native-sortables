@@ -1,11 +1,16 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { Profiler } from 'react';
 import { Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { HIDDEN_X_OFFSET } from '../../../constants';
-import Sortable, { useItemContext } from '../../../index';
-import { usePortalContext } from '../../../providers';
+import Sortable, {
+  useIsInPortalOutlet,
+  useItemContext,
+  useItemState
+} from '../../../index';
+import { Teleport, usePortalContext } from '../../../providers';
 import * as ActiveItemPortal from './ActiveItemPortal';
 import ItemCell, { type ItemCellProps } from './ItemCell';
 
@@ -45,8 +50,8 @@ function renderGridWithPortal() {
   );
 }
 
-function getActivationProgress(root: Root): SharedValue<number> {
-  const progress = root.findAllByType(ActiveItemPortal.default)[0]?.props
+function getActivationProgress(root: Root, index = 0): SharedValue<number> {
+  const progress = root.findAllByType(ActiveItemPortal.default)[index]?.props
     .activationAnimationProgress as SharedValue<number> | undefined;
   if (!progress) {
     throw new Error('ActiveItemPortal activationAnimationProgress not found');
@@ -61,26 +66,29 @@ function getSourceCells(root: Root) {
     .filter(node => typeof node.props.hidden === 'boolean');
 }
 
-function getTeleportedCell(root: Root) {
+function getTeleportedCell(root: Root, source?: Root) {
   return root.find(
-    node => node.type === ItemCell && node.props.hidden === undefined
+    node =>
+      node.type === ItemCell &&
+      node.props.hidden === undefined &&
+      (!source || node.props.itemKey === source.props.itemKey)
   );
+}
+
+async function setProgress(progress: SharedValue<number>, value: number) {
+  await act(async () => {
+    progress.value = value;
+    jest.runAllTimers();
+    await flushMicrotasks();
+  });
 }
 
 // The reaction teleports only on an increase from a non-null previous, so seed a
 // low progress before raising it to 1.
-async function activateTeleport(root: Root) {
-  const progress = getActivationProgress(root);
-  await act(async () => {
-    progress.value = 0.01;
-    jest.runAllTimers();
-    await flushMicrotasks();
-  });
-  await act(async () => {
-    progress.value = 1;
-    jest.runAllTimers();
-    await flushMicrotasks();
-  });
+async function activateTeleport(root: Root, index = 0) {
+  const progress = getActivationProgress(root, index);
+  await setProgress(progress, 0.01);
+  await setProgress(progress, 1);
   await act(async () => {
     jest.runAllTimers();
     await flushMicrotasks();
@@ -199,6 +207,188 @@ it('updates item content without re-rendering the portal', async () => {
   );
   expect(renderPortal).not.toHaveBeenCalled();
   renderPortal.mockRestore();
+});
+
+function renderCounters(...initialValues: Array<number>) {
+  const initialize = jest.fn((value: number) => value);
+  const renders = jest.fn();
+  const visibleValues: Array<number> = [];
+  let sources: Array<Root> = [];
+
+  function Counter({ initial }: { initial: number }) {
+    const [count, setCount] = useItemState('count', () => initialize(initial));
+    renders(useIsInPortalOutlet(), count);
+    return <Text onPress={() => setCount(n => n + 1)}>{count}</Text>;
+  }
+
+  const recordCommit = () => {
+    for (const cell of sources) {
+      if (!cell.props.hidden) {
+        visibleValues.push(cell.findByType(Text).props.children as number);
+      }
+    }
+  };
+
+  const items = initialValues.map(initial => (
+    <Counter initial={initial} key={initial} />
+  ));
+  const list = (enabled: boolean) => (
+    <Profiler id='portal' onRender={recordCommit}>
+      <GestureHandlerRootView>
+        <Sortable.PortalProvider enabled={enabled}>
+          <Sortable.Flex>{items}</Sortable.Flex>
+        </Sortable.PortalProvider>
+      </GestureHandlerRootView>
+    </Profiler>
+  );
+  const { rerender, UNSAFE_root: root } = render(list(true));
+  sources = getSourceCells(root);
+
+  return {
+    disablePortal: () => rerender(list(false)),
+    initialize,
+    portal: (index = 0) =>
+      getTeleportedCell(root, sources[index]).findByType(Text),
+    renders,
+    root,
+    sources,
+    visibleValues
+  };
+}
+
+it.each(['drop', 'disable'])(
+  'reveals portal edits in the first visible commit on %s',
+  async action => {
+    const { disablePortal, portal, renders, root, sources, visibleValues } =
+      renderCounters(0);
+    await activateTeleport(root);
+    visibleValues.length = 0;
+    renders.mockClear();
+
+    fireEvent.press(portal());
+    // Gestures can still reach the hidden original. Its updater must see 1.
+    fireEvent.press(sources[0]!.findByType(Text));
+    expect(renders.mock.calls).toEqual([
+      [true, 1],
+      [true, 2]
+    ]);
+
+    const progress = getActivationProgress(root);
+    const drop = () => setProgress(progress, 0);
+    if (action === 'drop') await drop();
+    else disablePortal();
+
+    expect(visibleValues).toEqual([2]);
+    expect(renders.mock.calls.slice(2)).toEqual([[false, 2]]);
+
+    if (action === 'drop') {
+      await activateTeleport(root);
+      renders.mockClear();
+      await drop();
+      expect(renders).not.toHaveBeenCalled();
+    }
+
+    const original = sources[0]!.findByType(Text);
+    fireEvent.press(original);
+    expect(original.props.children).toBe(3);
+  }
+);
+
+it('keeps edits with each item when the next pickup overlaps the previous drop', async () => {
+  const { initialize, portal, renders, root, sources, visibleValues } =
+    renderCounters(10, 20);
+  const progressA = getActivationProgress(root);
+  const progressB = getActivationProgress(root, 1);
+
+  fireEvent.press(sources[1]!.findByType(Text));
+  await activateTeleport(root);
+  fireEvent.press(portal(0));
+  await setProgress(progressA, 0.5);
+  await activateTeleport(root, 1);
+  expect(portal(0).props.children).toBe(11);
+  expect(portal(1).props.children).toBe(21);
+  renders.mockClear();
+  fireEvent.press(portal(1));
+  expect(renders.mock.calls).toEqual([[true, 22]]);
+
+  visibleValues.length = 0;
+  await setProgress(progressA, 0);
+  expect(new Set(visibleValues)).toEqual(new Set([11]));
+  expect(portal(1).props.children).toBe(22);
+  expect(sources[1]!.findByType(Text).props.children).toBe(21);
+  await setProgress(progressB, 0);
+  expect(new Set(visibleValues)).toEqual(new Set([11, 22]));
+
+  await activateTeleport(root);
+  expect(portal(0).props.children).toBe(11);
+  expect(initialize).toHaveBeenCalledTimes(2);
+});
+
+it('does not expose partial edits when a field unmounts inside the portal', async () => {
+  const renders = jest.fn();
+
+  function Detail({ close }: { close: () => void }) {
+    const [label, setLabel] = useItemState('label', 'Open');
+    renders(useIsInPortalOutlet(), label);
+    return (
+      <Text
+        onPress={() => {
+          setLabel('Cleared');
+          close();
+        }}>
+        {label}
+      </Text>
+    );
+  }
+
+  function Row() {
+    const [open, setOpen] = useItemState('open', true);
+    return open ? <Detail close={() => setOpen(false)} /> : <Text>Closed</Text>;
+  }
+
+  const { UNSAFE_root: root } = render(
+    <GestureHandlerRootView>
+      <Sortable.PortalProvider>
+        <Sortable.Flex>
+          <Row key='a' />
+        </Sortable.Flex>
+      </Sortable.PortalProvider>
+    </GestureHandlerRootView>
+  );
+  await activateTeleport(root);
+  renders.mockClear();
+  fireEvent.press(getTeleportedCell(root).findByType(Text));
+  expect(getTeleportedCell(root).findByType(Text).props.children).toBe(
+    'Closed'
+  );
+  await setProgress(getActivationProgress(root), 0);
+  expect(renders).not.toHaveBeenCalledWith(false, 'Cleared');
+  expect(getSourceCells(root)[0]!.findByType(Text).props.children).toBe(
+    'Closed'
+  );
+});
+
+it('updates a field in a nested list rendered in the portal', () => {
+  function Row() {
+    const [label, setLabel] = useItemState('label', 'Open');
+    return <Text onPress={() => setLabel('Closed')}>{label}</Text>;
+  }
+
+  const { UNSAFE_root: root } = render(
+    <GestureHandlerRootView>
+      <Sortable.PortalProvider enabled>
+        <Teleport id='outer'>
+          <Sortable.Flex>
+            <Row key='inner' />
+          </Sortable.Flex>
+        </Teleport>
+      </Sortable.PortalProvider>
+    </GestureHandlerRootView>
+  );
+
+  const label = root.findByType(Text);
+  fireEvent.press(label);
+  expect(label.props.children).toBe('Closed');
 });
 
 it('teleports exactly one copy and hides the in-grid source', async () => {

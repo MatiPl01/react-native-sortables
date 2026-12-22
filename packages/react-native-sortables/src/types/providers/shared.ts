@@ -44,7 +44,15 @@ export type RenderItemInfo<I> = {
 
 export type RenderItem<I> = (info: RenderItemInfo<I>) => ReactNode;
 
+export type ItemStateField = { syncSource: () => void };
+
 export type ItemsContextType = {
+  getItemState: <T extends ItemStateField>(
+    key: string,
+    field: string,
+    create: (isTeleported: () => boolean) => T
+  ) => T;
+  setItemTeleported: (key: string, teleported: boolean) => void;
   getKeys: () => Array<string>;
   subscribeKeys: (callback: () => void) => () => void;
   getNode: (key: string) => ReactNode | undefined;

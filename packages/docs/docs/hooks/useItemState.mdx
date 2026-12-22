@@ -1,0 +1,53 @@
+---
+sidebar_position: 2
+description: Keep state changes visible in the teleported item.
+---
+
+# useItemState
+
+Use `useItemState` to keep state changes visible in the teleported item.
+
+## Usage
+
+Call `useItemState` inside a sortable item. Like `useState`, it returns the current value and a setter.
+
+```tsx
+import { useItemState } from 'react-native-sortables';
+
+const [votes, setVotes] = useItemState('votes', 0);
+```
+
+### Why name the field?
+
+The [Portal Provider](../providers/portal-provider.mdx) mounts a second copy of the item. React tracks hooks separately in each copy. The item key tells Sortables **which item** you're dragging. The field name tells both copies **which value** to share.
+
+Every item can use `'votes'` and keep its own count. Within one item, calls with the same name share a value, even in different child components. Give each independent value a unique, stable name.
+
+## Example
+
+Tap **+1 vote** on **Apple** a few times. Both counters go up. Press and hold **Apple** by its name, then drag it past **Mango**.
+
+- `useState` shows **0** during the drag. The original count returns on drop.
+- `useItemState` keeps the count visible throughout the drag.
+
+import InteractiveExample from '@site/src/components/InteractiveExample';
+import ItemStateExample from '@site/src/examples/ItemState';
+import ItemStateCode from '!!raw-loader!@site/src/examples/ItemState';
+
+<InteractiveExample
+  component={ItemStateExample}
+  code={ItemStateCode}
+  metastring='{6-7}'
+/>
+
+<details>
+  <summary>Updating and resetting item state</summary>
+
+- Pass an initial value or a function that creates it. The value stays with the item until you remove it from the list.
+- During a drag, only the portal copy receives edits. The original catches up on drop.
+- Use `setVotes(count => count + 1)` to update the latest count from either copy.
+- Both copies can run effects. Use `useIsInPortalOutlet()` to skip duplicate timers or subscriptions.
+- Store values in the list data if they affect the item's size or you need to save them.
+- Nested lists have their own state. Store values that need to follow the outer item in that item or in your list data.
+
+</details>

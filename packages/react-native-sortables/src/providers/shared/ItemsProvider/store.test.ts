@@ -64,4 +64,42 @@ describe('createItemsStore', () => {
     expect(notified).toBe(0);
     expect(store.getNode('a')).toBe('N:Item a');
   });
+
+  it('scopes fields to the list and item key until the item is removed', () => {
+    const first = createItemsStore([
+      ['a', 1],
+      ['b', 2]
+    ]);
+    const second = createItemsStore([['a', 1]]);
+    const create = (isTeleported: () => boolean) => ({
+      isTeleported,
+      syncSource: jest.fn()
+    });
+    const field = first.getItemState('a', 'text', create);
+    const other = first.getItemState('b', 'text', create);
+    const star = first.getItemState('a', 'star', create);
+
+    first.setItemTeleported('a', true);
+    first.update([
+      ['b', 2],
+      ['a', 3]
+    ]);
+    expect(first.getItemState('a', 'text', create)).toBe(field);
+    expect(second.getItemState('a', 'text', create)).not.toBe(field);
+    expect(field.isTeleported()).toBe(true);
+    expect(other.isTeleported()).toBe(false);
+    first.setItemTeleported('a', false);
+    expect(field.isTeleported()).toBe(false);
+    expect(field.syncSource).toHaveBeenCalledTimes(1);
+    expect(star.syncSource).toHaveBeenCalledTimes(1);
+    expect(other.syncSource).not.toHaveBeenCalled();
+
+    first.update([['b', 2]]);
+    first.update([
+      ['a', 1],
+      ['b', 2]
+    ]);
+    expect(first.getItemState('a', 'text', create)).not.toBe(field);
+    expect(first.getItemState('b', 'text', create)).toBe(other);
+  });
 });

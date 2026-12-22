@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react';
 
-import type { RenderItem } from '../../../types';
+import type {
+  ItemsContextType,
+  ItemStateField,
+  RenderItem,
+  RenderItemInfo
+} from '../../../types';
 import { areArraysDifferent } from '../../../utils';
 
-export type Store<I> = {
-  getKeys: () => Array<string>;
-  subscribeKeys: (listener: () => void) => () => void;
+type ItemMeta<I> = RenderItemInfo<I> & {
+  fields?: Map<string, ItemStateField>;
+  isTeleported?: boolean;
+};
 
-  getNode: (key: string) => ReactNode | undefined;
-  subscribeItem: (key: string, listener: () => void) => () => void;
-
+export type Store<I> = ItemsContextType & {
   update: (
     entries: Array<[key: string, item: I]>,
     renderItem?: RenderItem<I>
@@ -22,7 +26,29 @@ export function createItemsStore<I>(
 ): Store<I> {
   let keys: Array<string> = [];
   const nodes = new Map<string, ReactNode>();
-  const meta = new Map<string, { item: I; index: number }>();
+  const meta = new Map<string, ItemMeta<I>>();
+
+  const getItemState = <T extends ItemStateField>(
+    key: string,
+    field: string,
+    create: (isTeleported: () => boolean) => T
+  ) => {
+    const item = meta.get(key)!;
+    const fields = (item.fields ??= new Map<string, ItemStateField>());
+    const existing = fields.get(field);
+    if (existing) return existing as T;
+
+    const state = create(() => !!item.isTeleported);
+    fields.set(field, state);
+    return state;
+  };
+
+  const setItemTeleported = (key: string, teleported: boolean) => {
+    const item = meta.get(key);
+    if (!item) return;
+    item.isTeleported = teleported;
+    if (!teleported) item.fields?.forEach(field => field.syncSource());
+  };
 
   const keyListeners = new Set<() => void>();
   const itemListeners = new Map<string, Set<() => void>>();
@@ -81,13 +107,19 @@ export function createItemsStore<I>(
 
       if (!changed) return;
 
-      const info = { index, item };
-      meta.set(k, info);
+      // Fields keep a reference to this entry across reorders.
+      if (prev) {
+        prev.item = item;
+        prev.index = index;
+      } else {
+        meta.set(k, { index, item });
+      }
+
       // getNode returns undefined only for a key that is not in the store, so
       // an item rendered as undefined is stored as null
       nodes.set(
         k,
-        (renderItem ? renderItem(info) : (item as ReactNode)) ?? null
+        (renderItem ? renderItem({ index, item }) : (item as ReactNode)) ?? null
       );
       touched.add(k);
     });
@@ -107,5 +139,13 @@ export function createItemsStore<I>(
   const update: Store<I>['update'] = (entries, renderItem) =>
     apply(entries, renderItem, true);
 
-  return { getKeys, getNode, subscribeItem, subscribeKeys, update };
+  return {
+    getItemState,
+    getKeys,
+    getNode,
+    setItemTeleported,
+    subscribeItem,
+    subscribeKeys,
+    update
+  };
 }

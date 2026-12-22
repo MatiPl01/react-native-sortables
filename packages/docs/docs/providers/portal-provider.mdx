@@ -53,27 +53,15 @@ The components above which the active item should be rendered.
 
 ## How It Works?
 
-The Portal Provider creates a separate portal outlet component higher in the view hierarchy. When an item becomes active, it is teleported to this outlet, allowing it to be rendered on top of other components. The provider synchronizes the position of the teleported item with the original item and manages the visibility of the original item while it is being dragged.
-
-This approach ensures a smooth transition between the item rendered within the sortable component and the one rendered in the portal.
+When you pick up a card, the portal shows a copy above the list. The original stays hidden and keeps handling the drag. When you drop the card, the original becomes visible again.
 
 ## Remarks
 
-### Active Item Copy
+### Keeping item state during a drag
 
-The portal renders the active item on a different layer, within a different parent component than the item is normally rendered in. As a result, the copy of the active item is mounted (not re-rendered) while the old component within the sortable container is still rendered but invisible.
+The teleported copy starts with its own React state. Use [`useItemState`](../hooks/useItemState.mdx) to keep the original item's state visible during the drag.
 
-This means there are 2 instances of the active item component rendered at the same time until it is dropped.
-
-### Component State
-
-Since the teleported component is a separate instance from the original one, any local state (like `useState` or fetched data) will not be shared between the two instances.
-
-For components that need to maintain state during dragging, consider using:
-
-- Context providers to share state
-- External store or state management library
-- Lifting state up to a parent component (but it may lead to performance issues if not implemented correctly)
+[Compare `useState` and `useItemState` in the interactive example](../hooks/useItemState.mdx#example).
 
 ### Layout Animations
 
