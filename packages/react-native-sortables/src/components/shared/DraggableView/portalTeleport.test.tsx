@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { Profiler } from 'react';
+import { type ComponentProps, Profiler } from 'react';
 import { Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
@@ -14,12 +14,13 @@ import { Teleport, usePortalContext } from '../../../providers';
 import * as ActiveItemPortal from './ActiveItemPortal';
 import ItemCell, { type ItemCellProps } from './ItemCell';
 
-// The teleport calls reanimated measure(), a no-op that warns under jest - silence it.
-const originalWarn = console.warn.bind(console);
-jest.spyOn(console, 'warn').mockImplementation((...args: Array<unknown>) => {
-  if (typeof args[0] === 'string' && args[0].includes('measure()')) return;
-  originalWarn(...(args as Parameters<typeof console.warn>));
-});
+const mockContainer = { pageX: 20, pageY: 400 };
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual<object>('react-native-reanimated'),
+  __esModule: true,
+  measure: () => ({ ...mockContainer })
+}));
 
 type Root = ReturnType<typeof render>['UNSAFE_root'];
 
@@ -120,6 +121,40 @@ async function withFabric<T>(value: boolean, fn: () => Promise<T>): Promise<T> {
     (globalThis as FabricGlobal).nativeFabricUIManager = prev;
   }
 }
+
+it('follows the source cell when the list scrolls during a portal drop', async () => {
+  const { UNSAFE_root: root } = renderGridWithPortal();
+  const first = root.findAllByType(ActiveItemPortal.default)[0]!;
+  const { commonValuesContext, itemKey, position } =
+    first.props as ComponentProps<typeof ActiveItemPortal.default>;
+  act(() => {
+    commonValuesContext.activeItemKey.value = itemKey;
+    position.value = { x: 10, y: 30 };
+  });
+  await activateTeleport(root);
+
+  const copy = getTeleportedCell(root).props as ItemCellProps;
+  act(() => {
+    commonValuesContext.activeItemKey.value = null;
+    position.value = { x: 40, y: 60 };
+    jest.runAllTimers();
+  });
+  expect(copy.layoutStyleValue.value.transform).toEqual([
+    { translateX: 40 },
+    { translateY: 60 }
+  ]);
+
+  mockContainer.pageY = 300;
+  act(() => {
+    position.value = { x: 80, y: 75 };
+    jest.runAllTimers();
+  });
+  expect(copy.layoutStyleValue.value.transform).toEqual([
+    { translateX: 80 },
+    { translateY: -25 }
+  ]);
+  mockContainer.pageY = 400;
+});
 
 it('matches the measured Flex item even when its style is removed mid-drag', async () => {
   let portal: ReturnType<typeof usePortalContext>;

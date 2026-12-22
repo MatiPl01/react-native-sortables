@@ -12,12 +12,6 @@ export type PropsWithDefaults<P extends AnyRecord, D extends AnyRecord> = Omit<
   Required<SharedProps> &
   RequiredBy<P, keyof D & keyof P>;
 
-const isDefaultValueGetter = <T>(
-  value: T | { get: () => T }
-): value is { get: () => T } => {
-  return typeof value === 'object' && value !== null && 'get' in value;
-};
-
 export default function usePropsWithDefaults<
   P extends SharedProps,
   D extends AnyRecord
@@ -36,13 +30,10 @@ export default function usePropsWithDefaults<
     if (props[k] !== undefined) {
       propsWithDefaults[k] = props[k];
     } else {
-      const defaultProp =
-        componentDefaultProps[key as keyof typeof componentDefaultProps] ??
-        DEFAULT_SHARED_PROPS[key as keyof typeof DEFAULT_SHARED_PROPS];
-
-      propsWithDefaults[k] = (
-        isDefaultValueGetter(defaultProp) ? defaultProp.get() : defaultProp
-      ) as P[keyof P];
+      propsWithDefaults[k] = (componentDefaultProps[key] ??
+        DEFAULT_SHARED_PROPS[
+          key as keyof typeof DEFAULT_SHARED_PROPS
+        ]) as P[keyof P];
     }
   }
 

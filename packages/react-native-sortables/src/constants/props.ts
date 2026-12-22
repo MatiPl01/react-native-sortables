@@ -9,19 +9,19 @@ import type {
 } from '../types';
 import { defaultKeyExtractor } from '../utils/keys';
 import { SortableItemEntering, SortableItemExiting } from './layoutAnimations';
-import { IS_ANDROID, IS_WEB, isFabric } from './platform';
+import { IS_WEB } from './platform';
 
 export const DEFAULT_SHARED_PROPS = {
   activationAnimationDuration: 300,
   activeItemOpacity: 1,
   activeItemScale: 1.1,
   activeItemShadowOpacity: 0.2,
-  animateScrollTo: { get: () => IS_ANDROID && isFabric() },
+  animateScrollTo: false,
   autoScrollActivationOffset: 75,
   autoScrollDirection: 'vertical',
   autoScrollEnabled: true,
   autoScrollExtrapolation: Extrapolation.EXTEND,
-  autoScrollInterval: { get: () => (IS_ANDROID && isFabric() ? 300 : 0) },
+  autoScrollInterval: 0,
   autoScrollMaxOverscroll: 50,
   autoScrollMaxVelocity: 1000,
   bringToFrontWhenActive: true,

@@ -47,7 +47,7 @@ function DraggableView({
   const [isHidden, setIsHidden] = useState(false);
   const activationAnimationProgress = useMutableValue(0);
   const isActive = useDerivedValue(() => activeItemKey.value === key);
-  const layoutStyleValue = useItemLayout(
+  const { layoutStyleValue, position } = useItemLayout(
     key,
     isActive,
     activationAnimationProgress
@@ -138,6 +138,7 @@ function DraggableView({
         gesture={gesture}
         isActive={isActive}
         itemKey={key}
+        position={position}
         onTeleport={setIsHidden}
       />
     </Fragment>

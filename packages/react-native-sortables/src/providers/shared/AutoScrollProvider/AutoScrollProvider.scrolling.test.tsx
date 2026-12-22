@@ -6,10 +6,14 @@ import { makeMutable } from 'react-native-reanimated';
 import type { Vector } from '../../../types';
 import { AutoScrollProvider, useAutoScrollContext } from './AutoScrollProvider';
 
+let mockIsAndroid = false;
 const mockScrollOffset = makeMutable(0);
+const mockScroll = jest.fn((y: number) => {
+  mockScrollOffset.value = Math.min(Math.max(y, 0), 1400);
+});
 const mockCommonValues = {
-  activeAnimationProgress: makeMutable(0),
   activeItemBroughtToFront: makeMutable(true),
+  activeItemKey: makeMutable<null | string>(null),
   containerRef: { current: null },
   touchPosition: makeMutable<null | Vector>(null)
 };
@@ -26,12 +30,18 @@ jest.mock('react-native-reanimated', () => {
       height: 600,
       pageY: ref === mockCommonValues.containerRef ? -mockScrollOffset.value : 0
     }),
-    scrollTo: (_: unknown, __: number, y: number) => {
-      mockScrollOffset.value = Math.min(Math.max(y, 0), 1400);
-    },
+    scrollTo: (_: unknown, __: number, y: number) => mockScroll(y),
     useScrollViewOffset: () => mockScrollOffset
   };
 });
+
+jest.mock('../../../constants/platform', () => ({
+  ...jest.requireActual<object>('../../../constants/platform'),
+  get IS_ANDROID() {
+    return mockIsAndroid;
+  },
+  isFabric: () => true
+}));
 
 jest.mock('../CommonValuesProvider', () => ({
   useCommonValuesContext: () => mockCommonValues
@@ -80,7 +90,7 @@ const dragTo = (y: number) => {
 
 async function startDrag(scrollOffset: number) {
   mockScrollOffset.value = scrollOffset;
-  mockCommonValues.activeAnimationProgress.value = 0;
+  mockCommonValues.activeItemKey.value = null;
 
   render(
     <AutoScrollProvider {...props}>
@@ -89,11 +99,36 @@ async function startDrag(scrollOffset: number) {
   );
 
   await dragTo(scrollOffset + 300);
-  mockCommonValues.activeAnimationProgress.value = 1;
+  mockCommonValues.activeItemKey.value = 'a';
   await advance(32);
 }
 
 describe('AutoScrollProvider', () => {
+  beforeEach(() => {
+    mockIsAndroid = false;
+  });
+
+  it('waits for Android scroll feedback and stops sending commands on release', async () => {
+    mockIsAndroid = true;
+    await startDrag(0);
+    mockScroll.mockClear().mockImplementationOnce(() => undefined);
+    await dragTo(600);
+    await advance(120);
+    expect(mockScroll).toHaveBeenCalledTimes(1);
+
+    mockScrollOffset.value = mockScroll.mock.calls[0]![0];
+    await advance(48);
+    expect(mockScrollOffset.value).toBeGreaterThan(
+      mockScroll.mock.calls[0]![0]
+    );
+
+    mockCommonValues.activeItemKey.value = null;
+    await advance(16);
+    mockScroll.mockClear();
+    await advance(500);
+    expect(mockScroll).not.toHaveBeenCalled();
+  });
+
   it('scrolls when the speed is below one pixel per frame', async () => {
     await startDrag(0);
 
@@ -104,19 +139,23 @@ describe('AutoScrollProvider', () => {
     expect(mockScrollOffset.value).toBeCloseTo(50, -1);
   });
 
-  it('scrolls back without a delay after the item was held at the content end', async () => {
-    await startDrag(1400);
+  it.each([false, true])(
+    'reverses immediately at a clamped end (Android %s)',
+    async android => {
+      mockIsAndroid = android;
+      await startDrag(1400);
 
-    // The scrollable stays at 1400, the target offset goes on to 1450
-    await dragTo(2000);
-    await advance(500);
+      // The scrollable stays at 1400, the target offset goes on to 1450
+      await dragTo(2000);
+      await advance(500);
 
-    // 20% into the start activation zone (1400-1475) is 200px/s
-    await dragTo(1460);
-    await advance(68);
+      // 20% into the start activation zone (1400-1475) is 200px/s
+      await dragTo(1460);
+      await advance(68);
 
-    expect(mockScrollOffset.value).toBeLessThan(1400);
-  });
+      expect(mockScrollOffset.value).toBeLessThan(1400);
+    }
+  );
 
   it('does not jump when the item returns to the activation zone', async () => {
     await startDrag(0);

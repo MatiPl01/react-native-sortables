@@ -11,7 +11,13 @@ import ActiveItemPortal from '../../../packages/react-native-sortables/src/compo
 
 jest.mock('@/components', () => {
   const { Text, View } = jest.requireActual<typeof ReactNative>('react-native');
-  return { FlexCell: Text, GridCard: Text, ScrollScreen: View, Section: View };
+  return {
+    FlexCell: Text,
+    GridCard: Text,
+    Screen: View,
+    ScrollScreen: View,
+    Section: View
+  };
 });
 
 jest.mock('zeego/context-menu', () => {

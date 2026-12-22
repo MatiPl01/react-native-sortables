@@ -11,7 +11,7 @@ import {
   useFrameCallback
 } from 'react-native-reanimated';
 
-import { EMPTY_OBJECT, IS_WEB } from '../../../constants';
+import { EMPTY_OBJECT, IS_ANDROID, IS_WEB, isFabric } from '../../../constants';
 import {
   useMutableValue,
   useSortableScrollOffset
@@ -37,6 +37,8 @@ type StateContextType = {
   startScrollOffset: number;
   targetScrollOffset: number;
   lastUpdateTimestamp?: number;
+  pendingFrom?: number;
+  viewportSize: number;
 };
 
 type AutoScrollProviderProps = PropsWithChildren<Required<AutoScrollSettings>>;
@@ -70,15 +72,14 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
   const scrollToOffset = useCallback(
     (offset: number, animated: boolean) => {
       'worklet';
-      if (Math.abs(offset - scrollOffset.value) < 1) {
-        return;
-      }
+      if (Math.abs(offset - scrollOffset.value) < 1) return false;
       scrollTo(
         scrollableRef,
         isVertical ? 0 : offset,
         isVertical ? offset : 0,
         animated
       );
+      return true;
     },
     [isVertical, scrollOffset, scrollableRef]
   );
@@ -150,7 +151,7 @@ type AutoScrollUpdaterProps = Omit<
   contentBounds: SharedValue<[Vector, Vector] | null>;
   isVertical: boolean;
   getSortableOffset: () => void;
-  scrollToOffset: (offset: number, animated: boolean) => void;
+  scrollToOffset: (offset: number, animated: boolean) => boolean;
 };
 
 function AutoScrollUpdater({
@@ -168,7 +169,7 @@ function AutoScrollUpdater({
   scrollOffset,
   scrollToOffset
 }: AutoScrollUpdaterProps) {
-  const { activeAnimationProgress, activeItemBroughtToFront, touchPosition } =
+  const { activeItemBroughtToFront, activeItemKey, touchPosition } =
     useCommonValuesContext();
 
   const scrollAxis = isVertical ? 'y' : 'x';
@@ -176,8 +177,9 @@ function AutoScrollUpdater({
   const [maxStartVelocity, maxEndVelocity] = toPair(autoScrollMaxVelocity);
   const maxOverscroll = toPair(autoScrollMaxOverscroll);
 
+  const waitForScroll = IS_ANDROID && isFabric() && !animateScrollTo;
   const isActive = useDerivedValue(
-    () => activeItemBroughtToFront.value && activeAnimationProgress.value === 1
+    () => activeItemBroughtToFront.value && activeItemKey.value !== null
   );
 
   const contentAxisBounds = useDerivedValue<[number, number] | null>(() => {
@@ -204,21 +206,15 @@ function AutoScrollUpdater({
       'worklet';
       const ctx = context.value;
       const bounds = contentAxisBounds.value;
-      const scrollableMeasurements = measure(scrollableRef);
-      if (!ctx || !bounds || !scrollableMeasurements) {
-        return;
-      }
+      if (!ctx || !bounds || !distance) return;
 
-      const scrollableSize =
-        scrollableMeasurements[isVertical ? 'height' : 'width'];
+      // Avoid queuing scroll commands while Android Fabric is still committing
+      // the previous offset. A change of direction can always interrupt it.
+      const offset = scrollOffset.value;
+      const lead = (ctx.targetScrollOffset - offset) * Math.sign(distance);
+      if (ctx.pendingFrom === offset && lead > 0) return;
 
-      // Start from the real offset when the target is behind it, which happens
-      // when the direction changes after the target went past what the scrollable
-      // can reach (differences below 1px are just rounding of the real offset)
-      const lead =
-        (scrollOffset.value - ctx.targetScrollOffset) * Math.sign(distance);
-      const baseOffset =
-        lead >= 1 ? scrollOffset.value : ctx.targetScrollOffset;
+      const baseOffset = lead <= -1 ? offset : ctx.targetScrollOffset;
 
       let newScrollOffset = 0;
 
@@ -226,15 +222,15 @@ function AutoScrollUpdater({
         // scroll down
         newScrollOffset = Math.min(
           baseOffset + distance,
-          ctx.sortableOffset - scrollableSize + bounds[1] + maxOverscroll[1]
+          ctx.sortableOffset - ctx.viewportSize + bounds[1] + maxOverscroll[1]
         );
-      } else if (distance < 0) {
+      } else {
         // scroll up
         newScrollOffset = Math.max(
           baseOffset + distance,
           ctx.sortableOffset + bounds[0] - maxOverscroll[0]
         );
-      } else return;
+      }
 
       // Sub-pixel steps must add up, otherwise slow speeds would never scroll
       if (newScrollOffset === ctx.targetScrollOffset) {
@@ -242,16 +238,16 @@ function AutoScrollUpdater({
       }
 
       ctx.targetScrollOffset = newScrollOffset;
-      scrollToOffset(newScrollOffset, animated);
+      const sent = scrollToOffset(newScrollOffset, animated);
+      ctx.pendingFrom = waitForScroll && sent ? offset : undefined;
     },
     [
       context,
       scrollOffset,
       scrollToOffset,
+      waitForScroll,
       contentAxisBounds,
-      maxOverscroll,
-      isVertical,
-      scrollableRef
+      maxOverscroll
     ]
   );
 
@@ -261,8 +257,10 @@ function AutoScrollUpdater({
       const ctx = context.value;
       if (!ctx?.progress) {
         // The time outside the activation zone must not count as elapsed time
-        if (ctx) {
+        if (ctx?.lastUpdateTimestamp !== undefined) {
           ctx.lastUpdateTimestamp = undefined;
+          ctx.pendingFrom = undefined;
+          ctx.targetScrollOffset = scrollOffset.value;
         }
         return;
       }
@@ -294,6 +292,7 @@ function AutoScrollUpdater({
     [
       context,
       scrollBy,
+      scrollOffset,
       maxStartVelocity,
       maxEndVelocity,
       autoScrollInterval,
@@ -319,7 +318,8 @@ function AutoScrollUpdater({
       progress: 0,
       sortableOffset: getSortableOffset() ?? 0,
       startScrollOffset: scrollOffset.value,
-      targetScrollOffset: scrollOffset.value
+      targetScrollOffset: scrollOffset.value,
+      viewportSize: 0
     };
 
     runOnJS(toggleFrameCallback)(true);
@@ -361,6 +361,7 @@ function AutoScrollUpdater({
 
       const scrollableSize =
         scrollableMeasurements[isVertical ? 'height' : 'width'];
+      ctx.viewportSize = scrollableSize;
       const containerPos = ctx.sortableOffset - scrollOffset.value;
 
       ctx.progress = calculateRawProgress(

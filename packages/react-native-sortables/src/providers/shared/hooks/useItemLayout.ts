@@ -163,7 +163,7 @@ export default function useItemLayout(
   key: string,
   isActive: SharedValue<boolean>,
   activationAnimationProgress: SharedValue<number>
-): SharedValue<ViewStyle> {
+) {
   const {
     activeItemKey,
     activeItemPosition,
@@ -285,9 +285,12 @@ export default function useItemLayout(
     }
   );
 
-  return isFabric() || IS_WEB
-    ? // eslint-disable-next-line react-hooks/rules-of-hooks
-      useItemLayoutFabric(position, layoutPosition, zIndex)
-    : // eslint-disable-next-line react-hooks/rules-of-hooks
-      useItemLayoutPaper(position, zIndex);
+  const layoutStyleValue =
+    isFabric() || IS_WEB
+      ? // eslint-disable-next-line react-hooks/rules-of-hooks
+        useItemLayoutFabric(position, layoutPosition, zIndex)
+      : // eslint-disable-next-line react-hooks/rules-of-hooks
+        useItemLayoutPaper(position, zIndex);
+
+  return { layoutStyleValue, position };
 }

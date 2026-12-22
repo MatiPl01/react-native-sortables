@@ -7,7 +7,7 @@ import { AutoScrollProvider, useAutoScrollContext } from './AutoScrollProvider';
 
 const mockSetActive = jest.fn();
 const mockFrame = jest.fn();
-const mockActiveAnimationProgress = makeMutable(0);
+const mockActiveItemKey = makeMutable<null | string>(null);
 const mockHasDragged = makeMutable(false);
 const mockTouchPosition = makeMutable({ x: 0, y: 250 });
 
@@ -35,8 +35,8 @@ jest.mock('react-native-reanimated', () => {
 
 jest.mock('../CommonValuesProvider', () => ({
   useCommonValuesContext: () => ({
-    activeAnimationProgress: mockActiveAnimationProgress,
     activeItemBroughtToFront: mockHasDragged,
+    activeItemKey: mockActiveItemKey,
     containerRef: { current: null },
     touchPosition: mockTouchPosition
   })
@@ -78,7 +78,7 @@ const flush = () =>
 describe('AutoScrollProvider', () => {
   beforeEach(() => {
     mockHasDragged.value = false;
-    mockActiveAnimationProgress.value = 0;
+    mockActiveItemKey.value = null;
   });
 
   it('does not run the frame callback before an item is activated', async () => {
@@ -91,7 +91,7 @@ describe('AutoScrollProvider', () => {
   it('waits for movement before starting auto scroll after pickup', () => {
     render(<Provider enabled />);
     act(() => {
-      mockActiveAnimationProgress.value = 1;
+      mockActiveItemKey.value = 'a';
     });
     flush();
     expect(mockSetActive).not.toHaveBeenCalledWith(true);
@@ -108,7 +108,7 @@ describe('AutoScrollProvider', () => {
     const { rerender } = render(<Provider enabled />);
     flush();
     act(() => {
-      mockActiveAnimationProgress.value = 1;
+      mockActiveItemKey.value = 'a';
     });
     flush();
     expect(mockSetActive).toHaveBeenLastCalledWith(true);

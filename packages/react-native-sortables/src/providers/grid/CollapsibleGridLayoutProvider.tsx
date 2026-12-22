@@ -8,7 +8,7 @@ import {
 } from 'react-native-reanimated';
 
 import CollapsibleItem from '../../components/grid/CollapsibleItem';
-import { IS_WEB } from '../../constants';
+import { IS_ANDROID, IS_WEB } from '../../constants';
 import {
   clearAnimatedTimeout,
   setAnimatedTimeout,
@@ -67,6 +67,12 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
 type StateContextType = CollapseAnchorState & {
   phase: 'idle' | 'resetting' | 'resizing';
   measureTimeoutId: number;
+  expansionScroll?: {
+    key: string;
+    origin: number;
+    correction: number;
+    progress: number;
+  };
   droppedItem: null | { offset: number; size: number };
 };
 
@@ -105,6 +111,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       activeItemKey,
       containerId,
       containerRef,
+      itemCurrentPositions,
       itemLayoutPositions,
       prevActiveItemKey
     } = common;
@@ -215,7 +222,10 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       ({ dropped, isActive }) => {
         const ctx = context.value;
         clearAnimatedTimeout(ctx.measureTimeoutId);
-        if (isActive) return;
+        if (isActive) {
+          ctx.expansionScroll = undefined;
+          return;
+        }
 
         ctx.anchor = undefined;
         if (!isCollapsed() || ctx.phase === 'resetting') return;
@@ -223,7 +233,9 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         if (!dropped) {
           // Keep the collapsed positions while onDragEnd updates the content.
           ctx.dropSizes = layoutSizes.value;
-          if (!measureItems) return;
+          // Fabric on Android can paint the unconstrained measurement pass.
+          // Let the natural layout report any new sizes after expansion instead.
+          if (IS_ANDROID || !measureItems) return;
 
           ctx.measureTimeoutId = setAnimatedTimeout(() => {
             if (activeAnimationProgress.value > 0) measureItems();
@@ -236,32 +248,54 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       }
     );
 
+    const getScrollCorrection = useCallback(
+      (offset: number, size: number) => {
+        'worklet';
+        if (!scrollableRef || !scrollPadding) return 0;
+        const container = measure(containerRef);
+        const viewport = measure(scrollableRef);
+        if (!container || !viewport) return 0;
+
+        const page = vertical ? 'pageY' : 'pageX';
+        const start = offset + container[page] - viewport[page];
+        const min = scrollPadding[0];
+        const max = viewport[dimension] - size - scrollPadding[1];
+        // Center the item if it cannot fit between the padded edges.
+        const target = min > max ? (min + max) / 2 : clamp(start, min, max);
+        return start - target;
+      },
+      [containerRef, dimension, scrollableRef, scrollPadding, vertical]
+    );
+
     const keepDroppedItemInView = useCallback(() => {
       'worklet';
       const item = context.value.droppedItem;
       context.value.droppedItem = null;
-      if (!item || !scrollBy || !scrollableRef || !scrollPadding) return;
+      if (item) scrollBy?.(getScrollCorrection(item.offset, item.size), true);
+    }, [context, getScrollCorrection, scrollBy]);
 
-      const container = measure(containerRef);
-      const viewport = measure(scrollableRef);
-      if (!container || !viewport) return;
-
-      const page = vertical ? 'pageY' : 'pageX';
-      const start = item.offset + container[page] - viewport[page];
-      const min = scrollPadding[0];
-      const max = viewport[dimension] - item.size - scrollPadding[1];
-      // Center the item if it cannot fit between the padded edges.
-      const target = min > max ? (min + max) / 2 : clamp(start, min, max);
-      scrollBy(start - target, true);
-    }, [
-      containerRef,
-      context,
-      dimension,
-      scrollableRef,
-      scrollBy,
-      scrollPadding,
-      vertical
-    ]);
+    const expansionProgress = IS_ANDROID && scrollBy ? resizeProgress : null;
+    useAnimatedReaction(
+      () => expansionProgress?.value,
+      progress => {
+        const scroll = context.value.expansionScroll;
+        if (!scroll || progress === undefined || !scrollBy || !scrollOffset) {
+          return;
+        }
+        const { correction, key, origin } = scroll;
+        const position = progress
+          ? itemCurrentPositions.value[key]?.value
+          : itemLayoutPositions.value[key];
+        if (position) {
+          const target =
+            position[axis] -
+            origin +
+            correction * (1 - progress / scroll.progress);
+          scrollBy(Math.max(0, target) - scrollOffset.value, false);
+        }
+        if (!progress) context.value.expansionScroll = undefined;
+      }
+    );
 
     const adaptLayoutProps = useCallback(
       (
@@ -327,6 +361,30 @@ const { CollapsibleGridLayoutProvider } = createProvider(
             itemCrossOffset - oldOffset,
             -available
           );
+          if (IS_ANDROID && scrollBy && scrollOffset) {
+            // Moving every row and scrolling by the full distance in separate
+            // Android commits can expose an unrelated part of the list.
+            const correction =
+              itemCrossSize === null
+                ? 0
+                : getScrollCorrection(
+                    itemCrossOffset - scrollDistance,
+                    itemCrossSize
+                  );
+            const progress = resizeProgress.value;
+            if (progress && duration) {
+              ctx.expansionScroll = {
+                correction,
+                key: itemKey,
+                origin: oldOffset - scrollOffset.value,
+                progress
+              };
+            } else {
+              scrollBy(scrollDistance + correction, false);
+            }
+            setOffset(null);
+            return props;
+          }
           if (scrollPadding && itemCrossSize !== null) {
             ctx.droppedItem = { offset: itemCrossOffset, size: itemCrossSize };
           }
@@ -369,11 +427,15 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         axis,
         context,
         dimension,
+        duration,
         getAnchorShift,
+        getScrollCorrection,
         hasDragged,
         itemLayoutPositions,
         keepDroppedItemInView,
         prevActiveItemKey,
+        resizeProgress,
+        scrollBy,
         scrollPadding,
         scrollOffset,
         scrollableRef,
