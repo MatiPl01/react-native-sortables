@@ -53,36 +53,15 @@ The components above which the active item should be rendered.
 
 ## How It Works?
 
-The Portal Provider creates a separate portal outlet component higher in the view hierarchy. When an item becomes active, it is teleported to this outlet, allowing it to be rendered on top of other components. The provider synchronizes the position of the teleported item with the original item and manages the visibility of the original item while it is being dragged.
-
-This approach ensures a smooth transition between the item rendered within the sortable component and the one rendered in the portal.
+When you pick up a card, the portal shows a copy above the list. The original stays hidden and keeps handling the drag. When you drop the card, the original becomes visible again.
 
 ## Remarks
 
 ### Keeping item state during a drag
 
-The portal mounts a copy of the active item. The original stays hidden to keep handling the gesture. Each copy has its own React state and native views, so an uncontrolled text input can appear empty during a drag.
+The copy starts with its own React state. For example, a favorite star set with `useState` can disappear during a drag and return on drop. Use [`useItemState`](../hooks/useItemState.mdx) to keep it visible.
 
-Use `useItemState` for temporary UI state that should follow the item, such as a draft or a favorite flag.
-
-```tsx
-import { TextInput } from 'react-native';
-import { useItemState } from 'react-native-sortables';
-
-function DraftInput() {
-  const [text, setText] = useItemState('draft', '');
-  return <TextInput value={text} onChangeText={setText} />;
-}
-```
-
-- Give each field a stable name, unique within the item. The two copies use it to find the same value.
-- As with `useState`, you can pass an initial value or a function that creates it. Reordering and pickup reuse the stored value. Removing the item resets it.
-- During a drag, only the portal copy receives edits. Use an updater like `setStarred(value => !value)` to read the latest value from either copy.
-- Keep values that affect the item's size or need to be saved in the list data.
-
-Each list owns its state. If a card contains a nested list, dragging the card mounts a new copy of that list. Keep values that need to follow the card in the outer item or your data.
-
-Both copies can run effects during a drag. Use `useIsInPortalOutlet()` to skip duplicate timers or subscriptions. Effects in the original see edits on drop.
+[Compare both hooks in the interactive example](../hooks/useItemState.mdx#example).
 
 ### Layout Animations
 
