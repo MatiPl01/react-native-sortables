@@ -98,8 +98,8 @@ function useItemLayoutFabric(
 ): SharedValue<ViewStyle> {
   const {
     activeItemDropped,
-    indexToKey,
     isStackingOrderDesc,
+    itemCount,
     usesAbsoluteLayout
   } = useCommonValuesContext();
   const transformStartPosition = useMutableValue<null | Vector>(null);
@@ -132,7 +132,7 @@ function useItemLayoutFabric(
       // Mount unmeasured cells above their siblings. Moving a focused Android
       // view around a new cell in the native stack can reset its input focus.
       return IS_ANDROID && !isStackingOrderDesc
-        ? { ...HIDDEN_STYLE, zIndex: indexToKey.value.length }
+        ? { ...HIDDEN_STYLE, zIndex: itemCount.value }
         : HIDDEN_STYLE;
     }
 

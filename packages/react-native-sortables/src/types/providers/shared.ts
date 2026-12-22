@@ -87,6 +87,7 @@ export type CommonValuesContextType =
 
       // ORDER
       indexToKey: SharedValue<Array<string>>;
+      itemCount: SharedValue<number>;
       keyToIndex: SharedValue<Record<string, number>>;
 
       // POSITIONS
