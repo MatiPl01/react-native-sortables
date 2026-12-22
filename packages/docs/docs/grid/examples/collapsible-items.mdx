@@ -37,7 +37,7 @@ Give the [handle](../props.mdx#customhandle) enough room to stay on the same row
 
 ## When content changes
 
-If you update a card in `onDragEnd`, keep the [drop animation](../props.mdx#dropanimationduration) enabled for a smoother resize. Content that loads later can cause a second resize.
+If you update a card in `onDragEnd`, keep the [drop animation](../props.mdx#dropanimationduration) enabled for a smoother resize. On Android, cards expand to their previous size, then adjust to any new content. Content that loads later can cause a second resize on any platform.
 
 <details>
   <summary>Migrating from manual resizing</summary>

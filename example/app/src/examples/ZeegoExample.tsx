@@ -71,16 +71,14 @@ function AndroidMenu({
 }: PropsWithChildren<{ dismissRef: DismissRef }>) {
   const [menuKey, dismissMenu] = useReducer(increment, 0);
 
-  // Zeego has no Android dismiss command, so remount only the open menu.
-  function handleOpenChange(open: boolean) {
-    if (open) dismissRef.current = dismissMenu;
-    else if (dismissRef.current === dismissMenu) dismissRef.current = null;
-  }
-
+  // The Android long press may still be pending when the drag starts.
   return (
-    <Menu.Root key={menuKey} onOpenChange={handleOpenChange}>
-      {children}
-    </Menu.Root>
+    <View
+      onTouchStart={() => {
+        dismissRef.current = dismissMenu;
+      }}>
+      <Menu.Root key={menuKey}>{children}</Menu.Root>
+    </View>
   );
 }
 

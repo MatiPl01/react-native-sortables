@@ -1,19 +1,24 @@
-import { LayoutAnimationConfig } from 'react-native-reanimated';
+import {
+  LayoutAnimationConfig,
+  type SharedValue
+} from 'react-native-reanimated';
 
 import {
   ItemOutlet,
   useCommonValuesContext,
   useTeleportedItemLayout
 } from '../../../providers';
+import type { Vector } from '../../../types';
 import ItemCell, { type ItemCellProps } from './ItemCell';
 
 export type TeleportedItemCellProps = Pick<
   ItemCellProps,
   'activationAnimationProgress' | 'baseStyle' | 'isActive' | 'itemKey'
->;
+> & { position: SharedValue<null | Vector> };
 
 export default function TeleportedItemCell({
   baseStyle,
+  position,
   ...item
 }: TeleportedItemCellProps) {
   const {
@@ -28,7 +33,8 @@ export default function TeleportedItemCell({
     item.itemKey,
     item.isActive,
     item.activationAnimationProgress,
-    matchSourceSize
+    matchSourceSize,
+    position
   );
 
   return (

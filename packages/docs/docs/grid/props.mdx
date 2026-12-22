@@ -513,27 +513,21 @@ Controls how the scroll velocity behaves beyond the activation offset threshold.
 
 ### autoScrollInterval
 
-Interval between consecutive `scrollTo` calls, in milliseconds.
+Minimum time between scroll updates, in milliseconds. By default, auto scroll follows the display's refresh rate.
 
 | type     | default | required |
 | -------- | ------- | -------- |
-| `number` | 0\*     | NO       |
-
-\*Defaults to `300` on **Android** with the **New Architecture** and `0` everywhere else.
+| `number` | 0       | NO       |
 
 ---
 
 ### animateScrollTo
 
-Whether `scrollTo` calls should be animated.
-
-The main purpose of this prop is to ensure that scroll position changes are animated when `autoScrollInterval` is set to a large value.
+Animate each scroll update. Enable this if you use a longer [autoScrollInterval](#autoscrollinterval) and want smoother movement between updates.
 
 | type      | default | required |
 | --------- | ------- | -------- |
-| `boolean` | false\* | NO       |
-
-\*Defaults to `true` on **Android** with the **New Architecture** and `false` everywhere else.
+| `boolean` | false   | NO       |
 
 ---
 

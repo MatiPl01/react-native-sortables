@@ -1,16 +1,18 @@
+import { useRef } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput as NativeTextInput,
   View
 } from 'react-native';
 import { TextInput } from 'react-native-gesture-handler';
 import type { SortableGridRenderItem } from 'react-native-sortables';
 import Sortable, { useItemState } from 'react-native-sortables';
 
-import { ScrollScreen } from '@/components';
-import { IS_IOS } from '@/constants';
+import { Screen } from '@/components';
+import { IS_ANDROID, IS_IOS } from '@/constants';
 import { colors, radius, sizes, spacing, text } from '@/theme';
 
 const DATA = Array.from({ length: 20 }, (_, index) => ({
@@ -41,14 +43,31 @@ const renderExerciseItem: SortableGridRenderItem<(typeof DATA)[number]> = ({
 }) => <ExerciseInput name={item.name} />;
 
 export default function InputFocusExample() {
+  const scrollRef = useRef<ScrollView>(null);
+
+  function revealFocusedInput() {
+    const viewport = scrollRef.current?.getNativeScrollRef();
+    const input = NativeTextInput.State.currentlyFocusedInput();
+    if (!viewport || !input || !viewport.contains(input)) return;
+
+    const overflow =
+      input.getBoundingClientRect().bottom +
+      spacing.md -
+      viewport.getBoundingClientRect().bottom;
+    if (overflow > 0) {
+      scrollRef.current?.scrollTo({ y: viewport.scrollTop + overflow });
+    }
+  }
+
   return (
-    <KeyboardAvoidingView
-      behavior={IS_IOS ? 'height' : 'padding'}
-      keyboardVerticalOffset={IS_IOS ? 100 : 80}
-      style={styles.flex}>
-      <ScrollScreen
+    <Screen includeNavBarHeight noPadding>
+      <ScrollView
+        automaticallyAdjustKeyboardInsets={IS_IOS}
         contentContainerStyle={styles.container}
-        includeNavBarHeight>
+        keyboardShouldPersistTaps='handled'
+        ref={scrollRef}
+        removeClippedSubviews={false}
+        onLayout={IS_ANDROID ? revealFocusedInput : undefined}>
         <Sortable.Grid
           activeItemScale={1.02}
           columnGap={spacing.md}
@@ -60,8 +79,8 @@ export default function InputFocusExample() {
           rowGap={spacing.sm}
           onDragStart={() => Keyboard.dismiss()}
         />
-      </ScrollScreen>
-    </KeyboardAvoidingView>
+      </ScrollView>
+    </Screen>
   );
 }
 
@@ -74,9 +93,6 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: spacing.md
-  },
-  flex: {
-    flex: 1
   },
   input: {
     backgroundColor: colors.background1,

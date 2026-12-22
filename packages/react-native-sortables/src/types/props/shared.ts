@@ -136,7 +136,7 @@ export type AutoScrollSettings = {
   autoScrollMaxVelocity: [number, number] | number;
   /** Interval between scrollTo calls in milliseconds.
    *
-   * @default 0 on iOS, 0 on Android (old architecture), 300 on Android (new architecture)
+   * @default 0
    */
   autoScrollInterval: number;
   /** Whether to animate scrollTo calls.
@@ -144,7 +144,7 @@ export type AutoScrollSettings = {
    * The main purpose of this prop is to ensure that scroll position changes
    * are animated when the autoScrollInterval is set to a large value.
    *
-   * @default true on Android with the New Architecture, false otherwise
+   * @default false
    */
   animateScrollTo: boolean;
 };

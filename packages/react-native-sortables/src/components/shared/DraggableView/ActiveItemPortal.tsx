@@ -33,7 +33,8 @@ export default function ActiveItemPortal({
   gesture,
   isActive,
   itemKey,
-  onTeleport
+  onTeleport,
+  position
 }: ActiveItemPortalProps) {
   const items = useItemsContext();
   const { measurePortalOutlet } = usePortalContext() ?? {};
@@ -83,7 +84,11 @@ export default function ActiveItemPortal({
       <CommonValuesContextProvider value={commonValuesContext}>
         <ItemsStoreProvider value={items}>
           <ItemContextProvider {...itemProps} gesture={gesture}>
-            <TeleportedItemCell {...itemProps} baseStyle={baseStyle} />
+            <TeleportedItemCell
+              {...itemProps}
+              baseStyle={baseStyle}
+              position={position}
+            />
           </ItemContextProvider>
         </ItemsStoreProvider>
       </CommonValuesContextProvider>

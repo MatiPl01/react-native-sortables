@@ -861,31 +861,56 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common.itemLayoutPositions.value.b?.y).toBe(before);
   });
 
-  it.each(['ios', 'android'])(
-    'positions the cards before scrolling on %s',
-    platform => {
-      mockIsAndroid = platform === 'android';
-      renderGrid({ scrollable: true });
-      const progress = startDrag('a', 10);
-      moveTo(170);
-      expect(common.indexToKey.value).toEqual(['b', 'c', 'd', 'a']);
+  it('positions the cards before scrolling on iOS', () => {
+    renderGrid({ scrollable: true });
+    const progress = startDrag('a', 10);
+    moveTo(170);
+    expect(common.indexToKey.value).toEqual(['b', 'c', 'd', 'a']);
 
-      act(() => {
-        drag.handleDragEnd('a', progress);
-      });
-      const before = common.itemLayoutPositions.value.a!.y;
-      act(() => {
-        common.activeItemDropped.value = true;
-      });
-      const shift = 3 * EXPANDED - before;
-      expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
-      expect(scrollTo).not.toHaveBeenCalled();
+    act(() => {
+      drag.handleDragEnd('a', progress);
+    });
+    const before = common.itemLayoutPositions.value.a!.y;
+    act(() => {
+      common.activeItemDropped.value = true;
+    });
+    const shift = 3 * EXPANDED - before;
+    expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
+    expect(scrollTo).not.toHaveBeenCalled();
 
-      advance(0); // first requestAnimationFrame in the React Native preset
-      expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
-      expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
-    }
-  );
+    advance(0); // first requestAnimationFrame in the React Native preset
+    expect(scrollTo).toHaveBeenCalledWith(scrollableRef, 0, shift, false);
+    expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
+  });
+
+  it('follows the dropped card throughout Android expansion without jumping to the end', () => {
+    mockIsAndroid = true;
+    mockIsFabric = true;
+    renderGrid({ autoAdjustOffsetScrollPadding: null, scrollable: true });
+    const activation = startDrag('a', 10);
+    moveTo(170);
+    advance(400);
+    act(() => drag.handleDragEnd('a', activation));
+    const top = common.itemLayoutPositions.value.a!.y;
+    const distance = 3 * EXPANDED - top;
+    jest.mocked(scrollTo).mockClear();
+
+    advance(430);
+    const calls = jest.mocked(scrollTo).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    const halfway = calls[calls.length - 1]![2];
+    expect(halfway).toBeGreaterThan(0);
+    expect(halfway).toBeLessThan(distance);
+
+    advance(400);
+    expect(scrollTo).toHaveBeenLastCalledWith(
+      scrollableRef,
+      0,
+      distance,
+      false
+    );
+    expect(common.itemCurrentPositions.value.a!.value?.y).toBe(3 * EXPANDED);
+  });
 
   it.each(['before', 'after'])(
     'resets the offset when all cards fit %s release',
