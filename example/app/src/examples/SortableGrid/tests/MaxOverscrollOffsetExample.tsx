@@ -28,11 +28,11 @@ export default function MaxOverscrollOffsetExample() {
         scrollToOverflowEnabled>
         <Sortable.Grid
           autoScrollMaxOverscroll={[200, 300]}
-          columnGap={spacing.md}
+          columnGap={spacing.sm}
           columns={3}
           data={DATA}
           renderItem={renderItem}
-          rowGap={spacing.md}
+          rowGap={spacing.xs}
           scrollableRef={scrollableRef}
           debug
         />
@@ -43,6 +43,6 @@ export default function MaxOverscrollOffsetExample() {
 
 const styles = StyleSheet.create({
   container: {
-    padding: spacing.md
+    padding: spacing.sm
   }
 });

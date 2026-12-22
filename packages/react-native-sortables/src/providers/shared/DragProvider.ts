@@ -6,6 +6,7 @@ import type {
 import type { SharedValue } from 'react-native-reanimated';
 import { withTiming } from 'react-native-reanimated';
 
+import { IS_WEB } from '../../constants';
 import { useHaptics } from '../../integrations/haptics';
 import {
   clearAnimatedTimeout,
@@ -233,8 +234,9 @@ const { DragProvider, useDragContext } = createProvider('Drag')<
       if (
         !touch ||
         !canStartDrag() ||
-        // Absolute layout is not applied yet
-        !usesAbsoluteLayout.value ||
+        // On web a resize can remount the list just before the press.
+        // Check the layout at activation, after the long press delay.
+        (!IS_WEB && !usesAbsoluteLayout.value) ||
         // Another item is already being touched/activated
         activationAnimationProgress.value > 0 ||
         activeItemKey.value !== null

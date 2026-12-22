@@ -15,7 +15,9 @@ export default function PlaygroundExample() {
         {/* You can render anything within the Sortable.Flex component */}
         {DATA.map(item => (
           <View key={item} style={styles.cell}>
-            <Text style={styles.text}>{item}</Text>
+            <Text numberOfLines={1} style={styles.text}>
+              {item}
+            </Text>
           </View>
         ))}
       </Sortable.Flex>

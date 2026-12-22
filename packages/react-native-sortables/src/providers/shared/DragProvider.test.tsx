@@ -94,6 +94,15 @@ function Grid({ horizontal, ...props }: GridProps) {
   );
 }
 
+function measureGrid() {
+  act(() => {
+    measurements.handleContainerMeasurement(300, 100);
+    KEYS.forEach(key =>
+      measurements.handleItemMeasurement(key, { height: 100, width: 100 })
+    );
+  });
+}
+
 function renderGrid(props: GridProps = {}, onRender?: () => void) {
   const grid = <Grid {...props} />;
   const view = render(
@@ -105,12 +114,7 @@ function renderGrid(props: GridProps = {}, onRender?: () => void) {
       grid
     )
   );
-  act(() => {
-    measurements.handleContainerMeasurement(300, 100);
-    KEYS.forEach(key =>
-      measurements.handleItemMeasurement(key, { height: 100, width: 100 })
-    );
-  });
+  measureGrid();
   advance(200); // absolute layout is enabled after a timeout
   return view;
 }
@@ -155,6 +159,27 @@ function activate(key: string, sortable = { common, drag }) {
 }
 
 describe('DragProvider', () => {
+  it('lets a web press start while the list is still measuring', () => {
+    mockIsWeb = true;
+    render(<Grid />);
+    const progress = makeMutable(0);
+    act(() => drag.handleTouchStart(touchEvent, 'a', progress, noop, noop));
+    measureGrid();
+    advance(300);
+    expect(common.activeItemKey.value).toBe('a');
+  });
+
+  it('cancels a web press released before measurement finishes', () => {
+    mockIsWeb = true;
+    render(<Grid />);
+    const progress = makeMutable(0);
+    act(() => drag.handleTouchStart(touchEvent, 'a', progress, noop, noop));
+    act(() => drag.handleDragEnd('a', progress));
+    measureGrid();
+    advance(300);
+    expect(common.activeItemKey.value).toBeNull();
+  });
+
   it.each([
     { ratio: 0.4, snap: true },
     { ratio: 0.1, snap: false }
