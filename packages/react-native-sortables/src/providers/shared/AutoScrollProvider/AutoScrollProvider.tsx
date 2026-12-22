@@ -27,16 +27,14 @@ import { useCommonValuesContext } from '../CommonValuesProvider';
 import useDebugHelpers from './useDebugHelpers';
 import { calculateRawProgress } from './utils';
 
-// Maximum elapsed time multiplier to prevent excessive scrolling distances when app lags
-const MAX_ELAPSED_TIME_MULTIPLIER = 2;
-const MIN_ELAPSED_TIME_CAP = 100;
+// Limit the distance covered by a single frame after a stall.
+const MAX_FRAME_DURATION_MS = 100;
 
 type StateContextType = {
   progress: number;
   sortableOffset: number;
   startScrollOffset: number;
   targetScrollOffset: number;
-  lastUpdateTimestamp?: number;
   pendingFrom?: number;
   viewportSize: number;
 };
@@ -87,9 +85,6 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
   const scrollBy = useCallback(
     (distance: number, animated: boolean) => {
       'worklet';
-      if (Math.abs(distance) < 1) {
-        return;
-      }
       scrollToOffset(scrollOffset.value + distance, animated);
     },
     [scrollToOffset, scrollOffset]
@@ -150,15 +145,13 @@ type AutoScrollUpdaterProps = Omit<
   scrollOffset: SharedValue<number>;
   contentBounds: SharedValue<[Vector, Vector] | null>;
   isVertical: boolean;
-  getSortableOffset: () => void;
+  getSortableOffset: () => null | number;
   scrollToOffset: (offset: number, animated: boolean) => boolean;
 };
 
 function AutoScrollUpdater({
-  animateScrollTo,
   autoScrollActivationOffset,
   autoScrollExtrapolation,
-  autoScrollInterval,
   autoScrollMaxOverscroll,
   autoScrollMaxVelocity,
   contentBounds,
@@ -177,7 +170,7 @@ function AutoScrollUpdater({
   const [maxStartVelocity, maxEndVelocity] = toPair(autoScrollMaxVelocity);
   const maxOverscroll = toPair(autoScrollMaxOverscroll);
 
-  const waitForScroll = IS_ANDROID && isFabric() && !animateScrollTo;
+  const waitForScroll = IS_ANDROID && isFabric();
   const isActive = useDerivedValue(
     () => activeItemBroughtToFront.value && activeItemKey.value !== null
   );
@@ -201,8 +194,8 @@ function AutoScrollUpdater({
     );
   }
 
-  const scrollBy = useCallback(
-    (distance: number, animated: boolean) => {
+  const advanceScroll = useCallback(
+    (distance: number) => {
       'worklet';
       const ctx = context.value;
       const bounds = contentAxisBounds.value;
@@ -238,7 +231,7 @@ function AutoScrollUpdater({
       }
 
       ctx.targetScrollOffset = newScrollOffset;
-      const sent = scrollToOffset(newScrollOffset, animated);
+      const sent = scrollToOffset(newScrollOffset, false);
       ctx.pendingFrom = waitForScroll && sent ? offset : undefined;
     },
     [
@@ -252,52 +245,20 @@ function AutoScrollUpdater({
   );
 
   const frameCallbackFunction = useCallback(
-    ({ timestamp }: FrameInfo) => {
+    ({ timeSincePreviousFrame }: FrameInfo) => {
       'worklet';
-      const ctx = context.value;
-      if (!ctx?.progress) {
-        // The time outside the activation zone must not count as elapsed time
-        if (ctx?.lastUpdateTimestamp !== undefined) {
-          ctx.lastUpdateTimestamp = undefined;
-          ctx.pendingFrom = undefined;
-          ctx.targetScrollOffset = scrollOffset.value;
-        }
-        return;
-      }
-
-      ctx.lastUpdateTimestamp ??= timestamp;
-      const elapsedTime = timestamp - ctx.lastUpdateTimestamp;
-      if (elapsedTime < autoScrollInterval) {
-        return;
-      }
-
-      // Cap the elapsed time to prevent excessive scrolling distances when app lags
-      const maxElapsedTime = Math.max(
-        autoScrollInterval * MAX_ELAPSED_TIME_MULTIPLIER,
-        MIN_ELAPSED_TIME_CAP
-      );
-      const cappedElapsedTime = Math.min(elapsedTime, maxElapsedTime);
-      ctx.lastUpdateTimestamp = timestamp;
+      const progress = context.value?.progress;
+      if (!progress || !timeSincePreviousFrame) return;
 
       const velocity = interpolate(
-        ctx.progress,
+        progress,
         [-1, 0, 1],
         [-maxStartVelocity, 0, maxEndVelocity]
       );
-
-      const distance = velocity * (cappedElapsedTime / 1000);
-
-      scrollBy(distance, animateScrollTo);
+      const elapsed = Math.min(timeSincePreviousFrame, MAX_FRAME_DURATION_MS);
+      advanceScroll(velocity * (elapsed / 1000));
     },
-    [
-      context,
-      scrollBy,
-      scrollOffset,
-      maxStartVelocity,
-      maxEndVelocity,
-      autoScrollInterval,
-      animateScrollTo
-    ]
+    [advanceScroll, context, maxStartVelocity, maxEndVelocity]
   );
 
   // Started when an item is activated, must not run on every frame before that
@@ -364,7 +325,7 @@ function AutoScrollUpdater({
       ctx.viewportSize = scrollableSize;
       const containerPos = ctx.sortableOffset - scrollOffset.value;
 
-      ctx.progress = calculateRawProgress(
+      const progress = calculateRawProgress(
         position,
         containerPos,
         scrollableSize,
@@ -373,6 +334,12 @@ function AutoScrollUpdater({
         maxOverscroll,
         autoScrollExtrapolation
       );
+
+      if (!progress && ctx.progress) {
+        ctx.pendingFrom = undefined;
+        ctx.targetScrollOffset = scrollOffset.value;
+      }
+      ctx.progress = progress;
 
       if (debug) {
         debug?.updateDebugRects?.(containerPos, scrollableSize);
