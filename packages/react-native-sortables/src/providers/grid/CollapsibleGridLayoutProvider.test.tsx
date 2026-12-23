@@ -26,6 +26,7 @@ import {
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
+import * as androidExpansion from './hooks/useAndroidExpansionScroll';
 import * as collapseMeasurements from './hooks/useCollapseMeasurements';
 
 const KEYS = ['a', 'b', 'c', 'd'];
@@ -208,9 +209,11 @@ describe('Sortable.Grid collapseSize', () => {
   });
 
   it.each([false, true])(
-    'skips collapse measurements and cells in plain Grid and Flex (customHandle: %s)',
+    'skips collapse hooks in scrollable Grid and Flex without collapseSize (customHandle: %s)',
     customHandle => {
+      mockIsAndroid = true;
       mockIsFabric = true;
+      const expansion = jest.spyOn(androidExpansion, 'default');
       const gridMeasurements = jest.spyOn(collapseMeasurements, 'default');
       const cellMeasurements = jest.spyOn(
         collapseMeasurements,
@@ -229,11 +232,17 @@ describe('Sortable.Grid collapseSize', () => {
             customHandle={customHandle}
             data={['a']}
             renderItem={() => item}
+            scrollableRef={scrollableRef}
           />
-          <Sortable.Flex customHandle={customHandle}>{item}</Sortable.Flex>
+          <Sortable.Flex
+            customHandle={customHandle}
+            scrollableRef={scrollableRef}>
+            {item}
+          </Sortable.Flex>
         </GestureHandlerRootView>
       );
       expect(getAllByTestId('plain-item')).toHaveLength(2);
+      expect(expansion).not.toHaveBeenCalled();
       expect(gridMeasurements).not.toHaveBeenCalled();
       expect(cellMeasurements).not.toHaveBeenCalled();
     }
