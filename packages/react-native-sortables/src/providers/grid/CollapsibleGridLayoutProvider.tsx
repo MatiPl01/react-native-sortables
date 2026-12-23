@@ -42,10 +42,10 @@ import {
   type GridLayoutSettings
 } from './GridLayoutProvider';
 import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
-import useAndroidExpansionScroll from './hooks/useAndroidExpansionScroll';
 import useCollapseAnchor, {
   type CollapseAnchorState
 } from './hooks/useCollapseAnchor';
+import useExpansionScroll from './hooks/useExpansionScroll';
 
 const CommonValuesContextProvider = getContextProvider(CommonValuesContext);
 const CustomHandleContextProvider = getContextProvider(CustomHandleContext);
@@ -258,14 +258,12 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       [containerRef, dimension, scrollableRef, scrollPadding, vertical]
     );
 
-    const { containerStyle, scrollOnExpand } = IS_ANDROID
-      ? useAndroidExpansionScroll(
-          axis,
-          resizeProgress,
-          duration,
-          getScrollCorrection
-        )
-      : {};
+    const { containerStyle, scrollOnExpand } = useExpansionScroll(
+      axis,
+      resizeProgress,
+      duration,
+      getScrollCorrection
+    );
 
     const keepDroppedItemInView = useCallback(() => {
       'worklet';

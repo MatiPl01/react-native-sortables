@@ -19,7 +19,7 @@ type Expansion = {
   startProgress: number;
 };
 
-export default function useAndroidExpansionScroll(
+export default function useExpansionScroll(
   axis: 'x' | 'y',
   resizeProgress: SharedValue<number>,
   duration: number,

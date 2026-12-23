@@ -26,8 +26,9 @@ import {
   useMeasurementsContext
 } from '../shared';
 import { GRID_STRATEGIES, useGridLayoutContext } from './GridLayoutProvider';
-import * as androidExpansion from './hooks/useAndroidExpansionScroll';
 import * as collapseMeasurements from './hooks/useCollapseMeasurements';
+import * as expansionScroll from './hooks/useExpansionScroll';
+import useAndroidExpansionScroll from './hooks/useExpansionScroll.android';
 
 const KEYS = ['a', 'b', 'c', 'd'];
 const EXPANDED = 100;
@@ -76,6 +77,14 @@ const useCapturingStrategy: SortStrategyFactory = () => {
 };
 
 const noop = jest.fn();
+
+function mockAndroidFabric() {
+  mockIsAndroid = true;
+  mockIsFabric = true;
+  return jest
+    .spyOn(expansionScroll, 'default')
+    .mockImplementation(useAndroidExpansionScroll);
+}
 
 function mockViewport(height: number, gridStart: number) {
   jest.mocked(measure).mockImplementation(ref => ({
@@ -211,9 +220,7 @@ describe('Sortable.Grid collapseSize', () => {
   it.each([false, true])(
     'skips collapse hooks in scrollable Grid and Flex without collapseSize (customHandle: %s)',
     customHandle => {
-      mockIsAndroid = true;
-      mockIsFabric = true;
-      const expansion = jest.spyOn(androidExpansion, 'default');
+      const expansion = mockAndroidFabric();
       const gridMeasurements = jest.spyOn(collapseMeasurements, 'default');
       const cellMeasurements = jest.spyOn(
         collapseMeasurements,
@@ -872,6 +879,7 @@ describe('Sortable.Grid collapseSize', () => {
 
   it('positions the cards before scrolling on iOS', () => {
     renderGrid({ scrollable: true });
+    expect(adjustment?.containerStyle).toBeUndefined();
     const progress = startDrag('a', 10);
     moveTo(170);
     expect(common.indexToKey.value).toEqual(['b', 'c', 'd', 'a']);
@@ -895,8 +903,7 @@ describe('Sortable.Grid collapseSize', () => {
   it.each([0, 130, 300, 700])(
     'scrolls once on Android when expanding over %i ms',
     duration => {
-      mockIsAndroid = true;
-      mockIsFabric = true;
+      mockAndroidFabric();
       renderGrid({ collapseAnimationDuration: duration, scrollable: true });
       const activation = startDrag('a', 10);
       moveTo(170);
@@ -921,8 +928,7 @@ describe('Sortable.Grid collapseSize', () => {
   );
 
   it('keeps the card still as Android scrolls and releases a clamped offset', () => {
-    mockIsAndroid = true;
-    mockIsFabric = true;
+    mockAndroidFabric();
     const view = renderGrid({
       autoAdjustOffsetScrollPadding: null,
       scrollable: true
