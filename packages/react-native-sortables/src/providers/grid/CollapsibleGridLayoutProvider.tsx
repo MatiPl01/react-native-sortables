@@ -3,7 +3,6 @@ import {
   clamp,
   measure,
   useAnimatedReaction,
-  useAnimatedStyle,
   useDerivedValue,
   withTiming
 } from 'react-native-reanimated';
@@ -46,6 +45,7 @@ import { calculateItemCrossOffset } from './GridLayoutProvider/utils';
 import useCollapseAnchor, {
   type CollapseAnchorState
 } from './hooks/useCollapseAnchor';
+import useExpansionScroll from './hooks/useExpansionScroll';
 
 const CommonValuesContextProvider = getContextProvider(CommonValuesContext);
 const CustomHandleContextProvider = getContextProvider(CustomHandleContext);
@@ -68,12 +68,6 @@ function limitSizes(sizes: ItemSizes, limit: number): ItemSizes {
 type StateContextType = CollapseAnchorState & {
   phase: 'idle' | 'resetting' | 'resizing';
   measureTimeoutId: number;
-  expansionScroll?: {
-    key: string;
-    origin: number;
-    correction: number;
-    progress: number;
-  };
   droppedItem: null | { offset: number; size: number };
 };
 
@@ -112,7 +106,6 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       activeItemKey,
       containerId,
       containerRef,
-      itemCurrentPositions,
       itemLayoutPositions,
       prevActiveItemKey
     } = common;
@@ -120,7 +113,6 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       useAutoScrollContext() ?? {};
 
     const resizeProgress = useMutableValue(0);
-    const scrollShift = useMutableValue(0);
     const timing = useDerivedValue(() => ({ duration }));
     const additionalCrossOffset = useMutableValue<null | number>(null);
     const layoutRequestId = useMutableValue(0);
@@ -224,11 +216,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       ({ dropped, isActive }) => {
         const ctx = context.value;
         clearAnimatedTimeout(ctx.measureTimeoutId);
-        if (isActive) {
-          ctx.expansionScroll = undefined;
-          scrollShift.value = 0;
-          return;
-        }
+        if (isActive) return;
 
         ctx.anchor = undefined;
         if (!isCollapsed() || ctx.phase === 'resetting') return;
@@ -270,65 +258,19 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       [containerRef, dimension, scrollableRef, scrollPadding, vertical]
     );
 
+    const { containerStyle, scrollOnExpand } = useExpansionScroll(
+      axis,
+      resizeProgress,
+      duration,
+      getScrollCorrection
+    );
+
     const keepDroppedItemInView = useCallback(() => {
       'worklet';
       const item = context.value.droppedItem;
       context.value.droppedItem = null;
       if (item) scrollBy?.(getScrollCorrection(item.offset, item.size), true);
     }, [context, getScrollCorrection, scrollBy]);
-
-    const androidOffset = IS_ANDROID ? scrollOffset : undefined;
-
-    // Let Android scroll once at its own speed. Translate the grid by the
-    // difference to keep the card anchored while the rows expand.
-    useAnimatedReaction(
-      () => {
-        if (!androidOffset || !context.value.expansionScroll) return null;
-        return { offset: androidOffset.value, progress: resizeProgress.value };
-      },
-      frame => {
-        const scroll = context.value.expansionScroll;
-        if (!frame || !scroll) return;
-
-        const { correction, key, origin } = scroll;
-        const { offset, progress } = frame;
-        const position = progress
-          ? itemCurrentPositions.value[key]?.value
-          : itemLayoutPositions.value[key];
-        if (!position) {
-          scrollShift.value = 0;
-          context.value.expansionScroll = undefined;
-          return;
-        }
-
-        const target = origin - correction * (1 - progress / scroll.progress);
-        const shift = target - (position[axis] - offset);
-        scrollShift.value = shift;
-        if (progress) return;
-
-        // A short resize can finish first. Release the translation when the
-        // scroll reaches its target or stops at the edge of the viewport.
-        const finish = () => {
-          if (
-            context.value.expansionScroll === scroll &&
-            scrollShift.value === shift
-          ) {
-            context.value.expansionScroll = undefined;
-            scrollShift.value = 0;
-          }
-        };
-        if (Math.abs(shift) < 1) finish();
-        else setAnimatedTimeout(finish);
-      }
-    );
-
-    const scrollStyle = useAnimatedStyle(() => ({
-      transform: [
-        vertical
-          ? { translateY: scrollShift.value }
-          : { translateX: scrollShift.value }
-      ]
-    }));
 
     const adaptLayoutProps = useCallback(
       (
@@ -388,30 +330,16 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         const itemCrossSize = resolveDimension(crossItemSizes, itemKey);
 
         if (resetting) {
-          const correction =
-            IS_ANDROID && itemCrossSize !== null
-              ? getScrollCorrection(oldOffset, itemCrossSize)
-              : 0;
-          const available = Math.max(0, scrollOffset?.value ?? 0);
-          const scrollDistance = Math.max(
-            itemCrossOffset - oldOffset + correction,
-            -available
-          );
-          if (IS_ANDROID && scrollBy && scrollOffset) {
-            const progress = resizeProgress.value;
-            const animate = duration > 0 && progress > 0;
-            if (animate && Math.abs(scrollDistance) >= 1) {
-              ctx.expansionScroll = {
-                correction: scrollDistance - (itemCrossOffset - oldOffset),
-                key: itemKey,
-                origin: oldOffset - scrollOffset.value,
-                progress
-              };
-            }
-            scrollBy(scrollDistance, animate);
+          if (scrollOnExpand) {
+            scrollOnExpand(itemKey, oldOffset, itemCrossOffset, itemCrossSize);
             setOffset(null);
             return props;
           }
+
+          const scrollDistance = Math.max(
+            itemCrossOffset - oldOffset,
+            -Math.max(0, scrollOffset?.value ?? 0)
+          );
           if (scrollPadding && itemCrossSize !== null) {
             ctx.droppedItem = { offset: itemCrossOffset, size: itemCrossSize };
           }
@@ -454,15 +382,12 @@ const { CollapsibleGridLayoutProvider } = createProvider(
         axis,
         context,
         dimension,
-        duration,
         getAnchorShift,
-        getScrollCorrection,
         hasDragged,
         itemLayoutPositions,
         keepDroppedItemInView,
         prevActiveItemKey,
-        resizeProgress,
-        scrollBy,
+        scrollOnExpand,
         scrollPadding,
         scrollOffset,
         scrollableRef,
@@ -520,7 +445,7 @@ const { CollapsibleGridLayoutProvider } = createProvider(
       ),
       value: {
         containerId,
-        containerStyle: androidOffset ? scrollStyle : undefined,
+        containerStyle,
         dragOffsets: anchor.dragOffsets,
         getLayoutTiming,
         isDragBlocked: isCollapsed,
