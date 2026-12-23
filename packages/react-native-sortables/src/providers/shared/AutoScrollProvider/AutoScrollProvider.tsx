@@ -1,7 +1,6 @@
 import { type PropsWithChildren, useCallback } from 'react';
 import {
   type FrameInfo,
-  interpolate,
   measure,
   runOnJS,
   scrollTo,
@@ -250,13 +249,9 @@ function AutoScrollUpdater({
       const progress = context.value?.progress;
       if (!progress || !timeSincePreviousFrame) return;
 
-      const velocity = interpolate(
-        progress,
-        [-1, 0, 1],
-        [-maxStartVelocity, 0, maxEndVelocity]
-      );
+      const maxVelocity = progress < 0 ? maxStartVelocity : maxEndVelocity;
       const elapsed = Math.min(timeSincePreviousFrame, MAX_FRAME_DURATION_MS);
-      advanceScroll(velocity * (elapsed / 1000));
+      advanceScroll(progress * maxVelocity * (elapsed / 1000));
     },
     [advanceScroll, context, maxStartVelocity, maxEndVelocity]
   );
