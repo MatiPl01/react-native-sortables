@@ -1,3 +1,65 @@
+# [1.11.0](https://github.com/MatiPl01/react-native-sortables/compare/v1.10.1...v1.11.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **grid:** Anchor resized items by key during drag and release ([#685](https://github.com/MatiPl01/react-native-sortables/issues/685)) ([04a7ca5](https://github.com/MatiPl01/react-native-sortables/commit/04a7ca59c12c78962b421b29da92099dd617a7d8))
+* **web:** Apply the final drag movement before reporting the drop order ([#684](https://github.com/MatiPl01/react-native-sortables/issues/684)) ([ac2fe1c](https://github.com/MatiPl01/react-native-sortables/commit/ac2fe1c7ac8c051a4c68e14369ce59b48f876651)), closes [#681](https://github.com/MatiPl01/react-native-sortables/issues/681)
+* Auto scroll not moving at low speeds ([#653](https://github.com/MatiPl01/react-native-sortables/issues/653)) ([1a3d102](https://github.com/MatiPl01/react-native-sortables/commit/1a3d102f632c67ef719be4293f943b6f014355db))
+* Auto scroll using props from the first render on web ([#654](https://github.com/MatiPl01/react-native-sortables/issues/654)) ([a55a63c](https://github.com/MatiPl01/react-native-sortables/commit/a55a63cd1c15d3f7088ebaf5ee0ed7540300bd78))
+* Broken sorting with autoAdjustOffsetDuringDrag ([#606](https://github.com/MatiPl01/react-native-sortables/issues/606)) ([5eded40](https://github.com/MatiPl01/react-native-sortables/commit/5eded404a771e9131fc22bf9f0ce55b06b35be7e))
+* Clear the stable callback value on unmount ([#621](https://github.com/MatiPl01/react-native-sortables/issues/621)) ([71e85b4](https://github.com/MatiPl01/react-native-sortables/commit/71e85b453b9a3a258e8b82447e6f5caf8e020a52)), closes [#619](https://github.com/MatiPl01/react-native-sortables/issues/619)
+* Colliding keys of flex children wrapped in fragments ([#652](https://github.com/MatiPl01/react-native-sortables/issues/652)) ([8914233](https://github.com/MatiPl01/react-native-sortables/commit/8914233369c70b7615bc8bb14ff4838489cbeb2b))
+* Custom handle offset when the handle is left of the screen edge ([#641](https://github.com/MatiPl01/react-native-sortables/issues/641)) ([39b2a60](https://github.com/MatiPl01/react-native-sortables/commit/39b2a605c2ad1ec001210a1e414330e821a734b8))
+* Default keyExtractor returning the same key for all objects ([#643](https://github.com/MatiPl01/react-native-sortables/issues/643)) ([b8ea4ea](https://github.com/MatiPl01/react-native-sortables/commit/b8ea4ea50115215a62b3451d7377cd69a13345ce))
+* Don't swallow presses on gesture-handler buttons inside items ([#620](https://github.com/MatiPl01/react-native-sortables/issues/620)) ([8b88cdf](https://github.com/MatiPl01/react-native-sortables/commit/8b88cdfbf34cab7ef2d07d40cc95af05bb6342ce)), closes [#617](https://github.com/MatiPl01/react-native-sortables/issues/617)
+* Drag callbacks order and state for very short and overlapping drags ([#640](https://github.com/MatiPl01/react-native-sortables/issues/640)) ([9d9c157](https://github.com/MatiPl01/react-native-sortables/commit/9d9c1572895b8c9a485279378e41c7df8d8aac70))
+* Exclude tests and include the license in the package ([#670](https://github.com/MatiPl01/react-native-sortables/issues/670)) ([e60794d](https://github.com/MatiPl01/react-native-sortables/commit/e60794d5cb4b2abada92c1424e7f54643a5e07d2))
+* Flex group offsets in reverse directions and size of an empty container ([#650](https://github.com/MatiPl01/react-native-sortables/issues/650)) ([0c09686](https://github.com/MatiPl01/react-native-sortables/commit/0c096868a33d74fce034b33816ab62ec8dbf0dfc))
+* Flex items not moved next to fixed items and after a line change ([#660](https://github.com/MatiPl01/react-native-sortables/issues/660)) ([19816c5](https://github.com/MatiPl01/react-native-sortables/commit/19816c5e8bd8b0461f788c1836c5fde0fb3e5eae))
+* Flex items reordered to wrong places around line wraps and fixed items ([#655](https://github.com/MatiPl01/react-native-sortables/issues/655)) ([193c3aa](https://github.com/MatiPl01/react-native-sortables/commit/193c3aa1c45f11b455ba034114b9c3fbf0d0ebb5))
+* Grid container not shrinking with autoAdjustOffsetDuringDrag ([#636](https://github.com/MatiPl01/react-native-sortables/issues/636)) ([eebad53](https://github.com/MatiPl01/react-native-sortables/commit/eebad53dd7d5cc4604001ba0aa5a3ea472ba7a49))
+* Haptics not triggered when hapticsEnabled is turned on after mount ([#648](https://github.com/MatiPl01/react-native-sortables/issues/648)) ([cd01d74](https://github.com/MatiPl01/react-native-sortables/commit/cd01d74bc7ab448c21095f3ea9b9872afdc8010d))
+* Horizontal grid not laid out again after changing rows ([#647](https://github.com/MatiPl01/react-native-sortables/issues/647)) ([bcabd68](https://github.com/MatiPl01/react-native-sortables/commit/bcabd68487a2c8833ae326a20f878822a65b9c80))
+* Item measurements lost when the sortable is hidden with Activity ([#644](https://github.com/MatiPl01/react-native-sortables/issues/644)) ([b727d3a](https://github.com/MatiPl01/react-native-sortables/commit/b727d3a3325874b5b079e91e7e7b257215671260))
+* Item measurements stuck after removing items ([#625](https://github.com/MatiPl01/react-native-sortables/issues/625)) ([5d8d6b1](https://github.com/MatiPl01/react-native-sortables/commit/5d8d6b106d553342f2a03ce902d2b4dee70fcf6d))
+* Items alignment in a nowrap flex with a bounded cross size ([#651](https://github.com/MatiPl01/react-native-sortables/issues/651)) ([d6ec68d](https://github.com/MatiPl01/react-native-sortables/commit/d6ec68dfc714dd40adfd3c82955cb4272609b9af))
+* keep drag gestures, scrolling and portal drops in sync ([#698](https://github.com/MatiPl01/react-native-sortables/issues/698)) ([52d09a0](https://github.com/MatiPl01/react-native-sortables/commit/52d09a04a0321cef61362bcf4619cea050e27f3e))
+* Keep grid items visible when restoring the scroll offset ([#673](https://github.com/MatiPl01/react-native-sortables/issues/673)) ([88a1d28](https://github.com/MatiPl01/react-native-sortables/commit/88a1d282cbe391b0c26d390bd6ce7e2dd792f908))
+* **grid:** Keep the grab point stable when items resize during drag ([#680](https://github.com/MatiPl01/react-native-sortables/issues/680)) ([eb35072](https://github.com/MatiPl01/react-native-sortables/commit/eb35072ab6aa965aae4f80adf79d5e4536a43e1a)), closes [#681](https://github.com/MatiPl01/react-native-sortables/issues/681) [#682](https://github.com/MatiPl01/react-native-sortables/issues/682)
+* **grid:** Measure changed cards before expanding on drop ([#690](https://github.com/MatiPl01/react-native-sortables/issues/690)) ([ab84e18](https://github.com/MatiPl01/react-native-sortables/commit/ab84e186950d1a96d48b44b9daff0c454e41a17a))
+* Native context menu dismissed when long pressing an item ([#634](https://github.com/MatiPl01/react-native-sortables/issues/634)) ([48baeef](https://github.com/MatiPl01/react-native-sortables/commit/48baeefaddb1e0a113ec0ea0464dc5aeeefa545a))
+* Old architecture code paths used on the New Architecture ([#637](https://github.com/MatiPl01/react-native-sortables/issues/637)) ([cdd118b](https://github.com/MatiPl01/react-native-sortables/commit/cdd118b4985d1972d3b2d20a38da0708688508df))
+* onDoubleTap never called when onTap is also set ([#656](https://github.com/MatiPl01/react-native-sortables/issues/656)) ([4647f68](https://github.com/MatiPl01/react-native-sortables/commit/4647f68db381fde99b0fa0bf5c683d985d6be77c))
+* onDragEnd returning the old order after other items changed places ([#649](https://github.com/MatiPl01/react-native-sortables/issues/649)) ([6aa9423](https://github.com/MatiPl01/react-native-sortables/commit/6aa94230a3e89b363b096636de9db880afeb335c))
+* Preserve Android input focus when appending sortable rows ([#666](https://github.com/MatiPl01/react-native-sortables/issues/666)) ([5fa66ba](https://github.com/MatiPl01/react-native-sortables/commit/5fa66bac26f07270573adc84ac7b6012831ed36a))
+* preserve drag gestures after web resizing and improve interactive examples ([#696](https://github.com/MatiPl01/react-native-sortables/issues/696)) ([082b201](https://github.com/MatiPl01/react-native-sortables/commit/082b201c6a54d4f023c020d08821bd6199c62db9))
+* preserve scroll position across sortable remounts and keep example previews moving ([#692](https://github.com/MatiPl01/react-native-sortables/issues/692)) ([9db5aae](https://github.com/MatiPl01/react-native-sortables/commit/9db5aaeec19ca47b39eec25a286ba00510c6b8ff))
+* Resolve the Hermes compiler for Android release builds ([#669](https://github.com/MatiPl01/react-native-sortables/issues/669)) ([c1ee5f0](https://github.com/MatiPl01/react-native-sortables/commit/c1ee5f013eef6321a02cd00ebb71cd92ef792f23))
+* Show the correct tab names in the Flex navigation example ([#667](https://github.com/MatiPl01/react-native-sortables/issues/667)) ([7d49916](https://github.com/MatiPl01/react-native-sortables/commit/7d49916ece6fa3bd6e93d0c2d1bd865017851c09))
+* Sortable.Layer ignoring view props ([#642](https://github.com/MatiPl01/react-native-sortables/issues/642)) ([6494107](https://github.com/MatiPl01/react-native-sortables/commit/64941077f21e354e7be6453e635f5e0be8a540cb))
+* Stop passing Reanimated dependencies on native in remaining hooks ([#618](https://github.com/MatiPl01/react-native-sortables/issues/618)) ([e0d53d5](https://github.com/MatiPl01/react-native-sortables/commit/e0d53d577be56f0efc4945b1a73443a991be49d5)), closes [#613](https://github.com/MatiPl01/react-native-sortables/issues/613) [#614](https://github.com/MatiPl01/react-native-sortables/issues/614) [#614](https://github.com/MatiPl01/react-native-sortables/issues/614)
+* Update the docs demo dependencies and web configuration ([#671](https://github.com/MatiPl01/react-native-sortables/issues/671)) ([3643ef7](https://github.com/MatiPl01/react-native-sortables/commit/3643ef75151bd83f6da8e65ff5df767589cf8828))
+
+
+### Features
+
+* **example:** Add Zeego context menus to Grid and Flex ([#679](https://github.com/MatiPl01/react-native-sortables/issues/679)) ([3d5fce3](https://github.com/MatiPl01/react-native-sortables/commit/3d5fce3e73c30fdf1a9344f81f6fc567edee93ba))
+* allow responsive item widths in Sortable.Flex ([#683](https://github.com/MatiPl01/react-native-sortables/issues/683)) ([cb8134a](https://github.com/MatiPl01/react-native-sortables/commit/cb8134ae4ea6468b405699dbc01a6ddb46309a62))
+* **grid:** Configure collapse on pickup and resize duration ([#686](https://github.com/MatiPl01/react-native-sortables/issues/686)) ([48d26e1](https://github.com/MatiPl01/react-native-sortables/commit/48d26e1bb7b250edecb19606c41f5591b8f05a00))
+* **grid:** Keep custom handles aligned as cards resize ([#682](https://github.com/MatiPl01/react-native-sortables/issues/682)) ([b27daa6](https://github.com/MatiPl01/react-native-sortables/commit/b27daa69b9a123e5c46e45412220740eaa3b06c0))
+* preserve item state across active portal copies ([#697](https://github.com/MatiPl01/react-native-sortables/issues/697)) ([0082435](https://github.com/MatiPl01/react-native-sortables/commit/0082435aa569de37784e3507a37bd58af5cb825e))
+* Start drag callbacks after pointer movement ([#674](https://github.com/MatiPl01/react-native-sortables/issues/674)) ([1ca3ec4](https://github.com/MatiPl01/react-native-sortables/commit/1ca3ec451bc9bd0656eaa61a5fbf1bdfaed31b5d))
+
+
+### Performance Improvements
+
+* Memoize the gesture handler v3 drag gesture config ([#635](https://github.com/MatiPl01/react-native-sortables/issues/635)) ([17ecfd1](https://github.com/MatiPl01/react-native-sortables/commit/17ecfd14af3c0a984f951b146ba40efc826c9679))
+* Reduce Grid and Flex layout work and item updates ([#678](https://github.com/MatiPl01/react-native-sortables/issues/678)) ([ac0fe85](https://github.com/MatiPl01/react-native-sortables/commit/ac0fe852ca0dab47160cb38b2b0c49bd45148a83))
+* Remove work done on every frame and render for no effect ([#639](https://github.com/MatiPl01/react-native-sortables/issues/639)) ([dec965c](https://github.com/MatiPl01/react-native-sortables/commit/dec965c542154b9a1ddb4fd88cad52dbb446660c))
+* Send the stable callback value to the UI runtime once per mount ([#624](https://github.com/MatiPl01/react-native-sortables/issues/624)) ([3697760](https://github.com/MatiPl01/react-native-sortables/commit/3697760780e1f10d46d62898822dc2a40623be78))
+* smooth Android grid expansion and simplify drag auto-scroll ([#700](https://github.com/MatiPl01/react-native-sortables/issues/700)) ([1bb7566](https://github.com/MatiPl01/react-native-sortables/commit/1bb75668ea7c97924c795094a58f82efa6617b24))
+
 ## [1.10.1](https://github.com/MatiPl01/react-native-sortables/compare/v1.10.0...v1.10.1) (2026-09-26)
 
 
