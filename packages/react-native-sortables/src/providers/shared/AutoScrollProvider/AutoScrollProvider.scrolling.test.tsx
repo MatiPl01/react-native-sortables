@@ -88,12 +88,15 @@ const dragTo = (y: number) => {
   return advance(32);
 };
 
-async function startDrag(scrollOffset: number) {
+async function startDrag(
+  scrollOffset: number,
+  settings?: Partial<ComponentProps<typeof AutoScrollProvider>>
+) {
   mockScrollOffset.value = scrollOffset;
   mockCommonValues.activeItemKey.value = null;
 
   render(
-    <AutoScrollProvider {...props}>
+    <AutoScrollProvider {...props} {...settings}>
       <Content />
     </AutoScrollProvider>
   );
@@ -125,6 +128,20 @@ describe('AutoScrollProvider', () => {
       expect(mockScroll).toHaveBeenLastCalledWith(start + 64, false);
     }
   );
+
+  it('uses the velocity of each edge when reversing before Android reports the scroll', async () => {
+    mockIsAndroid = true;
+    await startDrag(700, { autoScrollMaxVelocity: [250, 1000] });
+    mockScroll.mockClear().mockImplementationOnce(() => undefined);
+
+    // Halfway into the bottom zone, then half a zone past the top.
+    await dragTo(700 + 562.5);
+    expect(mockScroll).toHaveBeenCalledTimes(1);
+    expect(mockScroll).toHaveBeenCalledWith(708, false);
+
+    await dragTo(700 - 37.5);
+    expect(mockScroll).toHaveBeenNthCalledWith(2, 694, false);
+  });
 
   it('waits for Android scroll feedback and stops sending commands on release', async () => {
     mockIsAndroid = true;

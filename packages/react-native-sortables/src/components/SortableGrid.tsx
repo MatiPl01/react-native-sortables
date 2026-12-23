@@ -260,9 +260,13 @@ function SortableGridComponent<I>({
   return (
     <SortableContainer
       {...rest}
-      containerStyle={[styles.gridContainer, animatedInnerStyle]}
       getLayoutTiming={layout?.getLayoutTiming}
       itemStyles={itemStyles}
+      containerStyle={[
+        styles.gridContainer,
+        animatedInnerStyle,
+        layout?.containerStyle
+      ]}
       onLayout={runOnUI((w, h) => {
         handleContainerMeasurement(
           w - (isVertical && !IS_WEB ? columnGap.value : 0),
