@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { SharedValue, WithTimingConfig } from 'react-native-reanimated';
 
+import type { AnimatedStyleProp } from '../../integrations/reanimated';
 import type { Dimensions, Vector } from '../../types';
 
 export type DragLayoutContextType = {
   containerId: number;
+  containerStyle?: AnimatedStyleProp;
   getLayoutTiming: () => undefined | WithTimingConfig;
   isDragBlocked: () => boolean;
   setDragAnchor: (size: Dimensions, offset: Vector) => void;

@@ -883,33 +883,74 @@ describe('Sortable.Grid collapseSize', () => {
     expect(common.itemLayoutPositions.value.a!.y).toBe(before + shift);
   });
 
-  it('follows the dropped card throughout Android expansion without jumping to the end', () => {
+  it.each([0, 130, 300, 700])(
+    'scrolls once on Android when expanding over %i ms',
+    duration => {
+      mockIsAndroid = true;
+      mockIsFabric = true;
+      renderGrid({ collapseAnimationDuration: duration, scrollable: true });
+      const activation = startDrag('a', 10);
+      moveTo(170);
+      advance(duration);
+      act(() => drag.handleDragEnd('a', activation));
+
+      // The last card should settle 25 points above the bottom of the viewport.
+      mockViewport(180, 0);
+      jest.mocked(scrollTo).mockClear();
+      advance(400 + duration);
+
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith(
+        scrollableRef,
+        0,
+        KEYS.length * EXPANDED + 25 - 180,
+        duration > 0
+      );
+      expect(common.itemCurrentPositions.value.a!.value?.y).toBe(3 * EXPANDED);
+      expect(grid.additionalCrossOffset!.value).toBeNull();
+    }
+  );
+
+  it('keeps the card still as Android scrolls and releases a clamped offset', () => {
     mockIsAndroid = true;
     mockIsFabric = true;
-    renderGrid({ autoAdjustOffsetScrollPadding: null, scrollable: true });
+    const view = renderGrid({
+      autoAdjustOffsetScrollPadding: null,
+      scrollable: true
+    });
+    type GridStyle = {
+      value: { flexDirection: string; transform: [{ translateY: number }] };
+    };
+    const container = view.root.find(node => {
+      const style = node.props.jestAnimatedStyle as GridStyle | undefined;
+      return (
+        typeof node.type === 'string' && style?.value.flexDirection === 'row'
+      );
+    });
+    const style = container.props.jestAnimatedStyle as GridStyle;
+    const translation = () => style.value.transform[0].translateY;
     const activation = startDrag('a', 10);
     moveTo(170);
     advance(400);
-    act(() => drag.handleDragEnd('a', activation));
     const top = common.itemLayoutPositions.value.a!.y;
-    const distance = 3 * EXPANDED - top;
-    jest.mocked(scrollTo).mockClear();
+    act(() => drag.handleDragEnd('a', activation));
+    advance(450);
 
-    advance(430);
-    const calls = jest.mocked(scrollTo).mock.calls;
-    expect(calls.length).toBeGreaterThan(0);
-    const halfway = calls[calls.length - 1]![2];
-    expect(halfway).toBeGreaterThan(0);
-    expect(halfway).toBeLessThan(distance);
+    // Even when the scroll is ahead of the resize, the screen position is fixed.
+    act(() => {
+      mockScrollOffset.value = 110;
+    });
+    const current = common.itemCurrentPositions.value.a!.value!.y;
+    expect(current).toBeGreaterThan(top);
+    expect(current).toBeLessThan(3 * EXPANDED);
+    expect(current + translation() - mockScrollOffset.value).toBeCloseTo(top);
 
-    advance(400);
-    expect(scrollTo).toHaveBeenLastCalledWith(
-      scrollableRef,
-      0,
-      distance,
-      false
-    );
-    expect(common.itemCurrentPositions.value.a!.value?.y).toBe(3 * EXPANDED);
+    advance(500);
+    expect(translation()).toBe(0);
+    act(() => {
+      mockScrollOffset.value = 80;
+    });
+    expect(translation()).toBe(0);
   });
 
   it.each(['before', 'after'])(
