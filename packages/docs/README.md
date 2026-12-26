@@ -1,41 +1,15 @@
-# Website
+# Sortables documentation
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+The `v1` branch serves the [stable docs](https://react-native-sortables-docs.vercel.app/). Edit `packages/docs/docs` and the interactive examples on that branch. Vercel tracks `v1` for production. Merges to `main` do not deploy the site.
 
-### Installation
+## Local development
 
-```
-$ yarn
-```
+Run these commands from the repository root with Node 22.
 
-### Local Development
-
-```
-$ yarn start
+```sh
+yarn install --immutable
+yarn docs install --immutable
+yarn docs start
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-### Build
-
-```
-$ yarn build
-```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-### Deployment
-
-Using SSH:
-
-```
-$ USE_SSH=true yarn deploy
-```
-
-Not using SSH:
-
-```
-$ GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+Run `yarn docs build` to check links and generate the production site.

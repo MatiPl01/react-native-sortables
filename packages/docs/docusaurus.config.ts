@@ -83,7 +83,7 @@ const config: Config = {
       {
         blog: {
           editUrl:
-            'https://github.com/MatiPl01/react-native-sortables/edit/main/packages/docs/',
+            'https://github.com/MatiPl01/react-native-sortables/edit/v1/packages/docs/',
           feedOptions: {
             type: ['rss', 'atom'],
             xslt: true
@@ -96,10 +96,10 @@ const config: Config = {
         },
         docs: {
           editUrl:
-            'https://github.com/MatiPl01/react-native-sortables/edit/main/packages/docs/',
+            'https://github.com/MatiPl01/react-native-sortables/edit/v1/packages/docs/',
           routeBasePath: '/',
-          // Please change this to your repo.
-          sidebarPath: './sidebars.ts'
+          sidebarPath: './sidebars.ts',
+          versions: { current: { label: '1.x' } }
         },
         theme: {
           customCss: './src/css/custom.css'
@@ -134,7 +134,7 @@ const config: Config = {
           sidebarId: 'tutorialSidebar',
           type: 'docSidebar'
         },
-        // { label: 'Blog', position: 'left', to: '/blog' },
+        { position: 'left', type: 'docsVersionDropdown' },
         {
           href: 'https://github.com/MatiPl01/react-native-sortables',
           label: 'GitHub',
@@ -154,9 +154,7 @@ const config: Config = {
   } satisfies Preset.ThemeConfig,
 
   title: 'Sortables',
-  // Set the production url of your site here
-  // TODO - change url
-  url: 'https://your-docusaurus-site.example.com'
+  url: 'https://react-native-sortables-docs.vercel.app'
 };
 
 export default config;

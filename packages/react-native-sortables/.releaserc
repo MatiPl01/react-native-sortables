@@ -1,6 +1,6 @@
 {
   "branches": [
-    "main"
+    "v1"
   ],
   "plugins": [
     [
@@ -145,6 +145,7 @@
         "changelogFile": "CHANGELOG.md"
       }
     ],
+    "../../scripts/verify-v1-release.cjs",
     "@semantic-release/npm",
     [
       "@semantic-release/git",

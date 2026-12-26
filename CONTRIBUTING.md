@@ -30,7 +30,10 @@ A helpful bug report should include:
 
 This project uses GitHub to host code, track issues and feature requests, and accept pull requests.
 
-1. Fork the repo and create your branch from `main`
+Use `v1` for fixes to the stable library and its documentation. Use `main` for v2 development.
+Open your pull request against the branch you started from.
+
+1. Fork the repo and create your branch from the appropriate base
 2. Clone your forked repo
 3. Set up the development environment:
 
@@ -89,3 +92,12 @@ Before creating a new discussion:
 ## License
 
 By contributing, you agree that your contributions will be licensed under the [MIT License](http://choosealicense.com/licenses/mit/).
+
+## Releases
+
+A merge to `v1` that touches `packages/react-native-sortables` runs the Release workflow.
+After type checking and tests, semantic-release publishes eligible changes to npm as `latest`.
+Use `fix:` for patches. Documentation-only changes under `packages/docs` deploy through Vercel without publishing a package.
+
+To check the next version, choose **Actions → Release → Run workflow**, select `v1` and enable **Dry run**.
+Releases from `main` and major releases from `v1` are disabled during v2 development.
