@@ -1,3 +1,10 @@
+## [1.11.1](https://github.com/MatiPl01/react-native-sortables/compare/v1.11.0...v1.11.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* start auto scroll at the current scroll position ([#703](https://github.com/MatiPl01/react-native-sortables/issues/703)) ([7672512](https://github.com/MatiPl01/react-native-sortables/commit/7672512550cc51835082d599ee32207c4af8cde6))
+
 # [1.11.0](https://github.com/MatiPl01/react-native-sortables/compare/v1.10.1...v1.11.0) (2026-12-23)
 
 
