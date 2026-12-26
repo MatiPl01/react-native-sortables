@@ -105,6 +105,10 @@ const routes: Routes = {
             Component: SortableGrid.tests.InputFocusExample,
             name: 'Input Focus'
           },
+          LateMount: {
+            Component: SortableGrid.tests.LateMountExample,
+            name: 'Auto Scroll After Mount'
+          },
           ...(IS_IOS && {
             MaxOverscrollOffset: {
               Component: SortableGrid.tests.MaxOverscrollOffsetExample,
