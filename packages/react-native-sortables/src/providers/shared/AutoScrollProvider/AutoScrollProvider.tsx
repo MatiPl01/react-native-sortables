@@ -51,7 +51,8 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
   ...rest
 }) => {
   const { containerRef } = useCommonValuesContext();
-  const scrollOffset = useSortableScrollOffset(scrollableRef);
+  const isVertical = autoScrollDirection === 'vertical';
+  const scrollOffset = useSortableScrollOffset(scrollableRef, isVertical);
 
   const context = useMutableValue<null | StateContextType>(null);
   const contentBounds = useMutableValue<[Vector, Vector] | null>(null);
@@ -63,8 +64,6 @@ const { AutoScrollProvider, useAutoScrollContext } = createProvider(
     }
     return scrollOffset.value - startOffset;
   });
-
-  const isVertical = autoScrollDirection === 'vertical';
 
   const scrollToOffset = useCallback(
     (offset: number, animated: boolean) => {

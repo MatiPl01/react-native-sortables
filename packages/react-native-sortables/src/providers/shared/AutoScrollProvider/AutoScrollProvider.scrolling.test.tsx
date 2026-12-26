@@ -101,7 +101,7 @@ async function startDrag(
     </AutoScrollProvider>
   );
 
-  await dragTo(scrollOffset + 300);
+  await dragTo(mockScrollOffset.value + 300);
   mockCommonValues.activeItemKey.value = 'a';
   await advance(32);
 }
@@ -110,6 +110,22 @@ describe('AutoScrollProvider', () => {
   beforeEach(() => {
     mockIsAndroid = false;
     frameDuration = 16;
+  });
+
+  it('starts auto scroll from the current position when mounted after a scroll', async () => {
+    const scrollTop = 1125;
+    const scrollableRef = {
+      current: { scrollTop }
+    } as typeof props.scrollableRef;
+
+    await startDrag(0, { scrollableRef });
+    await dragTo(scrollTop + 600);
+
+    expect(mockScroll).toHaveBeenNthCalledWith(
+      1,
+      scrollTop + frameDuration,
+      false
+    );
   });
 
   it.each([8, 16, 32])(
