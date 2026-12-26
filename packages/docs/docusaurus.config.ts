@@ -3,7 +3,9 @@ import type { Config } from '@docusaurus/types';
 import { themes as prismThemes } from 'prism-react-renderer';
 import webpack from 'webpack';
 
-// This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
+if (process.env.VERCEL_ENV === 'production') {
+  throw new Error('Production documentation must be built from the v1 branch.');
+}
 
 const RESOLVED = {
   ghModuleWeb: require.resolve(
@@ -67,9 +69,7 @@ const config: Config = {
                 'react-native-gesture-handler/lib/module/specs/NativeRNGestureHandlerModule$':
                   RESOLVED.ghModuleWeb
               },
-              extensions: ['.web.js', '...'],
-              // Keep the linked Sortables source in the shared vendor chunk.
-              symlinks: false
+              extensions: ['.web.js', '...']
             }
           };
         },
@@ -95,11 +95,14 @@ const config: Config = {
           showReadingTime: true
         },
         docs: {
-          editUrl:
-            'https://github.com/MatiPl01/react-native-sortables/edit/v1/packages/docs/',
+          editUrl: ({ docPath, version }) => {
+            const branch = version === 'current' ? 'main' : 'v1';
+            return `https://github.com/MatiPl01/react-native-sortables/edit/${branch}/packages/docs/docs/${docPath}`;
+          },
+          lastVersion: '1.x',
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
-          versions: { current: { label: '1.x' } }
+          versions: { current: { label: '2.x', noIndex: true, path: 'next' } }
         },
         theme: {
           customCss: './src/css/custom.css'

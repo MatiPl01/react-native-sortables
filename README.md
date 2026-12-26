@@ -22,6 +22,8 @@
 
 </div>
 
+> **Version 2 is in development on `main`.** For the stable release, see the [v1 branch](https://github.com/MatiPl01/react-native-sortables/tree/v1) and the [1.x documentation](https://react-native-sortables-docs.vercel.app/).
+
 ## Overview
 
 React Native Sortables is a powerful and easy-to-use library that brings smooth, intuitive content reordering to React Native. It provides specialized components whose children can be dynamically reordered through natural dragging gestures.
