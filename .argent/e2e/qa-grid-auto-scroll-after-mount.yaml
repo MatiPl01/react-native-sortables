@@ -1,0 +1,49 @@
+version: 1
+requires:
+  platform: ios
+  runtimeKind: mobile
+steps:
+  - echo: Start the portrait Fabric example on Home with default text size.
+  - launch: org.reactjs.native.reactNativeSortableFabric.--PRODUCT-NAME-rfc1034identifier-.mateusz
+  - await: { visible: { text: Sortable Flex } }
+  - await: { visible: { text: Sortable Grid } }
+  - await: { idle: true }
+  - echo: Open the Grid examples.
+  - tap: { text: Sortable Grid }
+  - await: { visible: { text: Different Size Items } }
+  - await: { idle: true }
+  - echo: Find Auto Scroll After Mount under Test examples.
+  - scroll-to: { target: { text: Auto Scroll After Mount } }
+  - await: { visible: { text: Auto Scroll After Mount } }
+  - echo: Open the test with the grid still unmounted.
+  - tap: { text: Auto Scroll After Mount }
+  - await: { visible: { text: Scroll down before mounting the grid. } }
+  - await: { idle: true }
+  - await: { visible: { text: Scroll to section } }
+  - echo: Scroll the parent before the grid subscribes to scroll events.
+  - tap: { text: Scroll to section }
+  - await: { visible: { text: Mount grid } }
+  - echo: Mount at the current offset without scrolling again.
+  - tap: { text: Mount grid }
+  - await: { visible: { text: Mounted at 1200. } }
+  - await: { visible: { text: { matches: '^Item 4$' } } }
+  - echo: Hold Item 4 outside both scroll zones, drag to the bottom edge and hold there before dropping.
+  - tool: gesture-custom
+    args:
+      events:
+        - { type: Down, x: 0.5, y: 0.415 }
+        - { type: Move, x: 0.5, y: 0.44, delayMs: 610 }
+        - { type: Move, x: 0.5, y: 0.52, delayMs: 65 }
+        - { type: Move, x: 0.5, y: 0.6, delayMs: 65 }
+        - { type: Move, x: 0.5, y: 0.68, delayMs: 65 }
+        - { type: Move, x: 0.5, y: 0.76, delayMs: 65 }
+        - { type: Move, x: 0.5, y: 0.85, delayMs: 65 }
+        - { type: Up, x: 0.5, y: 0.85, delayMs: 550 }
+  - await: { visible: { text: First scroll down from 1200 to } }
+  - await: { visible: { text: Card 4 moved to } }
+  - await: { visible: { id: examples-home } }
+  - echo: Return Home so another run starts with an unmounted grid.
+  - tap: { id: examples-home }
+  - await: { visible: { text: Sortable Flex } }
+  - await: { visible: { text: Sortable Grid } }
+  - await: { idle: true }

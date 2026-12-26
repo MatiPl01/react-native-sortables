@@ -128,7 +128,11 @@ export default function BottomNavBar({
           onLayout={e => {
             height.value = e.nativeEvent.layout.height + paddingBottom;
           }}>
-          <TouchableOpacity style={styles.button} onPress={handleHomePress}>
+          <TouchableOpacity
+            accessibilityLabel='Home'
+            style={styles.button}
+            testID='examples-home'
+            onPress={handleHomePress}>
             <FontAwesomeIcon
               color={colors.primary}
               icon={faHome}
