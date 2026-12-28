@@ -28,7 +28,7 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@babel/plugin-transform-export-namespace-from": "^7.25.9",
-    "@babel/preset-env": "^7.25.3",
+    "@babel/preset-env": "^8.1.5",
     "@babel/runtime": "^7.25.0",
     "@gorhom/portal": "^1.0.14",
     "@react-native-community/cli": "21.1.2",
