@@ -28,7 +28,20 @@
   "packageManager": "yarn@4.9.2",
   "private": true,
   "resolutions": {
-    "@types/react": "19.2.17"
+    "@types/react": "19.2.17",
+    "babel-plugin-module-resolver": "patch:babel-plugin-module-resolver@npm%3A5.0.2#./.yarn/patches/babel-plugin-module-resolver-5.0.2-glob-api.patch",
+    "css-what": "8.1.0",
+    "domutils": "patch:domutils@npm%3A4.1.0#./packages/docs/.yarn/patches/domutils-4.1.0-restore-is-tag.patch",
+    "glob@^13.0.0": "14.0.6",
+    "glob@^13.0.6": "14.0.6",
+    "glob@^9.3.3": "14.0.6",
+    "minimatch@^10.0.3": "11.0.8",
+    "minimatch@^10.1.1": "11.0.8",
+    "minimatch@^10.2.2": "11.0.8",
+    "minimatch@^10.2.5": "11.0.8",
+    "minimatch@^10.2.6": "11.0.8",
+    "minimatch@^8.0.2": "11.0.8",
+    "minimatch@^9.0.4": "11.0.8"
   },
   "scripts": {
     "build": "yarn workspace react-native-sortables build",

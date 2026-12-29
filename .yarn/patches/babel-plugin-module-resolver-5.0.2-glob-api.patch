@@ -1,0 +1,23 @@
+diff --git a/lib/normalizeOptions.js b/lib/normalizeOptions.js
+--- a/lib/normalizeOptions.js
++++ b/lib/normalizeOptions.js
+@@ -6,7 +6,7 @@
+ var _path = _interopRequireDefault(require("path"));
+ var _reselect = require("reselect");
+ var _findBabelConfig = _interopRequireDefault(require("find-babel-config"));
+-var _glob = _interopRequireDefault(require("glob"));
++var _glob = require("glob");
+ var _pkgUp = _interopRequireDefault(require("pkg-up"));
+ var _utils = require("./utils");
+ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
+@@ -42,8 +42,8 @@
+   }
+   const rootArray = Array.isArray(optsRoot) ? optsRoot : [optsRoot];
+   return rootArray.map(dirPath => _path.default.resolve(cwd, dirPath)).reduce((resolvedDirs, absDirPath) => {
+-    if (_glob.default.hasMagic(absDirPath)) {
+-      const roots = _glob.default.sync(absDirPath).filter(resolvedPath => _fs.default.lstatSync(resolvedPath).isDirectory());
++    if (_glob.hasMagic(absDirPath)) {
++      const roots = _glob.globSync(absDirPath).filter(resolvedPath => _fs.default.lstatSync(resolvedPath).isDirectory());
+       return [...resolvedDirs, ...roots];
+     }
+     return [...resolvedDirs, absDirPath];
