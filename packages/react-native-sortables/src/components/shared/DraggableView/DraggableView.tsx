@@ -1,4 +1,11 @@
-import { Fragment, memo, useCallback, useEffect, useState } from 'react';
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import {
   LayoutAnimationConfig,
@@ -6,6 +13,12 @@ import {
   useDerivedValue
 } from 'react-native-reanimated';
 
+import {
+  createSortableItemEntering,
+  createSortableItemExiting,
+  SortableItemEntering,
+  SortableItemExiting
+} from '../../../constants/layoutAnimations';
 import type { LayoutAnimation } from '../../../integrations/reanimated';
 import { useMutableValue } from '../../../integrations/reanimated';
 import {
@@ -42,7 +55,23 @@ function DraggableView({
     useMeasurementsContext();
   const { handleDragEnd } = useDragContext();
   const { getNode } = useItemsContext();
-  const { activeItemKey, customHandle } = commonValuesContext;
+  const { activeItemKey, customHandle, layoutAnimationDuration } =
+    commonValuesContext;
+
+  const entering = useMemo(
+    () =>
+      itemEntering === SortableItemEntering
+        ? createSortableItemEntering(layoutAnimationDuration)
+        : (itemEntering ?? undefined),
+    [itemEntering, layoutAnimationDuration]
+  );
+  const exiting = useMemo(
+    () =>
+      itemExiting === SortableItemExiting
+        ? createSortableItemExiting(layoutAnimationDuration)
+        : (itemExiting ?? undefined),
+    [itemExiting, layoutAnimationDuration]
+  );
 
   const [isHidden, setIsHidden] = useState(false);
   const activationAnimationProgress = useMutableValue(0);
@@ -88,8 +117,8 @@ function DraggableView({
       <ItemCell
         activationAnimationProgress={activationAnimationProgress}
         baseStyle={itemStyles}
-        entering={itemEntering ?? undefined}
-        exiting={itemExiting ?? undefined}
+        entering={entering}
+        exiting={exiting}
         hidden={isHidden}
         isActive={isActive}
         itemKey={key}

@@ -9,7 +9,10 @@ import {
 import { MultiZoneProvider, PortalProvider } from './providers';
 
 export type { CustomHandleProps, SortableLayerProps } from './components';
-export * from './constants/layoutAnimations';
+export {
+  SortableItemEntering,
+  SortableItemExiting
+} from './constants/layoutAnimations';
 export { useItemContext, useItemState } from './providers';
 export {
   useAutoScrollContext,

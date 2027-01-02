@@ -162,7 +162,8 @@ type ItemLayoutAnimationSettings = {
   /** Controls when layout transitions are applied */
   itemsLayoutTransitionMode: ItemsLayoutTransitionMode;
   /** Duration in milliseconds of the animation that moves items to their new
-   * positions when items are added, removed or reordered. When
+   * positions when items are added, removed or reordered. The default item
+   * entering and exiting animations also use this duration. When
    * `dimensionsAnimationType` is `'worklet'`, the container dimensions
    * animation uses the same duration so both stay in sync. Set to `0` for
    * instant transitions.
