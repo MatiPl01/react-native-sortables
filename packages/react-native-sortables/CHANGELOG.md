@@ -1,3 +1,10 @@
+# [1.12.0](https://github.com/MatiPl01/react-native-sortables/compare/v1.11.1...v1.12.0) (2027-01-02)
+
+
+### Features
+
+* add layoutAnimationDuration to Grid and Flex ([#709](https://github.com/MatiPl01/react-native-sortables/issues/709)) ([0dcf966](https://github.com/MatiPl01/react-native-sortables/commit/0dcf9665779c39fb2c9aaee32b561f601ceee311))
+
 ## [1.11.1](https://github.com/MatiPl01/react-native-sortables/compare/v1.11.0...v1.11.1) (2026-12-26)
 
 
