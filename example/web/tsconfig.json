@@ -1,5 +1,5 @@
 {
-  "extends": "../app/tsconfig.json",
+  "extends": "../lab/tsconfig.json",
   "compilerOptions": {
     "types": ["node"]
   },

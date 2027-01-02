@@ -3,11 +3,10 @@ import type * as ReactNative from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 import Sortable from 'react-native-sortables';
+import ActiveItemPortal from 'react-native-sortables-v1/src/components/shared/DraggableView/ActiveItemPortal';
 
 import InputFocusExample from '@/examples/SortableGrid/tests/InputFocusExample';
 import { ZeegoFlexExample, ZeegoGridExample } from '@/examples/ZeegoExample';
-
-import ActiveItemPortal from '../../../packages/react-native-sortables/src/components/shared/DraggableView/ActiveItemPortal';
 
 jest.mock('@/components', () => {
   const { Text, View } = jest.requireActual<typeof ReactNative>('react-native');

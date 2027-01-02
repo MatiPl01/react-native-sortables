@@ -3455,6 +3455,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@legendapp/list@npm:3.10.0":
+  version: 3.10.0
+  resolution: "@legendapp/list@npm:3.10.0"
+  dependencies:
+    use-sync-external-store: "npm:^1.5.0"
+  peerDependencies:
+    react: "*"
+  peerDependenciesMeta:
+    react-dom:
+      optional: true
+    react-native:
+      optional: true
+  checksum: 10c0/f7fe8f35699baa533fa39e18d3a0f35636877d389c4183ebf64ec1be5dca87111e3d9329039001e120680978673963079e05a9fe6b6948a81e430aaf06dc42ec
+  languageName: node
+  linkType: hard
+
 "@napi-rs/wasm-runtime@npm:^0.2.11":
   version: 0.2.11
   resolution: "@napi-rs/wasm-runtime@npm:0.2.11"
@@ -9299,6 +9315,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"eslint-plugin-react-perf@npm:3.4.0":
+  version: 3.4.0
+  resolution: "eslint-plugin-react-perf@npm:3.4.0"
+  peerDependencies:
+    eslint: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
+  checksum: 10c0/0ede96ac768d0e8317bf8b3770e241350b7072d1dfd852b308edb111ce85f029b85c0db520a8687594163b79e85a117ab51406f194b266803f0c7d2f720cab72
+  languageName: node
+  linkType: hard
+
 "eslint-plugin-react@npm:^7.37.5":
   version: 7.37.5
   resolution: "eslint-plugin-react@npm:7.37.5"
@@ -9591,6 +9616,24 @@ __metadata:
     react-native: "npm:0.89.1"
     react-native-gesture-handler: "npm:3.5.1"
     react-native-sortables: "workspace:*"
+  languageName: unknown
+  linkType: soft
+
+"example-lab@workspace:example/lab":
+  version: 0.0.0-use.local
+  resolution: "example-lab@workspace:example/lab"
+  dependencies:
+    "@legendapp/list": "npm:3.10.0"
+    "@shopify/flash-list": "npm:2.3.3"
+    eslint-plugin-react-perf: "npm:3.4.0"
+    playwright-core: "npm:1.66.1"
+    react: "npm:19.3.1"
+    react-native: "npm:0.89.1"
+    react-native-gesture-handler: "npm:3.5.1"
+    react-native-reanimated: "npm:4.8.1"
+    react-native-safe-area-context: "npm:5.11.1"
+    react-native-sortables: "workspace:*"
+    react-native-worklets: "npm:0.14.1"
   languageName: unknown
   linkType: soft
 
@@ -15168,6 +15211,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"playwright-core@npm:1.66.1":
+  version: 1.66.1
+  resolution: "playwright-core@npm:1.66.1"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/756f1267b1f2d280dce04b21779852c4f39654f42da74270fa3123145a732c44077574f204f7bbc979e54fac8a75ebbf884372b5e1885f07fc2f763b66d55d9b
+  languageName: node
+  linkType: hard
+
 "plist@npm:^3.0.5":
   version: 3.1.0
   resolution: "plist@npm:3.1.0"
@@ -15637,7 +15689,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-haptic-feedback@npm:3.0.0":
+"react-native-haptic-feedback@npm:3.0.0, react-native-haptic-feedback@npm:>=2.0.0":
   version: 3.0.0
   resolution: "react-native-haptic-feedback@npm:3.0.0"
   peerDependencies:
@@ -15647,15 +15699,6 @@ __metadata:
     react:
       optional: true
   checksum: 10c0/209566a098470b33e209aafc333dc897f911dc71243a41ab5486cb067e995dde78daa276b33b6c13b004bf1168352452bf39c4d9c536b6d3c9c210b6d78028cf
-  languageName: node
-  linkType: hard
-
-"react-native-haptic-feedback@npm:>=2.0.0":
-  version: 2.3.3
-  resolution: "react-native-haptic-feedback@npm:2.3.3"
-  peerDependencies:
-    react-native: ">=0.60.0"
-  checksum: 10c0/de65b6a0088cf8c14b6248eddb1275233c400a52f818eda640d1475ecaa38dc059b3c37fce7f0a0bd0c33c4e1fb7537bc31fed60e94d026638993dd5d916b35e
   languageName: node
   linkType: hard
 
@@ -15775,6 +15818,7 @@ __metadata:
     husky: "npm:^9.1.4"
     lint-staged: "npm:^15.5.0"
     prettier: "npm:^3.3.2"
+    react-native-sortables-v1: "npm:react-native-sortables@1.11.1"
     syncpack: "npm:^15.5.0"
     ts-jest: "npm:^29.4.15"
     ts-node: "npm:^10.9.2"
@@ -15782,10 +15826,28 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"react-native-sortables-v1@npm:react-native-sortables@1.11.1":
+  version: 1.11.1
+  resolution: "react-native-sortables@npm:1.11.1"
+  dependencies:
+    react-native-haptic-feedback: "npm:>=2.0.0"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+    react-native-gesture-handler: ">=2.0.0"
+    react-native-reanimated: ">=3.0.0"
+  dependenciesMeta:
+    react-native-haptic-feedback:
+      optional: true
+  checksum: 10c0/d7979b7e7d576742d49cfabd6787c0d64ba02fec16434a6cffc337bd2581626a91e8f9f40d3b1edf8822e896f235e13ee0233e0aef1ed4cc91bd7d4d3c4fa5e9
+  languageName: node
+  linkType: hard
+
 "react-native-sortables@workspace:*, react-native-sortables@workspace:packages/react-native-sortables":
   version: 0.0.0-use.local
   resolution: "react-native-sortables@workspace:packages/react-native-sortables"
   dependencies:
+    "@legendapp/list": "npm:3.10.0"
     "@react-native/jest-preset": "npm:0.89.1"
     "@semantic-release/changelog": "npm:^6.0.3"
     "@semantic-release/commit-analyzer": "npm:^13.0.0"
@@ -15793,12 +15855,15 @@ __metadata:
     "@semantic-release/github": "npm:^12.0.9"
     "@semantic-release/npm": "npm:^13.1.5"
     "@semantic-release/release-notes-generator": "npm:^14.0.1"
+    "@shopify/flash-list": "npm:2.3.3"
     "@testing-library/react-hooks": "npm:^8.0.1"
     "@testing-library/react-native": "npm:^12.5.1"
     "@types/node": "npm:^24.0.1"
     "@types/react": "npm:^19.2.0"
+    "@types/react-test-renderer": "npm:^19.1.0"
     babel-plugin-react-require: "npm:^4.0.3"
     eslint: "npm:^9.28.0"
+    eslint-plugin-react-perf: "npm:3.4.0"
     jest: "npm:^29.7.0"
     knip: "npm:^6.56.0"
     lint-staged: "npm:^15.5.0"
@@ -15808,19 +15873,25 @@ __metadata:
     react-native: "npm:0.89.1"
     react-native-builder-bob: "npm:0.40.13"
     react-native-gesture-handler: "npm:3.5.1"
-    react-native-haptic-feedback: "npm:>=2.0.0"
     react-native-reanimated: "npm:4.8.1"
     react-native-worklets: "npm:0.14.1"
+    react-test-renderer: "npm:19.3.1"
     semantic-release: "npm:^25.0.5"
     syncpack: "npm:^15.5.0"
+    ts-node: "npm:^10.9.2"
     typescript: "npm:^5.8.3"
   peerDependencies:
-    react: "*"
-    react-native: "*"
-    react-native-gesture-handler: ">=2.0.0"
-    react-native-reanimated: ">=3.0.0"
-  dependenciesMeta:
-    react-native-haptic-feedback:
+    "@legendapp/list": ^3.10.0
+    "@shopify/flash-list": ^2.3.3
+    react: ">=19"
+    react-native: ">=0.89"
+    react-native-gesture-handler: ">=3"
+    react-native-reanimated: ">=4"
+    react-native-worklets: ">=0.14"
+  peerDependenciesMeta:
+    "@legendapp/list":
+      optional: true
+    "@shopify/flash-list":
       optional: true
   languageName: unknown
   linkType: soft
@@ -18589,6 +18660,15 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/161599bf921cfaa41c85d2b01c871975ee99260f3e874c2d41c05890d41170297bdcf314bc5185e7a700de2034ac5b888e3efc8e9f35724f4918f53538d717c9
+  languageName: node
+  linkType: hard
+
+"use-sync-external-store@npm:^1.5.0":
+  version: 1.7.0
+  resolution: "use-sync-external-store@npm:1.7.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6bae7cb778ce611131ec830c4e469fbc2872acefc25d2e4cf1c28b8628690689770742a9f2f0642c95134f9c77041fee60f0352f81ca43f96643b0ed01774726
   languageName: node
   linkType: hard
 

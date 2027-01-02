@@ -33,6 +33,8 @@ This project uses GitHub to host code, track issues and feature requests, and ac
 Use `v1` for fixes to the stable library and its documentation. Use `main` for v2 development.
 Open your pull request against the branch you started from.
 
+On `main`, the shared library lives in [packages/react-native-sortables/src](./packages/react-native-sortables/src). The Fabric, Expo and web hosts open the [v2 gallery](./example/lab/README.md). Run `yarn example:lab web` for the standalone demo. For an example parity check, start a host with `SORTABLES_EXAMPLE=v1` to run the earlier gallery against the pinned 1.11.1 package.
+
 1. Fork the repo and create your branch from the appropriate base
 2. Clone your forked repo
 3. Set up the development environment:

@@ -1,4 +1,4 @@
 {
-  "extends": "../app/tsconfig.json",
+  "extends": "../lab/tsconfig.json",
   "include": ["index.ts"]
 }

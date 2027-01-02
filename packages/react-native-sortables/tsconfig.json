@@ -1,10 +1,17 @@
 {
-  "extends": "eslint-config-react-native-matipl01/tsconfig.base",
   "compilerOptions": {
+    "target": "ES2022",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "customConditions": ["react-native-legacy-deep-imports"],
-    "jsx": "react-native"
+    "customConditions": ["react-native", "react-native-legacy-deep-imports"],
+    "lib": ["ES2022", "DOM"],
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node", "react", "react-native"]
   },
-  "exclude": ["dist"]
+  "include": ["src", "tests"]
 }

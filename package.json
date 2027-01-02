@@ -11,6 +11,7 @@
     "husky": "^9.1.4",
     "lint-staged": "^15.5.0",
     "prettier": "^3.3.2",
+    "react-native-sortables-v1": "npm:react-native-sortables@1.11.1",
     "syncpack": "^15.5.0",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
@@ -50,6 +51,7 @@
     "example:app": "yarn workspace example-app",
     "example:expo": "yarn workspace example-expo",
     "example:fabric": "yarn workspace example-fabric",
+    "example:lab": "yarn workspace example-lab",
     "example:web": "yarn workspace example-web",
     "format": "yarn format:code && yarn format:deps",
     "format:check": "prettier --check . --ignore-unknown",
@@ -63,8 +65,8 @@
     "pod": "yarn workspaces foreach -A -p run pod",
     "postinstall": "yarn husky:install",
     "prepare": "husky",
-    "test": "concurrently 'yarn lib test' 'yarn example:app test'",
-    "typecheck": "concurrently 'yarn lib typecheck' 'yarn example:app typecheck'"
+    "test": "concurrently 'yarn lib test' 'yarn example:app test' 'yarn example:lab test'",
+    "typecheck": "concurrently 'yarn lib typecheck' 'yarn example:app typecheck' 'yarn example:lab typecheck'"
   },
   "type": "module",
   "workspaces": {
@@ -72,6 +74,7 @@
       "example/app",
       "example/fabric",
       "example/expo",
+      "example/lab",
       "example/web",
       "packages/react-native-sortables"
     ]

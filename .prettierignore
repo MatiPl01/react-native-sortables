@@ -9,3 +9,7 @@ node_modules
 CHANGELOG.md
 .bundle
 example/fabric/vendor
+example/lab/.out
+example/lab/.build
+example/lab/traces
+packages/react-native-sortables/dist

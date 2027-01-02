@@ -3,7 +3,8 @@
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
-    "types": ["react-native", "jest", "node"]
+    "types": ["react-native", "node"],
+    "emitDeclarationOnly": true
   },
   "include": ["src"],
   "exclude": ["__tests__", "**/*.test.ts", "**/*.test.tsx"]

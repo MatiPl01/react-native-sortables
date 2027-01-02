@@ -35,6 +35,16 @@ function createMetroConfig(defaultConfig, currentAppDir) {
 
   config.resolver.disableHierarchicalLookup = true;
 
+  // The old gallery stays available for parity checks against the published v1.
+  if (process.env.SORTABLES_EXAMPLE === 'v1') {
+    const resolve = config.resolver.resolveRequest;
+    config.resolver.resolveRequest = (context, name, platform) => {
+      if (name === '../lab/app/App') name = '../app/src/App';
+      if (name === 'react-native-sortables') name = 'react-native-sortables-v1';
+      return (resolve ?? context.resolveRequest)(context, name, platform);
+    };
+  }
+
   return wrapWithReanimatedMetroConfig(config);
 }
 

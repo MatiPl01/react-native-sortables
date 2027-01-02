@@ -1,0 +1,29 @@
+{
+  "name": "example-lab",
+  "private": true,
+  "dependencies": {
+    "@legendapp/list": "3.10.0",
+    "@shopify/flash-list": "2.3.3",
+    "react": "19.3.1",
+    "react-native": "0.89.1",
+    "react-native-gesture-handler": "3.5.1",
+    "react-native-reanimated": "4.8.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-sortables": "workspace:*",
+    "react-native-worklets": "0.14.1"
+  },
+  "devDependencies": {
+    "eslint-plugin-react-perf": "3.4.0",
+    "playwright-core": "1.66.1"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle.cjs",
+    "check": "node scripts/run.cjs",
+    "compare": "node scripts/compare.cjs",
+    "lint": "eslint app",
+    "standalone": "node scripts/standalone.cjs",
+    "test": "node ../../scripts/test-workspace.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "web": "node scripts/serve.cjs"
+  }
+}
