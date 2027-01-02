@@ -22,9 +22,7 @@
 
 </div>
 
-> **Using the npm release?** The released 1.x code lives on [`v1`](https://github.com/MatiPl01/react-native-sortables/tree/v1). The installation steps and examples below describe [1.x](https://react-native-sortables-docs.vercel.app/).
->
-> **Working on v2?** [`main`](https://github.com/MatiPl01/react-native-sortables/tree/main) contains the [Fabric and web rewrite](./packages/react-native-sortables/src). It is a pre-alpha. See the [v2 demo and development guide](./example/lab/README.md).
+> We’re developing v2 on [`main`](https://github.com/MatiPl01/react-native-sortables/tree/main), and the current npm release is on [`v1`](https://github.com/MatiPl01/react-native-sortables/tree/v1).
 
 ## Overview
 
