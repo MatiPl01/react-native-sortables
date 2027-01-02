@@ -165,8 +165,8 @@ type ItemLayoutAnimationSettings = {
    * positions when items are added, removed or reordered. The default item
    * entering and exiting animations also use this duration. When
    * `dimensionsAnimationType` is `'worklet'`, the container dimensions
-   * animation uses the same duration so both stay in sync. Set to `0` for
-   * instant transitions.
+   * animation uses the same duration so the container and its items stay in
+   * sync. Set to `0` for instant transitions.
    * @default 300
    */
   layoutAnimationDuration: Animatable<number>;
