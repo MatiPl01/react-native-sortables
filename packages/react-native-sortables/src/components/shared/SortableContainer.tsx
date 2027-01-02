@@ -52,6 +52,7 @@ export default function SortableContainer({
     containerRef,
     containerWidth,
     controlledContainerDimensions,
+    layoutAnimationDuration,
     shouldAnimateLayout,
     usesAbsoluteLayout
   } = useCommonValuesContext();
@@ -68,7 +69,10 @@ export default function SortableContainer({
 
     const maybeAnimate = (value: null | number, animate: boolean) =>
       animate && shouldAnimateLayout.value && value !== null
-        ? withTiming(value, getLayoutTiming?.())
+        ? withTiming(
+            value,
+            getLayoutTiming?.() ?? { duration: layoutAnimationDuration.value }
+          )
         : value;
 
     return {

@@ -35,6 +35,10 @@ const routes: Routes = {
             Component: SortableGrid.features.DataChangeExample,
             name: 'Data Change'
           },
+          LayoutAnimationDuration: {
+            Component: SortableGrid.features.LayoutAnimationDurationExample,
+            name: 'Layout Animation Duration'
+          },
           DifferentSizeItems: {
             Component: SortableGrid.features.DifferentSizeItems,
             name: 'Different Size Items'
@@ -142,6 +146,10 @@ const routes: Routes = {
           DataChange: {
             Component: SortableFlex.features.DataChangeExample,
             name: 'Data Change'
+          },
+          LayoutAnimationDuration: {
+            Component: SortableFlex.features.LayoutAnimationDurationExample,
+            name: 'Layout Animation Duration'
           },
           FlexLayout: {
             Component: SortableFlex.features.FlexLayoutExample,

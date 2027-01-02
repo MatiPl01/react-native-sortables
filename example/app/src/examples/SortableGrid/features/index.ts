@@ -7,6 +7,7 @@ export { default as DragHandleExample } from './DragHandleExample';
 export { default as DropIndicatorExample } from './DropIndicatorExample';
 export { default as FixedOrderItemsExample } from './FixedOrderItemsExample';
 export { default as HorizontalAutoScrollExample } from './HorizontalAutoScrollExample';
+export { default as LayoutAnimationDurationExample } from './LayoutAnimationDurationExample';
 export { default as MultiZoneExample } from './MultiZoneExample';
 export { default as OrderingStrategyExample } from './OrderingStrategyExample';
 export { default as TouchableExample } from './TouchableExample';

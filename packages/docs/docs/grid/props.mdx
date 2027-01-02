@@ -704,6 +704,18 @@ import reorderVideo from '@site/static/video/grid-layout-transition-mode-reorder
 
 ---
 
+### layoutAnimationDuration
+
+Duration (in milliseconds) of the animation that moves items to their new positions when they are **added**, **removed** or **reordered**. The default item entering and exiting animations also use this duration. When [`dimensionsAnimationType`](#dimensionsanimationtype) is set to `'worklet'`, the container dimensions animation uses the same duration so the container and its items stay in sync.
+
+Set it to `0` to make the transitions instant.
+
+| type                 | default | required |
+| -------------------- | ------- | -------- |
+| `Animatable<number>` | `300`   | NO       |
+
+---
+
 ## Callbacks
 
 :::tip Performance Recommendation

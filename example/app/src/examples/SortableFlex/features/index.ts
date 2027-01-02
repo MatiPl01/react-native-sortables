@@ -7,4 +7,5 @@ export { default as DropIndicatorExample } from './DropIndicatorExample';
 export { default as FixedOrderItemsExample } from './FixedOrderItemsExample';
 export { default as FlexLayoutExample } from './FlexLayoutExample';
 export { default as HorizontalAutoScrollExample } from './HorizontalAutoScrollExample';
+export { default as LayoutAnimationDurationExample } from './LayoutAnimationDurationExample';
 export { default as TouchableExample } from './TouchableExample';
