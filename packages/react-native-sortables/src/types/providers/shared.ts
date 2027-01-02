@@ -125,6 +125,7 @@ export type CommonValuesContextType =
       usesAbsoluteLayout: SharedValue<boolean>;
       shouldAnimateLayout: SharedValue<boolean>; // is set to false on web when the browser window is resized
       animateLayoutOnReorderOnly: SharedValue<boolean>;
+      layoutAnimationDuration: SharedValue<number>;
       customHandle: boolean;
       isStackingOrderDesc: boolean;
       autoScrollDirection: AutoScrollSettings['autoScrollDirection'];

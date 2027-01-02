@@ -46,6 +46,7 @@ const props = {
   inactiveItemOpacity: 1,
   inactiveItemScale: 1,
   itemsLayoutTransitionMode: 'all',
+  layoutAnimationDuration: 300,
   snapOffsetX: 0,
   snapOffsetY: 0,
   sortEnabled: true,

@@ -38,6 +38,7 @@ export type SharedProviderProps = PropsWithChildren<
         | 'debug'
         | 'hapticsEnabled'
         | 'itemsLayoutTransitionMode'
+        | 'layoutAnimationDuration'
         | 'measureDebounceDelay'
         | 'sortEnabled'
         | 'stackingOrder'

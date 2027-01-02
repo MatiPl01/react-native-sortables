@@ -171,6 +171,7 @@ export default function useItemLayout(
     containerId,
     itemCurrentPositions,
     itemLayoutPositions,
+    layoutAnimationDuration,
     shouldAnimateLayout
   } = useCommonValuesContext();
 
@@ -260,10 +261,10 @@ export default function useItemLayout(
         return;
       }
 
-      const timing = getLayoutTiming?.();
+      const providedTiming = getLayoutTiming?.();
       if (
         shouldAnimateLayout.value &&
-        (timing ||
+        (providedTiming ||
           !animateLayoutOnReorderOnly.value ||
           activeItemKey.value !== null)
       ) {
@@ -278,7 +279,10 @@ export default function useItemLayout(
         ) {
           return;
         }
-        position.value = withTiming(layoutPos, timing);
+        position.value = withTiming(
+          layoutPos,
+          providedTiming ?? { duration: layoutAnimationDuration.value }
+        );
       } else {
         position.value = layoutPos;
       }

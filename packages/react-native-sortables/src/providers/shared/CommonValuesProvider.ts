@@ -39,6 +39,7 @@ type CommonValuesProviderProps = PropsWithChildren<
       controlledContainerDimensions: ControlledDimensions;
       controlledItemDimensions: ControlledDimensions;
       itemsLayoutTransitionMode: ItemsLayoutTransitionMode;
+      layoutAnimationDuration: Animatable<number>;
       stackingOrder: ItemsStackingOrder;
     }
 >;
@@ -64,6 +65,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
     inactiveItemOpacity: _inactiveItemOpacity,
     inactiveItemScale: _inactiveItemScale,
     itemsLayoutTransitionMode,
+    layoutAnimationDuration: _layoutAnimationDuration,
     snapOffsetX: _snapOffsetX,
     snapOffsetY: _snapOffsetY,
     sortEnabled: _sortEnabled,
@@ -119,6 +121,11 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
       _dragActivationFailOffset
     );
     const dropAnimationDuration = useAnimatableValue(_dropAnimationDuration);
+
+    // LAYOUT
+    const layoutAnimationDuration = useAnimatableValue(
+      _layoutAnimationDuration
+    );
 
     // ACTIVE ITEM DECORATION
     const activeItemOpacity = useAnimatableValue(_activeItemOpacity);
@@ -191,6 +198,7 @@ const { CommonValuesContext, CommonValuesProvider, useCommonValuesContext } =
         itemsLayoutTransitionMode,
         itemWidths,
         keyToIndex,
+        layoutAnimationDuration,
         overriddenCellDimensions,
         prevActiveItemKey,
         shouldAnimateLayout,
